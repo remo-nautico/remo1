@@ -846,4 +846,74 @@
         ...deps.map((d) => [d.nombre, ...ents.map((e) => { const a = Logic.asist(e.id, d.id); return a && a.presente === true ? 'Vino' : a && a.presente === false ? 'No vino' : a && a.respuesta === 'voy' ? 'Dijo que va' : a && a.respuesta === 'no' ? 'Dijo que no' : ''; })])]);
     });
   };
+
+  /* ============================================================
+     Rankings: el entrenador los crea y decide cuáles ven los deportistas
+     ============================================================ */
+  const medalla = (i) => ['🥇', '🥈', '🥉'][i] || String(i + 1);
+  V.rankings = (host) => {
+    const main = vista(host);
+    const cfg = Logic.rankingsConfig();
+    const rks = Logic.rankingsLista();
+    const tarjeta = (rk) => {
+      const met = Logic.RANK_METRICAS[rk.metrica] || Logic.RANK_METRICAS.metros;
+      const filas = Logic.tablaRanking(rk);
+      return `<div class="card">
+        <div class="row between top gap"><div style="min-width:0"><h3 class="ellipsis">${esc(rk.nombre)}</h3><div class="xs muted">${esc(Logic.descRanking(rk))}</div></div>
+          ${rk.visible ? '<span class="tag green">Visible</span>' : '<span class="tag">Oculto</span>'}</div>
+        <div class="mt-s" style="max-height:330px;overflow:auto">${filas.map((x, i) => `<div class="rank"><span class="pos">${medalla(i)}</span><div class="grow" style="min-width:0"><b class="small ellipsis" style="display:block">${esc(x.d.nombre)}</b>${rk.equipoId ? '' : `<div class="xs muted">${esc(Logic.equipo(x.d.equipoId)?.nombre || '')}</div>`}</div><span class="mono small v">${met.fmt(x.v)}</span></div>`).join('') || '<div class="small muted" style="padding:10px 0">Todavía nadie tiene datos en este período.</div>'}</div>
+        <div class="row gap mt">
+          <button class="btn sm ${rk.visible ? '' : 'primary'}" data-vis="${rk.id}">${rk.visible ? 'Ocultar a los deportistas' : 'Publicar'}</button>
+          <span class="grow"></span>
+          <button class="btn sm" data-rk="${rk.id}">${ICON.edit} Editar</button>
+        </div>
+      </div>`;
+    };
+    main.innerHTML = `
+      <div class="page-head"><div><div class="eyebrow">${esc(DB.club.nombre)}</div><h1>Rankings</h1><div class="sub">Vos armás los rankings y decidís cuáles ven los deportistas en su pestaña Tabla.</div></div>
+        <div class="row gap wrap"><button class="btn primary upper" data-nuevo>${ICON.plus} Nuevo ranking</button></div></div>
+      <div class="card tight mb"><label class="row gap" style="cursor:pointer"><input type="checkbox" data-comparar ${cfg.compararEntrenos ? 'checked' : ''}><div class="grow"><b class="small">Comparar cada entreno</b><div class="xs muted">Los deportistas ven cómo les fue en cada entreno al lado de sus compañeros de equipo.</div></div></label></div>
+      ${rks.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px">${rks.map(tarjeta).join('')}</div>`
+        : `<div class="empty">Todavía no creaste rankings, así que los deportistas no ven ninguno.<div class="row gap center mt wrap"><button class="btn" data-sugeridos>Crear rankings sugeridos</button><button class="btn primary" data-nuevo>${ICON.plus} Nuevo ranking</button></div></div>`}`;
+    const re = () => V.rankings(host);
+    U.on(main, 'click', '[data-nuevo]', () => rankingModal(null, re));
+    U.on(main, 'click', '[data-rk]', (e, b) => rankingModal(DB.get('rankings', b.dataset.rk), re));
+    U.on(main, 'click', '[data-vis]', (e, b) => {
+      const rk = DB.get('rankings', b.dataset.vis);
+      DB.put('rankings', { ...rk, visible: !rk.visible });
+      U.toast(rk.visible ? 'Ranking oculto' : 'Ranking publicado: ya lo ven los deportistas', rk.visible ? undefined : 'ok');
+      re();
+    });
+    $('[data-comparar]', main).onchange = (e) => { DB.put('rankings', { ...cfg, compararEntrenos: e.target.checked }); U.toast(e.target.checked ? 'Pueden comparar cada entreno' : 'Comparar entrenos desactivado'); };
+    U.on(main, 'click', '[data-sugeridos]', () => {
+      [['Metros del mes', 'metros', 'mes'], ['Mejor /500 de la temporada', 'parcial', 'temp'], ['Asistencia del mes', 'asistencia', 'mes']]
+        .forEach(([nombre, metrica, periodo], i) => DB.put('rankings', { nombre, metrica, periodo, equipoId: '', visible: false, orden: i + 1 }));
+      U.toast('Rankings creados. Publicá los que quieras que vean.', 'ok');
+      re();
+    });
+  };
+  function rankingModal(rk, ok) {
+    const x = rk || { metrica: 'metros', periodo: 'mes', equipoId: '', visible: true };
+    U.modal({
+      titulo: rk ? 'Editar ranking' : 'Nuevo ranking', sub: 'Rankings', ancho: 480,
+      html: `<form><div class="form-grid">
+        <div class="field full"><label>Nombre</label><input name="nombre" value="${esc(x.nombre || '')}" placeholder="Se completa solo si lo dejás vacío"></div>
+        <div class="field"><label>Qué se mide</label><select name="metrica">${Object.entries(Logic.RANK_METRICAS).map(([k, m]) => `<option value="${k}" ${x.metrica === k ? 'selected' : ''}>${m.t}</option>`).join('')}</select></div>
+        <div class="field"><label>Período</label><select name="periodo">${Object.entries(Logic.RANK_PERIODOS).map(([k, t]) => `<option value="${k}" ${x.periodo === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+        <div class="field full"><label>Quiénes entran</label><select name="equipoId"><option value="">Todo el club</option>${Logic.equipos().map((q) => `<option value="${q.id}" ${x.equipoId === q.id ? 'selected' : ''}>${esc(q.nombre)}</option>`).join('')}</select></div>
+        <div class="field full"><label class="check"><input type="checkbox" name="visible" ${x.visible ? 'checked' : ''}> Visible para los deportistas</label></div>
+      </div><div class="row gap end">${rk ? `<button type="button" class="btn danger" data-del>${ICON.trash}</button><span class="grow"></span>` : ''}<button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn primary">Guardar</button></div></form>`,
+      onMount: (el, close) => {
+        const del = $('[data-del]', el);
+        if (del) del.onclick = async () => { if (await U.confirmar(`¿Borrar el ranking "${rk.nombre}"?`, { ok: 'Borrar', peligro: true })) { DB.del('rankings', rk.id); close(); ok(); } };
+        $('form', el).onsubmit = (ev) => {
+          ev.preventDefault();
+          const f = U.formData(ev.target);
+          const nombre = f.nombre.trim() || `${Logic.RANK_METRICAS[f.metrica].t} · ${Logic.RANK_PERIODOS[f.periodo].toLowerCase()}`;
+          DB.put('rankings', { orden: Logic.rankingsLista().length + 1, ...x, ...f, nombre });
+          close(); U.toast('Ranking guardado', 'ok'); ok();
+        };
+      },
+    });
+  }
 })();
