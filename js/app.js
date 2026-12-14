@@ -121,3 +121,14 @@ const App = (() => {
 })();
 
 document.addEventListener('DOMContentLoaded', App.iniciar);
+
+// Sin zoom en el celular: Safari ignora user-scalable=no, así que se bloquean
+// el gesto de pellizcar y el doble toque.
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+document.addEventListener('touchmove', (e) => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+let ultimoToque = 0;
+document.addEventListener('touchend', (e) => {
+  const ahora = Date.now();
+  if (ahora - ultimoToque < 300 && !e.target.closest('input, textarea, select')) e.preventDefault();
+  ultimoToque = ahora;
+}, { passive: false });
