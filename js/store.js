@@ -11,7 +11,7 @@ const DB = (() => {
   const CFG = window.REMO_CONFIG || {};
   const LS_SESION = 'remo-sesion-v1';
   const COLECCIONES = ['equipos', 'deportistas', 'plantillas', 'entrenos', 'asistencia', 'resultados', 'eventos',
-    'barcos', 'remos', 'incidencias', 'tripulaciones', 'entrenadores', 'solicitudes'];
+    'barcos', 'remos', 'incidencias', 'tripulaciones', 'alertas', 'entrenadores', 'solicitudes'];
 
   let sb = null;
   let session = null;   // { modo, userId, nombre, rol, clubId }

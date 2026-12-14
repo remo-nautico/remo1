@@ -38,6 +38,57 @@ const Athlete = (() => {
       return;
     }
     ({ semana: vSemana, datos: vDatos, ergo: vErgo, calendario: vCalendario, perfil: vPerfil })[tab](host, a);
+    revisarAlerta();
+  }
+
+  /* ---------------- Alerta de asistencia ---------------- */
+  const LS_POSPUESTA = 'remo-alerta-pospuesta';
+  let relojAlerta = null;
+  function revisarAlerta() {
+    if (!relojAlerta) relojAlerta = setInterval(() => { if (DB.session && DB.session.rol === 'deportista' && document.visibilityState === 'visible') revisarAlerta(); }, 5 * 60 * 1000);
+    if (document.querySelector('.modal-bg') || (flow && location.hash.startsWith('#/ergo'))) return;
+    const me = yo();
+    const pend = Logic.pendientesAlerta(me);
+    if (!pend.length) return;
+    // "Más tarde" la pospone una hora, salvo que el entrenador mande una alerta nueva
+    const pos = Number(localStorage.getItem(LS_POSPUESTA) || 0);
+    const fechas = new Set(pend.map((e) => e.fecha));
+    const nueva = Logic.alertasActivas().some((a) => fechas.has(a.fecha) && (!a.equipoId || a.equipoId === me.equipoId) && Date.parse(a.creado || 0) > pos);
+    if (Date.now() - pos < 60 * 60 * 1000 && !nueva) return;
+    alertaModal(pend, me);
+  }
+  function alertaModal(pend, me) {
+    const hoy = U.hoy(), man = U.addDias(hoy, 1);
+    const dia = (f) => (f === hoy ? 'Hoy' : f === man ? 'Mañana' : `${U.DIAS[U.diaSemana(f)]} ${U.parse(f).getDate()}`);
+    const soloManana = pend.every((e) => e.fecha === man);
+    const tarjeta = (e) => `<div class="card tight mb-s" data-al="${e.id}">
+        <div><b>${dia(e.fecha)} · ${esc(e.hora || '')}</b><div class="small muted">${esc(e.titulo)}</div></div>
+        <div data-preg><div class="att-btns" style="margin:12px 0 0"><button type="button" data-r="voy">${ICON.check} Voy</button><button type="button" data-r="no">✕ No voy</button></div>
+        <div class="hidden mt-s" data-motivo><input class="input" placeholder="¿Por qué no venís? (opcional)"><button type="button" class="btn primary block mt-s" data-r="no2">Avisar que no voy</button></div></div>
+      </div>`;
+    let respondidos = 0;
+    U.modal({
+      titulo: soloManana ? '¿Venís mañana?' : '¿Venís a entrenar?', sub: 'Alerta de asistencia', ancho: 440,
+      html: `<div class="small muted mb">Tu entrenador quiere saber quién va para organizar el entreno.</div>${pend.map(tarjeta).join('')}<button type="button" class="btn block mt-s" data-luego>Más tarde</button>`,
+      onMount: (el, close) => {
+        const listo = (card, txt, cls) => {
+          $('[data-preg]', card).innerHTML = `<div class="mt-s ${cls}"><b>${txt}</b></div>`;
+          if (++respondidos === pend.length) setTimeout(() => { close(); U.toast('¡Gracias por avisar!', 'ok'); }, 700);
+        };
+        U.on(el, 'click', '[data-r]', (ev, b) => {
+          const card = b.closest('[data-al]');
+          const e = pend.find((x) => x.id === card.dataset.al);
+          if (b.dataset.r === 'voy') { Logic.setAsist(e.id, me.id, { respuesta: 'voy', motivo: '', porEntrenador: false }); listo(card, `${ICON.check} Vas · ¡te esperamos!`, 'green'); }
+          else if (b.dataset.r === 'no') { $('[data-motivo]', card).classList.remove('hidden'); $('input', card).focus(); }
+          else { Logic.setAsist(e.id, me.id, { respuesta: 'no', motivo: $('input', card).value.trim(), porEntrenador: false }); listo(card, '✕ Avisaste que no vas', 'red'); }
+        });
+        $('[data-luego]', el).onclick = close;
+      },
+      onClose: () => {
+        if (respondidos < pend.length) localStorage.setItem(LS_POSPUESTA, String(Date.now()));
+        if (location.hash.startsWith('#/semana')) App.route();
+      },
+    });
   }
 
   /* ---------------- Semana ---------------- */
@@ -511,14 +562,14 @@ const Athlete = (() => {
     const me = yo();
     const eq = Logic.equipo(me.equipoId);
     if (sub === 'barcos') {
-      const bs = DB.all('barcos').filter((b) => !b.retirado).sort((a, b) => a.nombre.localeCompare(b.nombre));
+      const bs = DB.all('barcos').filter((b) => Logic.esShell(b) && !b.retirado).sort((a, b) => a.nombre.localeCompare(b.nombre));
       main.innerHTML = `<a href="#/perfil" class="eyebrow">‹ Perfil</a><h1>Barcos del club</h1><div class="small muted mb">Tocá un barco para ver su estado y reportar una incidencia.</div>
-        <div class="col gap-s">${bs.map((b) => `<div class="card tight click ${b.estado === 'fuera' ? 'hl-red' : ''}" data-b="${b.id}"><div class="row between"><b>${esc(b.nombre)}</b>${b.estado === 'fuera' ? '<span class="tag red">Fuera de servicio</span>' : ''}</div><div class="xs muted">${esc(b.clase)} · ${(Logic.MODALIDADES[b.modalidad] || '').toLowerCase()}</div></div>`).join('')}</div>`;
+        <div class="col gap-s">${bs.map((b) => `<div class="card tight click ${b.estado === 'fuera' ? 'hl-red' : ''}" data-b="${b.id}"><div class="row between"><b>${esc(b.nombre)}</b>${b.estado === 'fuera' ? '<span class="tag red">Fuera de servicio</span>' : ''}</div><div class="xs muted">${esc(b.clase)} · shell</div></div>`).join('')}</div>`;
       U.on(main, 'click', '[data-b]', (e, c) => {
         const b = DB.get('barcos', c.dataset.b);
         const incs = DB.where('incidencias', (i) => i.barcoId === b.id && !i.resuelta);
         U.modal({
-          titulo: b.nombre, sub: `${b.clase} · ${Logic.MODALIDADES[b.modalidad] || ''}`, ancho: 440,
+          titulo: b.nombre, sub: `${b.clase} · shell`, ancho: 440,
           html: `${b.estado === 'fuera' ? '<div class="tag red mb">Fuera de servicio</div>' : '<div class="tag green mb">Operativo</div>'}${b.notas ? `<div class="small muted mb">${esc(b.notas)}</div>` : ''}
             ${incs.length ? `<div class="lbl mb-s">Incidencias abiertas</div>${incs.map((i) => `<div class="small mb-s">• ${esc(i.texto)} <span class="xs muted">(${U.fechaCorta(i.fecha)})</span></div>`).join('')}` : '<div class="small muted mb">Sin incidencias abiertas.</div>'}
             <button class="btn danger block mt" data-rep>${ICON.alert} Reportar incidencia</button>`,

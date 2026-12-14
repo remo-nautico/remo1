@@ -276,6 +276,7 @@ const ICON = (() => {
     dots: s('<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>'),
     download: s('<path d="M12 4v11M7 10l5 5 5-5M4 20h16"/>'),
     file: s('<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/>'),
+    bell: s('<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>'),
     alert: s('<path d="M12 3L2 20h20z"/><path d="M12 9v5M12 17v.5"/>'),
     logout: s('<path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/>'),
     calc: s('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h1M12 12h1M16 12h0M8 16h1M12 16h1M16 16v0"/>'),

@@ -23,13 +23,14 @@
     if (tab) st.hangarTab = tab;
     const main = vista(host);
     const t = st.hangarTab;
-    const barcos = DB.all('barcos').filter((b) => st.hangarRetirados || !b.retirado);
+    const barcos = DB.all('barcos').filter((b) => Logic.esShell(b) && (st.hangarRetirados || !b.retirado));
     const abiertas = DB.where('incidencias', (i) => !i.resuelta).length;
     let cuerpo = '';
     if (t === 'barcos') {
-      cuerpo = Object.entries(Logic.MODALIDADES).map(([mk, mn]) => {
-        const bs = barcos.filter((b) => b.modalidad === mk);
-        const clases = [...new Set(bs.map((b) => b.clase))].sort((a, b) => Logic.CLASES.indexOf(a) - Logic.CLASES.indexOf(b));
+      cuerpo = [['movil', 'Botes shell']].map(([mk, mn]) => {
+        const bs = barcos;
+        const orden = (c) => { const i = Logic.CLASES.indexOf(c); return i < 0 ? 99 : i; };
+        const clases = [...new Set(bs.map((b) => b.clase))].sort((a, b) => orden(a) - orden(b));
         const open = st.hangarAbiertos.has(mk);
         const cols = ['#4c8dff', '#ff6b5e', '#5fd37a', '#b48cff', '#ffb547', '#3dd6d0'];
         return `<div class="acc ${open ? 'open' : ''}">
@@ -62,7 +63,7 @@
       <div class="page-head">
         <div><div class="eyebrow">Hangar</div>
           <div class="tabs-big mt-s">${[['barcos', 'Barcos'], ['remos', 'Remos'], ['incidencias', `Incidencias${abiertas ? ` <span class="badge red" style="vertical-align:middle">${abiertas}</span>` : ''}`]].map(([k, n]) => `<button class="${t === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('')}</div>
-          <div class="sub">${DB.all('barcos').filter((b) => !b.retirado).length} embarcaciones</div></div>
+          <div class="sub">${DB.all('barcos').filter((b) => Logic.esShell(b) && !b.retirado).length} embarcaciones</div></div>
         <div class="row gap"><button class="btn danger upper" data-reportar>${ICON.alert} Reportar incidencia</button><button class="btn primary upper" data-alta>${ICON.plus} Dar de alta</button></div>
       </div>${cuerpo}`;
 
@@ -81,7 +82,7 @@
   function filaBarco(b) {
     const inc = DB.where('incidencias', (i) => i.barcoId === b.id && !i.resuelta).length;
     return `<div class="boat-row ${b.estado === 'fuera' ? 'fuera' : ''}">
-      <div class="grow"><b>${esc(b.nombre)}</b> ${b.retirado ? '<span class="tag">Retirado</span>' : ''}<div class="xs muted">${esc(b.clase)} · ${Logic.MODALIDADES[b.modalidad] || ''}${b.notas ? ' · ' + esc(b.notas) : ''}${inc ? ` · <span class="red">${inc} incidencia${inc > 1 ? 's' : ''}</span>` : ''}</div></div>
+      <div class="grow"><b>${esc(b.nombre)}</b> ${b.retirado ? '<span class="tag">Retirado</span>' : ''}<div class="xs muted">${esc(b.clase)}${b.notas ? ' · ' + esc(b.notas) : ''}${inc ? ` · <span class="red">${inc} incidencia${inc > 1 ? 's' : ''}</span>` : ''}</div></div>
       <button class="tag ${b.estado === 'fuera' ? 'red' : 'green'}" style="cursor:pointer;background:none" data-estado="${b.id}" title="Cambiar estado">${b.estado === 'fuera' ? 'Fuera de servicio' : 'Operativo'}</button>
       <button class="btn sm" data-barco="${b.id}">Editar</button></div>`;
   }
@@ -91,7 +92,6 @@
       titulo: b ? 'Editar embarcación' : 'Dar de alta una embarcación', sub: 'Hangar', ancho: 520,
       html: `<form><div class="form-grid">
         <div class="field full"><label>Nombre</label><input name="nombre" required value="${esc(x.nombre || '')}"></div>
-        <div class="field"><label>Modalidad</label><select name="modalidad">${Object.entries(Logic.MODALIDADES).map(([k, n]) => `<option value="${k}" ${x.modalidad === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
         <div class="field"><label>Clase</label><select name="clase">${Logic.CLASES.map((c) => `<option ${x.clase === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
         <div class="field"><label>Estado</label><select name="estado"><option value="ok">Operativo</option><option value="fuera" ${x.estado === 'fuera' ? 'selected' : ''}>Fuera de servicio</option></select></div>
         <div class="field"><label>&nbsp;</label><label class="check"><input type="checkbox" name="retirado" ${x.retirado ? 'checked' : ''}> Retirado</label></div>
@@ -100,7 +100,7 @@
       onMount: (el, close) => {
         const d = $('[data-del]', el);
         if (d) d.onclick = async () => { if (await U.confirmar(`¿Borrar "${b.nombre}"? Si sólo dejó de usarse, mejor marcalo como retirado.`, { ok: 'Borrar', peligro: true })) { DB.del('barcos', b.id); close(); ok(); } };
-        $('form', el).onsubmit = (ev) => { ev.preventDefault(); DB.put('barcos', { ...x, ...U.formData(ev.target) }); close(); U.toast('Embarcación guardada', 'ok'); ok(); };
+        $('form', el).onsubmit = (ev) => { ev.preventDefault(); DB.put('barcos', { ...x, ...U.formData(ev.target), modalidad: 'movil' }); close(); U.toast('Embarcación guardada', 'ok'); ok(); };
       },
     });
   }
@@ -123,7 +123,7 @@
   }
   // Lo usa también el deportista
   function incidenciaModal({ barcoId }, ok) {
-    const bs = DB.all('barcos').filter((b) => !b.retirado).sort((a, b) => a.nombre.localeCompare(b.nombre));
+    const bs = DB.all('barcos').filter((b) => Logic.esShell(b) && !b.retirado).sort((a, b) => a.nombre.localeCompare(b.nombre));
     const rs = DB.all('remos');
     U.modal({
       titulo: 'Reportar incidencia', sub: 'Hangar', ancho: 480,
@@ -488,7 +488,7 @@
      ============================================================ */
   function casco(clase, asientos) {
     const plazas = Logic.PLAZAS[clase] || asientos.length || 1;
-    const timonel = ['4+', '8+', 'Llaüt', 'Yola', 'Trainera'].includes(clase);
+    const timonel = ['4+', '8+'].includes(clase);
     const remeros = timonel ? plazas - 1 : plazas;
     const W = 400, H = 110, cy = 55;
     const x0 = 40, x1 = 360;
@@ -517,7 +517,7 @@
         const mejor = (t.tiempos || []).reduce((a, x) => (!a || x.tiempo < a.tiempo ? x : a), null);
         const ult = (t.tiempos || []).slice(-1)[0];
         const plazas = Logic.PLAZAS[t.clase] || t.asientos.length;
-        const timonel = ['4+', '8+', 'Llaüt', 'Yola', 'Trainera'].includes(t.clase);
+        const timonel = ['4+', '8+'].includes(t.clase);
         return `<div class="card">
           <div class="row between"><div class="row gap-s"><h3>${esc(t.nombre)}</h3><span class="tag green">${esc(t.clase)}</span></div><span class="tag ${t.titular ? 'green' : ''} round">${t.titular ? 'Titular' : 'Improvisada'}</span></div>
           <div class="xs muted mt-s">Casco <b style="color:var(--text)">${esc(b ? b.nombre : 'sin asignar')}</b>${b && b.estado === 'fuera' ? ' · <span class="red">fuera de servicio</span>' : ''}</div>
@@ -563,7 +563,7 @@
     const otros = DB.where('deportistas', (d) => d.equipoId !== eq.id).sort((a, b) => a.nombre.localeCompare(b.nombre));
     const asientosHTML = (clase, asientos) => {
       const n = Logic.PLAZAS[clase] || 4;
-      const tim = ['4+', '8+', 'Llaüt', 'Yola', 'Trainera'].includes(clase);
+      const tim = ['4+', '8+'].includes(clase);
       return Array.from({ length: n }, (_, i) => `<div class="row gap mb-s"><span class="mono small ${tim && i === n - 1 ? 'green' : 'muted'}" style="width:70px">${tim && i === n - 1 ? 'Timonel' : 'Asiento ' + (i + 1)}</span>
         <select class="input" name="a${i}"><option value="">— vacío —</option><optgroup label="${esc(eq.nombre)}">${deps.map((d) => `<option value="${d.id}" ${asientos[i] === d.id ? 'selected' : ''}>${esc(d.nombre)}</option>`).join('')}</optgroup>${otros.length ? `<optgroup label="Otros equipos">${otros.map((d) => `<option value="${d.id}" ${asientos[i] === d.id ? 'selected' : ''}>${esc(d.nombre)}</option>`).join('')}</optgroup>` : ''}</select></div>`).join('');
     };
@@ -572,7 +572,7 @@
       html: `<form><div class="form-grid">
         <div class="field"><label>Nombre</label><input name="nombre" required value="${esc(x.nombre || '')}" placeholder="A, B, Colomer…"></div>
         <div class="field"><label>Clase</label><select name="clase">${Logic.CLASES.map((c) => `<option ${x.clase === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
-        <div class="field full"><label>Casco</label><select name="barcoId"><option value="">— Sin asignar —</option>${DB.all('barcos').filter((b) => !b.retirado).map((b) => `<option value="${b.id}" ${x.barcoId === b.id ? 'selected' : ''}>${esc(b.nombre)} · ${esc(b.clase)}${b.estado === 'fuera' ? ' (fuera de servicio)' : ''}</option>`).join('')}</select></div>
+        <div class="field full"><label>Casco</label><select name="barcoId"><option value="">— Sin asignar —</option>${DB.all('barcos').filter((b) => Logic.esShell(b) && !b.retirado).map((b) => `<option value="${b.id}" ${x.barcoId === b.id ? 'selected' : ''}>${esc(b.nombre)} · ${esc(b.clase)}${b.estado === 'fuera' ? ' (fuera de servicio)' : ''}</option>`).join('')}</select></div>
       </div>
       <div class="lbl mb-s">Asientos <span class="dim">· 1 = proa</span></div><div data-asientos>${asientosHTML(x.clase, x.asientos)}</div>
       <label class="check mt mb"><input type="checkbox" name="titular" ${x.titular ? 'checked' : ''}> Tripulación titular</label>
@@ -725,7 +725,8 @@
           <div class="row gap wrap mt-s small"><span><span class="dot round" style="background:var(--green)"></span> ${r.van} van</span><span><span class="dot round" style="background:var(--red)"></span> ${r.noVan} no van</span><span class="muted">● ${r.sin} sin contestar</span></div>
           ${Logic.puedeContestar(e) ? `<div class="small amber mt">${ICON.clock} Pueden contestar hasta las ${esc(e.hora)}, que es cuando empieza.</div>` : `<div class="small muted mt">Vinieron <b class="mono" style="color:var(--text)">${r.vinieron}</b> · faltaron <b class="mono red">${r.faltaron}</b></div>`}
           <button class="btn block mt" data-conf="${e.id}" style="border-color:rgba(106,242,143,.4);color:var(--green)">${ICON.check} Marcar los que confirmaron</button>
-          ${sinC.length ? `<button class="btn block mt-s" data-recordar="${e.id}">${ICON.alert} Recordar a ${sinC.length} sin contestar</button>` : ''}
+          ${Logic.puedeContestar(e) ? `<button class="btn block mt-s" data-alerta-ent="${e.fecha}">${ICON.bell} ${Logic.alertasActivas().some((a) => a.fecha === e.fecha && (!a.equipoId || a.equipoId === eq.id)) ? 'Alerta enviada · ajustar' : 'Enviar alerta en la app'}</button>` : ''}
+          ${sinC.length ? `<button class="btn block mt-s" data-recordar="${e.id}">${ICON.alert} Recordar a ${sinC.length} por WhatsApp</button>` : ''}
           ${ents.length > 1 ? `<div class="xs muted mt">Hay ${ents.length} entrenos este día; se muestra el primero.</div>` : ''}
         </div><div>${deps.map((d) => {
           const a = Logic.asist(e.id, d.id);
@@ -778,6 +779,7 @@
       re();
     });
     U.on(main, 'click', '[data-conf]', (e, b) => { deps.forEach((d) => { const a = Logic.asist(b.dataset.conf, d.id); if (a && a.respuesta === 'voy') Logic.setAsist(b.dataset.conf, d.id, { presente: true }); }); re(); });
+    U.on(main, 'click', '[data-alerta-ent]', (e, b) => Coach.alertaModal({ fecha: b.dataset.alertaEnt, equipoId: eq.id }, re));
     U.on(main, 'click', '[data-recordar]', (e, b) => {
       const ent = DB.get('entrenos', b.dataset.recordar);
       const sinC = deps.filter((d) => { const a = Logic.asist(ent.id, d.id); return !a || !a.respuesta; });

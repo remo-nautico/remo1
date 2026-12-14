@@ -10,9 +10,11 @@ const Logic = (() => {
     otro: { nombre: 'Otro', corto: 'OTRO', color: '#9aa4b2' },
   };
   const ANOTA = { m: 'metros', t: 'tiempo', '/500': 'parcial', spm: 'paladas', ppm: 'pulso' };
-  const MODALIDADES = { movil: 'Banco móvil', fijo: 'Banco fijo', mar: 'Remo de mar' };
-  const CLASES = ['1x', '2x', '2-', '4x', '4-', '4+', '8+', 'Llaüt', 'Yola', 'Trainera', 'Otro'];
-  const PLAZAS = { '1x': 1, '2x': 2, '2-': 2, '4x': 4, '4-': 4, '4+': 5, '8+': 9, Llaüt: 9, Yola: 5, Trainera: 14, Otro: 4 };
+  // El club solo usa botes shell (banco móvil)
+  const MODALIDADES = { movil: 'Shell' };
+  const CLASES = ['1x', '2x', '2-', '4x', '4-', '4+', '8+'];
+  const esShell = (b) => CLASES.includes(b.clase);
+  const PLAZAS = { '1x': 1, '2x': 2, '2-': 2, '4x': 4, '4-': 4, '4+': 5, '8+': 9 };
 
   // Completa un resultado a partir de sus series: totales, parcial medio, vatios, etc.
   function armarResultado(r) {
@@ -63,6 +65,31 @@ const Logic = (() => {
     const id = `${entrenoId}__${depId}`;
     const prev = DB.get('asistencia', id) || { id, entrenoId, deportistaId: depId, respuesta: null, presente: null, porEntrenador: false };
     return DB.put('asistencia', { ...prev, ...patch });
+  }
+
+  /* ---------- Alerta de asistencia ----------
+     El entrenador manda una alerta para un día (y equipo) o la deja
+     automática: todos los días, desde la hora elegida, se pregunta por
+     el entreno del día siguiente. Al deportista le aparece al abrir la app. */
+  const alertaConfig = () => DB.get('alertas', 'config_asistencia') || { id: 'config_asistencia', auto: false, hora: '19:00' };
+  const alertasActivas = () => DB.where('alertas', (a) => a.tipo === 'asistencia' && a.fecha >= U.hoy()).sort((a, b) => a.fecha.localeCompare(b.fecha));
+  function fechasAlerta(equipoId) {
+    const hoy = U.hoy();
+    const out = new Set(alertasActivas().filter((a) => !a.equipoId || a.equipoId === equipoId).map((a) => a.fecha));
+    const c = alertaConfig();
+    if (c.auto) {
+      const ahora = new Date();
+      const [h, m] = (c.hora || '19:00').split(':').map(Number);
+      out.add(hoy); // si ayer no contestó, se le vuelve a preguntar hasta que empiece
+      if (ahora.getHours() * 60 + ahora.getMinutes() >= h * 60 + m) out.add(U.addDias(hoy, 1));
+    }
+    return [...out].sort();
+  }
+  // Entrenos por los que se le está preguntando a este deportista y que todavía no contestó
+  function pendientesAlerta(dep) {
+    if (!dep || !dep.equipoId) return [];
+    return fechasAlerta(dep.equipoId).flatMap((f) => entrenosDia(f, dep.equipoId))
+      .filter((e) => puedeContestar(e) && !((asist(e.id, dep.id) || {}).respuesta));
   }
 
   function resumenAsistencia(entreno) {
@@ -119,8 +146,8 @@ const Logic = (() => {
   function nombreDep(id) { const d = DB.get('deportistas', id); return d ? d.nombre : '—'; }
 
   return {
-    TIPOS, ANOTA, MODALIDADES, CLASES, PLAZAS, METRICAS,
+    TIPOS, ANOTA, MODALIDADES, CLASES, PLAZAS, esShell, METRICAS,
     armarResultado, equipo, equipos, deportistasDe, entrenosDia, entrenosRango, asist, setAsist, resultadoDe, resultadosDep,
-    eventosOrden, eventosDe, resumenAsistencia, puedeContestar, mejores, metrosMes, colorEquipo, nombreDep,
+    eventosOrden, eventosDe, resumenAsistencia, puedeContestar, alertaConfig, alertasActivas, pendientesAlerta, mejores, metrosMes, colorEquipo, nombreDep,
   };
 })();

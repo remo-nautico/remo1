@@ -212,6 +212,7 @@ const Coach = (() => {
           </div>
         </div>
         <div class="col gap">
+          ${tarjetaAlerta()}
           <div class="card">
             <div class="card-head"><span class="eyebrow">Pendiente</span>${pend.length ? `<span class="badge red">${pend.length}</span>` : ''}</div>
             ${pend.length ? `<div class="list">${pend.map((p) => `<div class="list-item click" ${p.act} style="padding:10px 2px"><span class="dot round" style="background:var(--${p.c})"></span><div class="grow"><b class="small">${esc(p.t)}</b><div class="xs muted">${esc(p.s)}</div></div><span class="dim">${ICON.right}</span></div>`).join('')}</div>` : '<div class="small muted">Todo al día. 👌</div>'}
@@ -236,6 +237,8 @@ const Coach = (() => {
       VIEWS.panel(host);
     });
     U.on(main, 'click', '[data-copiar]', () => copiarSemana(semana, () => VIEWS.panel(host)));
+    U.on(main, 'click', '[data-alerta]', (e, b) => alertaModal({ fecha: b.dataset.alerta }, () => VIEWS.panel(host)));
+    U.on(main, 'click', '[data-ver-asis]', (e, b) => { st.asModo = 'dia'; st.asDia = U.addDias(U.hoy(), 1); location.hash = `#/equipo/${b.dataset.verAsis}/asistencia`; });
     bindComunes(main, () => VIEWS.panel(host));
   }
 
@@ -638,5 +641,85 @@ const Coach = (() => {
     });
   }
 
-  return { render, VIEWS, st, vista, programarModal, entrenoModal, pasarListaModal, bindComunes, rerender };
+  /* ---------- Alerta de asistencia ---------- */
+  function diaTexto(f) {
+    const hoy = U.hoy();
+    return f === hoy ? 'hoy' : f === U.addDias(hoy, 1) ? 'mañana' : `el ${U.DIAS[U.diaSemana(f)].toLowerCase()} ${U.parse(f).getDate()}`;
+  }
+  function alertaModal(opts = {}, refrescar = () => {}) {
+    const hoy = U.hoy();
+    const fecha0 = opts.fecha || U.addDias(hoy, 1);
+    const cfg = Logic.alertaConfig();
+    const eqs = Logic.equipos();
+    U.modal({
+      titulo: 'Alerta de asistencia', sub: 'Preguntar quién va', ancho: 480,
+      html: `<form data-enviar>
+          <div class="small muted mb">A los deportistas les aparece un aviso al abrir la app para que contesten <b>Voy</b> o <b>No voy</b>. Se les sigue preguntando hasta que contesten o empiece el entreno.</div>
+          <div class="grid2"><div class="field"><label>Día del entreno</label><input class="input" type="date" name="fecha" value="${fecha0}" min="${hoy}" required></div>
+          <div class="field"><label>Equipo</label><select class="input" name="equipoId"><option value="">Todos los equipos</option>${eqs.map((q) => `<option value="${q.id}" ${q.id === opts.equipoId ? 'selected' : ''}>${esc(q.nombre)}</option>`).join('')}</select></div></div>
+          <div class="small mb" data-prev></div>
+          <button class="btn primary block">${ICON.bell} Enviar alerta</button>
+        </form>
+        <div data-activas></div>
+        <div class="card tight mt">
+          <label class="row gap" style="cursor:pointer"><input type="checkbox" data-auto ${cfg.auto ? 'checked' : ''}><b class="grow">Automática todos los días</b></label>
+          <div class="small muted mt-s">Desde esta hora se pregunta por el entreno del día siguiente, a todos los equipos.</div>
+          <div class="row gap mt-s"><span class="small">Hora</span><input class="input" type="time" data-hora value="${esc(cfg.hora || '19:00')}" style="width:auto"></div>
+        </div>`,
+      onMount: (el, close) => {
+        const f = $('[data-enviar]', el);
+        const prev = () => {
+          const { fecha, equipoId } = U.formData(f);
+          const ents = fecha ? Logic.entrenosDia(fecha, equipoId || null) : [];
+          $('[data-prev]', el).innerHTML = ents.length
+            ? `<span class="green">${ICON.check}</span> ${ents.length === 1 ? 'Hay 1 entreno' : `Hay ${ents.length} entrenos`} ${diaTexto(fecha)}: ${ents.map((e) => `${esc(Logic.equipo(e.equipoId)?.nombre || '')} ${esc(e.hora || '')}`).join(', ')}`
+            : `<span class="amber">${ICON.alert} No hay entrenos programados ${fecha ? diaTexto(fecha) : ''}${equipoId ? ' para ese equipo' : ''}.</span>`;
+        };
+        const activas = () => {
+          const al = Logic.alertasActivas();
+          $('[data-activas]', el).innerHTML = al.length ? `<div class="eyebrow mt mb-s">Alertas enviadas</div>${al.map((a) => `<div class="row gap" style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="cyan">${ICON.bell}</span><span class="grow small">${esc(U.fechaLarga(a.fecha))} · ${a.equipoId ? esc(Logic.equipo(a.equipoId)?.nombre || '') : 'Todos'}</span><button class="link red small" type="button" data-quitar="${a.id}">Quitar</button></div>`).join('')}` : '';
+        };
+        prev(); activas();
+        f.addEventListener('input', prev);
+        f.addEventListener('change', prev);
+        U.on(el, 'click', '[data-quitar]', (e, b) => { DB.del('alertas', b.dataset.quitar); activas(); refrescar(); });
+        f.onsubmit = (ev) => {
+          ev.preventDefault();
+          const { fecha, equipoId } = U.formData(f);
+          if (!fecha || fecha < hoy) return U.toast('Elegí un día desde hoy en adelante', 'error');
+          DB.where('alertas', (a) => a.tipo === 'asistencia' && a.fecha < hoy).forEach((a) => DB.del('alertas', a.id));
+          DB.put('alertas', { id: `asis_${fecha}_${equipoId || 'todos'}`, tipo: 'asistencia', fecha, equipoId: equipoId || null, creado: new Date().toISOString(), por: DB.session.nombre || '' });
+          close(); refrescar();
+          U.toast(`Alerta enviada: les va a aparecer al abrir la app`, 'ok');
+        };
+        const guardarAuto = () => {
+          const auto = $('[data-auto]', el).checked;
+          const hora = $('[data-hora]', el).value || '19:00';
+          DB.put('alertas', { ...Logic.alertaConfig(), auto, hora });
+          U.toast(auto ? `Alerta automática: todos los días a las ${hora}` : 'Alerta automática desactivada', auto ? 'ok' : undefined);
+          refrescar();
+        };
+        $('[data-auto]', el).onchange = guardarAuto;
+        $('[data-hora]', el).onchange = () => { if ($('[data-auto]', el).checked) guardarAuto(); };
+      },
+    });
+  }
+
+  function tarjetaAlerta() {
+    const man = U.addDias(U.hoy(), 1);
+    const ents = Logic.entrenosDia(man);
+    const cfg = Logic.alertaConfig();
+    const enviada = Logic.alertasActivas().filter((a) => a.fecha === man);
+    const estado = cfg.auto ? `<span class="tag cyan">Automática ${esc(cfg.hora)}</span>` : enviada.length ? '<span class="tag green">Enviada</span>' : '';
+    return `<div class="card">
+      <div class="card-head"><span class="eyebrow">Asistencia de mañana</span>${estado}</div>
+      ${ents.length ? ents.map((e) => {
+        const r = Logic.resumenAsistencia(e);
+        return `<div class="list-item click" data-ver-asis="${e.equipoId}" style="padding:8px 2px"><span class="dot round" style="background:${Logic.colorEquipo(e.equipoId)}"></span><div class="grow"><b class="small">${esc(Logic.equipo(e.equipoId)?.nombre || '')}</b> <span class="mono xs muted">${esc(e.hora || '')}</span><div class="xs"><span class="green">${r.van} van</span> · <span class="red">${r.noVan} no</span> · <span class="muted">${r.sin} sin contestar</span></div></div><span class="dim">${ICON.right}</span></div>`;
+      }).join('') : '<div class="small muted">Mañana no hay entrenos.</div>'}
+      <button class="btn block mt" data-alerta="${man}">${ICON.bell} ${enviada.length || cfg.auto ? 'Ajustar alerta' : 'Preguntar quién va'}</button>
+    </div>`;
+  }
+
+  return { render, VIEWS, st, vista, programarModal, entrenoModal, pasarListaModal, bindComunes, rerender, alertaModal };
 })();
