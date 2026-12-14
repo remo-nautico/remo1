@@ -667,7 +667,7 @@
     if (st.grTrip) { const t = DB.get('tripulaciones', st.grTrip); if (t) deps = deps.filter((d) => t.asientos.includes(d.id)); }
     const hoy = U.hoy();
     const desde = st.grPeriodo === 'mes' ? hoy.slice(0, 7) + '-01' : st.grPeriodo === '3m' ? U.addDias(hoy, -91) : '0000';
-    const entsEq = DB.where('entrenos', (e) => e.equipoId === eq.id && e.fecha <= hoy);
+    const entsEq = DB.where('entrenos', (e) => Logic.entrenoDeEquipo(e, eq.id) && e.fecha <= hoy);
     const clasesUsadas = [...new Set(entsEq.filter((e) => e.anota && e.anota.length).map((e) => e.titulo))].sort();
     const ids = new Set(deps.map((d) => d.id));
     let rs = DB.where('resultados', (r) => ids.has(r.deportistaId) && r.fecha >= desde && r.tipo === 'ergo');
@@ -708,7 +708,7 @@
      ============================================================ */
   V.equipo_tests = (host, eq) => {
     const main = vista(host);
-    const tests = DB.where('entrenos', (e) => e.equipoId === eq.id && e.esTest && e.fecha <= U.hoy()).sort((a, b) => b.fecha.localeCompare(a.fecha));
+    const tests = DB.where('entrenos', (e) => Logic.entrenoDeEquipo(e, eq.id) && e.esTest && e.fecha <= U.hoy()).sort((a, b) => b.fecha.localeCompare(a.fecha));
     const tipos = [...new Set(tests.map((e) => e.titulo))];
     if (!tipos.includes(st.testSel)) st.testSel = tipos[0] || '';
     const sesiones = tests.filter((e) => e.titulo === st.testSel).slice(0, 5);
@@ -794,7 +794,7 @@
         }).join('')}</tbody></table></div><div class="xs dim mt-s">Tocá una celda para pasar de vacío → vino ✓ → no vino ✕. "?" = dijo que va, sin pasar lista.</div>`;
     } else {
       const ym = st.asDia.slice(0, 7);
-      const entsMes = DB.where('entrenos', (e) => e.equipoId === eq.id && e.fecha.startsWith(ym) && e.fecha <= hoy);
+      const entsMes = DB.where('entrenos', (e) => Logic.entrenoDeEquipo(e, eq.id) && e.fecha.startsWith(ym) && e.fecha <= hoy);
       cuerpo = `<div class="table-wrap"><table class="t"><thead><tr><th>Deportista</th><th class="r">Entrenos</th><th class="r">Vino</th><th class="r">Faltó</th><th class="r">Sin pasar</th><th style="width:30%">Asistencia</th></tr></thead><tbody>
         ${deps.map((d) => {
           let si = 0, no = 0, sp = 0;

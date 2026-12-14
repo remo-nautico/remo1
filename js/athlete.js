@@ -32,11 +32,6 @@ const Athlete = (() => {
     const host = montar(root, tab);
     window.scrollTo(0, 0);
     const me = yo();
-    if (!Logic.equiposDe(me).length && tab !== 'perfil') {
-      const main = vista(host);
-      main.innerHTML = `<div class="eyebrow mt">${esc(DB.club.nombre)}</div><h1>Hola, ${esc(me.nombre.split(' ')[0])}</h1><div class="empty mt">Tu entrenador todavía no te asignó a un equipo. Cuando lo haga vas a ver acá tus entrenos.</div>`;
-      return;
-    }
     ({ semana: vSemana, datos: vDatos, ergo: vErgo, tabla: vTabla, perfil: vPerfil })[tab](host, a);
     revisarAlerta();
   }
@@ -53,7 +48,7 @@ const Athlete = (() => {
     // "Más tarde" la pospone una hora, salvo que el entrenador mande una alerta nueva
     const pos = Number(localStorage.getItem(LS_POSPUESTA) || 0);
     const fechas = new Set(pend.map((e) => e.fecha));
-    const nueva = Logic.alertasActivas().some((a) => fechas.has(a.fecha) && (!a.equipoId || Logic.enEquipo(me, a.equipoId)) && Date.parse(a.creado || 0) > pos);
+    const nueva = Logic.alertasActivas().some((a) => fechas.has(a.fecha) && true && Date.parse(a.creado || 0) > pos);
     if (Date.now() - pos < 60 * 60 * 1000 && !nueva) return;
     alertaModal(pend, me);
   }
@@ -103,9 +98,9 @@ const Athlete = (() => {
     const hoy = U.hoy();
     const sem = U.semanaDe(st.semana);
     if (!sem.includes(st.dia)) st.dia = sem.includes(hoy) ? hoy : sem[0];
-    const ents = Logic.entrenosDia(st.dia, Logic.equiposDe(me));
+    const ents = Logic.entrenosDia(st.dia);
     const e = ents[0];
-    const proxEv = Logic.eventosDe(Logic.equiposDe(me)).filter((x) => (x.fechaFin || x.fecha) >= hoy).slice(0, 2);
+    const proxEv = Logic.eventosDe().filter((x) => (x.fechaFin || x.fecha) >= hoy).slice(0, 2);
     const esEstaSemana = sem.includes(hoy);
 
     let asistHTML = '';
@@ -132,21 +127,21 @@ const Athlete = (() => {
       <div class="row between mt mb-s"><button class="icon-btn" data-sem="-1">${ICON.left}</button><button class="link muted xs mono" data-sem="0" style="letter-spacing:.14em">${esEstaSemana ? 'ESTA SEMANA' : 'VOLVER A ESTA SEMANA'}</button><button class="icon-btn" data-sem="1">${ICON.right}</button></div>
       ${e && st.dia === hoy ? `<div class="time-big mb"><span class="cyan">${ICON.clock}</span><div><div class="eyebrow cyan">Hoy</div><div class="t">${esc(e.hora)}${e.horaFin ? ' – ' + esc(e.horaFin) : ''}</div></div></div>` : ''}
       <div class="days7">${sem.map((d) => {
-        const m = marcasDia(d, Logic.equiposDe(me));
+        const m = marcasDia(d);
         return `<div class="d ${d === st.dia ? 'on' : ''} ${m.comp ? 'comp' : ''}" data-dia="${d}"><div class="w">${U.DIAS_CORTO[U.diaSemana(d)]}</div><div class="n">${U.parse(d).getDate()}</div><div class="mk">${m.es.map((x) => `<i class="${x.esTest ? 't' : ''}"></i>`).join('')}${m.comp ? '<i class="c"></i>' : ''}</div></div>`;
       }).join('')}</div>
       <div class="row gap-l xs muted mt-s"><span>— Entreno</span><span class="amber">— Test</span><span class="red">■ Competición</span></div>
       <div class="col gap mt">
         ${asistHTML}
         ${e ? `<div class="work-card" data-go="#/ergo/${e.id}">
-          <div class="row between"><span class="eyebrow">${st.dia === hoy ? 'Hoy' : U.DIAS[U.diaSemana(st.dia)]} · ${U.DIAS[U.diaSemana(e.fecha)]} ${U.parse(e.fecha).getDate()}</span><span class="tag">${(Logic.TIPOS[e.tipo] || {}).corto || ''}</span></div>
+          <div class="row between"><span class="eyebrow">${st.dia === hoy ? 'Hoy' : U.DIAS[U.diaSemana(st.dia)]} · ${U.DIAS[U.diaSemana(e.fecha)]} ${U.parse(e.fecha).getDate()} · ${esc(Logic.eqDeEntreno(e).nombre)}</span><span class="tag">${(Logic.TIPOS[e.tipo] || {}).corto || ''}</span></div>
           <div class="row between"><div class="t">${esc(e.titulo)}</div>${e.bloques && e.bloques.length ? `<span class="mono small muted">${U.fmtMetros(U.metrosEstimados(e.bloques))} m</span>` : ''}</div>
           ${(() => { const mb = Logic.miBote(e, me.id); return mb ? `<div class="card tight mt-s" style="background:rgba(61,214,208,.08);border-color:rgba(61,214,208,.35)"><div class="small">${ICON.boat} Vas en <b>${esc(mb.barco.nombre)}</b> <span class="xs muted">${esc(mb.barco.clase)}${mb.sinBote ? ' · bote a confirmar' : ''}</span> · <b>${esc(mb.asiento)}</b></div>${mb.companeros.length ? `<div class="xs muted mt-s">Con ${esc(mb.companeros.join(', '))}</div>` : ''}</div>` : Logic.botesDe(e).length ? `<div class="small mt-s">${ICON.boat} Botes: <b>${esc(Logic.botesTxt(e))}</b>${e.tipo === 'agua' ? ' <span class="xs muted">· todavía no te asignaron bote</span>' : ''}</div>` : ''; })()}
           ${e.notas ? `<div class="small muted mt-s">${esc(e.notas)}</div>` : ''}
           ${res ? `<div class="row gap mt" style="border-top:1px solid var(--line);padding-top:10px"><span class="green">${ICON.check}</span><span class="small grow">Anotado · <b class="mono">${U.fmtTiempo(res.parcial)}</b> /500</span><span class="small green">Ver ›</span></div>`
           : e.anota && e.anota.length && e.fecha <= hoy ? `<button class="btn primary block upper mt">${ICON.plus} Anotar resultados</button>` : e.anota && e.anota.length ? '<div class="xs muted mt-s">Ese día vas a anotar tus datos acá.</div>' : ''}
         </div>` : `<div class="empty small">${U.DIAS[U.diaSemana(st.dia)]}: sin entreno programado.</div>`}
-        ${ents.length > 1 ? ents.slice(1).map((x) => `<div class="card tight click" data-go="#/ergo/${x.id}"><b>${esc(x.titulo)}</b> <span class="xs muted">${esc(x.hora)}</span></div>`).join('') : ''}
+        ${ents.length > 1 ? ents.slice(1).map((x) => `<div class="card tight click" data-go="#/ergo/${x.id}"><b>${esc(x.titulo)}</b> <span class="xs muted">${esc(x.hora)} · ${esc(Logic.eqDeEntreno(x).nombre)}</span></div>`).join('') : ''}
       </div>
       ${proxEv.length ? `<div class="eyebrow mt-l mb-s">Próximos</div>${proxEv.map(evRow).join('')}` : ''}`;
 
@@ -252,7 +247,7 @@ const Athlete = (() => {
     const main = vista(host);
     const me = yo();
     const hoy = U.hoy();
-    const pendientes = DB.where('entrenos', (e) => Logic.enEquipo(me, e.equipoId) && e.fecha <= hoy && e.fecha >= U.addDias(hoy, -4) && e.anota && e.anota.length && !Logic.resultadoDe(e.id, me.id)).sort((a, b) => b.fecha.localeCompare(a.fecha));
+    const pendientes = DB.where('entrenos', (e) => e.fecha <= hoy && e.fecha >= U.addDias(hoy, -4) && e.anota && e.anota.length && !Logic.resultadoDe(e.id, me.id)).sort((a, b) => b.fecha.localeCompare(a.fecha));
     main.innerHTML = `
       <div class="eyebrow">Anotar</div><h1>¿Qué entrenaste?</h1>
       <div class="photo-zone mt">
@@ -533,13 +528,13 @@ const Athlete = (() => {
     const hoy = U.hoy();
     // Lo que se ve acá lo decide el entrenador (página Rankings)
     const comparar = Logic.rankingsConfig().compararEntrenos;
-    const rks = Logic.rankingsLista().filter((r) => r.visible && (!r.equipoId || Logic.enEquipo(me, r.equipoId)));
+    const rks = Logic.rankingsLista().filter((r) => r.visible && true);
     const modos = [comparar && ['entreno', 'Por entreno'], rks.length && ['ranking', 'Ranking']].filter(Boolean);
     if (!modos.find(([k]) => k === st.tbModo)) st.tbModo = modos.length ? modos[0][0] : '';
     let cuerpo = '';
     if (st.tbModo === 'entreno') {
       // Entrenos de mi equipo que ya tienen resultados anotados
-      const ents = DB.where('entrenos', (e) => Logic.enEquipo(me, e.equipoId) && e.fecha <= hoy)
+      const ents = DB.where('entrenos', (e) => e.fecha <= hoy)
         .filter((e) => DB.where('resultados', (r) => r.entrenoId === e.id).length)
         .sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.hora || '').localeCompare(a.hora || '')).slice(0, 40);
       if (!ents.find((e) => e.id === st.tbEnt)) st.tbEnt = (ents.find((e) => Logic.resultadoDe(e.id, me.id)) || ents[0] || {}).id || '';
