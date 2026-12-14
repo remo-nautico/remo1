@@ -142,12 +142,54 @@ const Logic = (() => {
     ppm: { nombre: 'Pulso medio', corto: 'Pulso', fmt: (v) => `${Math.round(v)} ppm`, de: (r) => r.ppm },
   };
 
+  /* ---------- Rankings (los arma y publica el entrenador) ---------- */
+  const RANK_METRICAS = {
+    metros: { t: 'Metros', menor: false, fmt: (v) => (v >= 1000 ? `${(v / 1000).toFixed(1).replace('.', ',')} km` : `${v} m`) },
+    sesiones: { t: 'Sesiones', menor: false, fmt: (v) => `${v}` },
+    parcial: { t: 'Mejor /500', menor: true, fmt: (v) => U.fmtTiempo(v) },
+    t2000: { t: '2000 m', menor: true, fmt: (v) => U.fmtTiempo(v) },
+    asistencia: { t: 'Asistencia', menor: false, fmt: (v) => `${v}%` },
+  };
+  const RANK_PERIODOS = { semana: 'Esta semana', mes: 'Este mes', temp: 'Temporada' };
+  function desdePeriodo(p) {
+    const hoy = U.hoy();
+    return p === 'semana' ? U.lunes(hoy) : p === 'mes' ? hoy.slice(0, 7) + '-01' : '0000';
+  }
+  function valorRanking(depId, met, desde) {
+    const hoy = U.hoy();
+    const rs = resultadosDep(depId).filter((r) => r.fecha >= desde && r.fecha <= hoy);
+    if (met === 'metros') { const m = rs.reduce((a, r) => a + (r.metros || 0), 0); return m || null; }
+    if (met === 'sesiones') return rs.length || null;
+    if (met === 'parcial') { const ps = rs.filter((r) => r.tipo === 'ergo').flatMap((r) => (r.series || []).map((x) => x.parcial)).filter(Boolean); return ps.length ? Math.min(...ps) : null; }
+    if (met === 't2000') { const ts = rs.filter((r) => r.tipo === 'ergo' && r.series && r.series.length === 1 && r.series[0].metros === 2000 && r.series[0].tiempo).map((r) => r.series[0].tiempo); return ts.length ? Math.min(...ts) : null; }
+    if (met === 'asistencia') {
+      const as = DB.where('asistencia', (a) => a.deportistaId === depId && a.presente !== null && a.presente !== undefined && (DB.get('entrenos', a.entrenoId)?.fecha || '') >= desde && (DB.get('entrenos', a.entrenoId)?.fecha || '') <= hoy);
+      return as.length ? Math.round((as.filter((a) => a.presente).length / as.length) * 100) : null;
+    }
+    return null;
+  }
+  // Filas ordenadas de un ranking: [{ d, v }]
+  function tablaRanking(rk) {
+    const met = RANK_METRICAS[rk.metrica] || RANK_METRICAS.metros;
+    const desde = desdePeriodo(rk.periodo);
+    const deps = rk.equipoId ? deportistasDe(rk.equipoId) : DB.all('deportistas').filter((d) => d.equipoId);
+    return deps.map((d) => ({ d, v: valorRanking(d.id, rk.metrica, desde) })).filter((x) => x.v !== null)
+      .sort((a, b) => (met.menor ? a.v - b.v : b.v - a.v));
+  }
+  const rankingsConfig = () => DB.get('rankings', 'config') || { id: 'config', compararEntrenos: true };
+  const rankingsLista = () => DB.where('rankings', (r) => r.id !== 'config').sort((a, b) => (a.orden || 0) - (b.orden || 0) || (a.nombre || '').localeCompare(b.nombre || ''));
+  const descRanking = (rk) => `${(RANK_METRICAS[rk.metrica] || {}).t || ''} · ${(RANK_PERIODOS[rk.periodo] || '').toLowerCase()} · ${rk.equipoId ? (equipo(rk.equipoId)?.nombre || '') : 'todo el club'}`;
+
+  /* ---------- Botes de un entreno de agua ---------- */
+  const botesDe = (e) => (e && e.barcos ? e.barcos.map((id) => DB.get('barcos', id)).filter(Boolean) : []);
+  const botesTxt = (e) => botesDe(e).map((b) => `${b.nombre} (${b.clase})`).join(', ');
+
   function colorEquipo(id) { const e = equipo(id); return e ? e.color : '#9aa4b2'; }
   function nombreDep(id) { const d = DB.get('deportistas', id); return d ? d.nombre : '—'; }
 
   return {
     TIPOS, ANOTA, MODALIDADES, CLASES, PLAZAS, esShell, METRICAS,
     armarResultado, equipo, equipos, deportistasDe, entrenosDia, entrenosRango, asist, setAsist, resultadoDe, resultadosDep,
-    eventosOrden, eventosDe, resumenAsistencia, puedeContestar, alertaConfig, alertasActivas, pendientesAlerta, mejores, metrosMes, colorEquipo, nombreDep,
+    eventosOrden, eventosDe, resumenAsistencia, puedeContestar, alertaConfig, alertasActivas, pendientesAlerta, RANK_METRICAS, RANK_PERIODOS, tablaRanking, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, mejores, metrosMes, colorEquipo, nombreDep,
   };
 })();

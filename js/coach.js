@@ -35,6 +35,7 @@ const Coach = (() => {
         ${navItem('#/plantillas', ICON.layers, 'Crear plantillas', path)}
         ${navItem('#/hangar', ICON.boat, 'Hangar', path)}
         ${navItem('#/eventos', ICON.flag, 'Eventos', path)}
+        ${navItem('#/rankings', ICON.chart, 'Rankings', path)}
         ${navItem('#/tecnico', ICON.whistle, 'Cuerpo técnico', path)}
         ${navItem('#/solicitudes', ICON.inbox, 'Solicitudes', path, sol ? `<span class="badge">${sol}</span>` : '')}
         ${navItem('#/club', ICON.shield, 'Club', path)}
@@ -141,6 +142,7 @@ const Coach = (() => {
         <div class="row between"><div class="row gap-s"><span class="dot" style="background:${eq ? eq.color : '#888'}"></span><b>${esc(eq ? eq.nombre : '—')}</b>${conFecha ? `<span class="muted small">· ${U.fechaCorta(e.fecha)}</span>` : ''}</div><span class="mono muted">${esc(e.hora || '')}</span></div>
         <div class="title click" data-entreno="${e.id}" style="cursor:pointer">${esc(e.titulo)}</div>
         <div class="wk"><b class="mono xs" style="color:${tipo.color}">${tipo.corto}</b> ${esc(U.descBloques(e.bloques) || e.notas || '')}${anotan ? ' · anotan datos' : ''}${e.esTest ? ' · <span class="amber">test</span>' : ''}</div>
+        ${Logic.botesDe(e).length ? `<div class="xs muted mt-s">${ICON.boat} ${esc(Logic.botesTxt(e))}</div>` : ''}
         <div class="row gap mt-s"><span class="small muted" style="width:80px">Asistencia</span><div class="progress"><i style="width:${ra.total ? (num / ra.total) * 100 : 0}%"></i></div><span class="mono small">${num}/${ra.total}</span></div>
         <div class="meta">
           <span>${pie} <button class="link" data-lista="${e.id}">Pasar lista</button></span>
@@ -334,6 +336,7 @@ const Coach = (() => {
         <div class="field"><label>Título</label><input name="titulo" required value="${esc(base.titulo || '')}" placeholder="8 × 500 m r 2'"></div>
         <div class="field"><label>Tipo</label><select name="tipo">${Object.entries(Logic.TIPOS).map(([k, t]) => `<option value="${k}" ${base.tipo === k ? 'selected' : ''}>${t.nombre}</option>`).join('')}</select></div>
       </div>
+      <div class="field ${base.tipo === 'agua' ? '' : 'hidden'}" data-botes-wrap><label>${ICON.boat} Bote que se va a usar <span class="red">*</span></label><div class="row gap-l wrap" data-botes></div></div>
       ${bloquesHTML(base.bloques)}
       <div class="field"><label>Indicaciones</label><textarea name="notas" placeholder="Calentamiento, ritmo, pulso objetivo…">${esc(base.notas || '')}</textarea></div>
       ${anotaHTML(base.anota || [])}
@@ -348,6 +351,24 @@ const Coach = (() => {
       titulo: e ? 'Editar entreno' : 'Programar entreno', sub: e ? Logic.equipo(e.equipoId)?.nombre : 'Nuevo entreno', ancho: 640, html,
       onMount: (el, close) => {
         bindBloques(el);
+        // Botes: solo para entrenos de agua. Muestra si ya están ocupados ese día.
+        let elegidos = new Set(base.barcos || []);
+        const pintarBotes = () => {
+          const caja = $('[data-botes]', el);
+          $$('[name=barcos]', caja).forEach((c) => { if (c.checked) elegidos.add(c.value); else elegidos.delete(c.value); });
+          const fecha = $('[name=fecha]', el).value;
+          const orden = (b) => Logic.CLASES.indexOf(b.clase);
+          const botes = DB.all('barcos').filter((b) => Logic.esShell(b) && !b.retirado).sort((a, b) => orden(a) - orden(b) || a.nombre.localeCompare(b.nombre));
+          const ocupados = {};
+          DB.where('entrenos', (x) => x.fecha === fecha && (!e || x.id !== e.id) && x.barcos && x.barcos.length).forEach((x) => x.barcos.forEach((id) => { (ocupados[id] = ocupados[id] || []).push(`${Logic.equipo(x.equipoId)?.nombre || ''} ${x.hora || ''}`.trim()); }));
+          caja.innerHTML = botes.length ? botes.map((b) => `<label class="check"><input type="checkbox" name="barcos" data-multi value="${b.id}" ${elegidos.has(b.id) ? 'checked' : ''} ${b.estado === 'fuera' ? 'disabled' : ''}> <b>${esc(b.nombre)}</b> <span class="xs muted">${esc(b.clase)}</span>${b.estado === 'fuera' ? ' <span class="xs red">fuera de servicio</span>' : ''}${ocupados[b.id] ? ` <span class="xs amber">ese día: ${esc(ocupados[b.id].join(', '))}</span>` : ''}</label>`).join('')
+            : '<div class="small muted">No hay botes cargados. Cargalos en <a href="#/hangar" data-close>Hangar</a>.</div>';
+        };
+        const verBotes = () => { $('[data-botes-wrap]', el).classList.toggle('hidden', $('[name=tipo]', el).value !== 'agua'); };
+        pintarBotes();
+        $('[name=tipo]', el).addEventListener('change', verBotes);
+        $('[name=fecha]', el).addEventListener('change', pintarBotes);
+        $('[name=plantillaId]', el).addEventListener('change', () => setTimeout(verBotes));
         $('[name=plantillaId]', el).onchange = (ev) => {
           const p = DB.get('plantillas', ev.target.value);
           if (!p) return;
@@ -364,7 +385,9 @@ const Coach = (() => {
           ev.preventDefault();
           const f = U.formData(ev.target);
           const bloques = leerBloques(el);
-          const datos = { fecha: f.fecha, hora: f.hora, horaFin: f.horaFin, plantillaId: f.plantillaId || null, titulo: f.titulo.trim() || U.descBloques(bloques), tipo: f.tipo, bloques, notas: f.notas, anota: f.anota || [], esTest: f.esTest, conComentario: f.conComentario };
+          const barcos = f.tipo === 'agua' ? (f.barcos || []) : [];
+          if (f.tipo === 'agua' && !barcos.length) { U.toast('Elegí el bote que se va a usar.', 'error'); $('[data-botes-wrap]', el).scrollIntoView({ block: 'center' }); return; }
+          const datos = { fecha: f.fecha, hora: f.hora, horaFin: f.horaFin, plantillaId: f.plantillaId || null, titulo: f.titulo.trim() || U.descBloques(bloques), tipo: f.tipo, bloques, notas: f.notas, anota: f.anota || [], esTest: f.esTest, conComentario: f.conComentario, barcos };
           if (e) {
             DB.put('entrenos', { ...e, ...datos });
             U.toast('Entreno actualizado', 'ok');
@@ -401,6 +424,7 @@ const Coach = (() => {
         <span class="tag">${esc(e.hora || '')}${e.horaFin ? '–' + esc(e.horaFin) : ''}</span>
         <span class="tag green">${(Logic.TIPOS[e.tipo] || Logic.TIPOS.otro).corto}</span>
         ${e.esTest ? '<span class="tag amber">Test</span>' : ''}
+        ${Logic.botesDe(e).length ? `<span class="tag cyan">${ICON.boat} ${esc(Logic.botesTxt(e))}</span>` : ''}
       </div>
       <div class="muted small mb">${esc(U.descBloques(e.bloques))}${e.notas ? ' · ' + esc(e.notas) : ''}</div>
       <div class="row gap wrap mb">
