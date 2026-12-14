@@ -315,15 +315,13 @@
           <div class="row gap"><button class="btn primary">Guardar clave</button>${key ? '<span class="tag green">Configurada</span>' : '<span class="tag amber">Sin configurar</span>'}</div></form></div>
       </div>
       <div class="sect-title"><div><span class="eyebrow">Equipos</span> <span class="muted small">${eqs.length}</span></div><button class="btn sm" data-eq-nuevo>${ICON.plus} Nuevo equipo</button></div>
-      <div class="card flush list">${eqs.map((q) => `<div class="list-item"><span class="dot round" style="background:${q.color};width:12px;height:12px"></span><div class="grow"><b>${esc(q.nombre)}</b><div class="xs muted">${Logic.deportistasDe(q.id).length} deportistas</div></div><button class="btn sm" data-eq="${q.id}">Editar</button></div>`).join('') || '<div class="list-item muted">Todavía no hay equipos.</div>'}</div>
-      ${DB.session.modo === 'demo' ? `<div class="card mt"><div class="eyebrow amber">Modo demo</div><p class="small muted">Estás usando datos de ejemplo guardados en este navegador. Podés volver a generarlos cuando quieras.</p><button class="btn danger" data-reset>Restablecer datos de ejemplo</button></div>` : ''}`;
+      <div class="card flush list">${eqs.map((q) => `<div class="list-item"><span class="dot round" style="background:${q.color};width:12px;height:12px"></span><div class="grow"><b>${esc(q.nombre)}</b><div class="xs muted">${Logic.deportistasDe(q.id).length} deportistas</div></div><button class="btn sm" data-eq="${q.id}">Editar</button></div>`).join('') || '<div class="list-item muted">Todavía no hay equipos.</div>'}</div>`;
     const guardar = async (patch, msg) => { try { await DB.guardarClub(patch); U.toast(msg, 'ok'); Coach.rerender(); } catch (err) { U.toast(err.message, 'error'); } };
     $('[data-f=club]', main).onsubmit = (e) => { e.preventDefault(); guardar({ nombre: U.formData(e.target).nombre.trim() }, 'Club actualizado'); };
     $('[data-f=ia]', main).onsubmit = (e) => { e.preventDefault(); guardar({ gemini_key: U.formData(e.target).gemini_key.trim() }, 'Clave guardada'); };
     U.on(main, 'click', '[data-copiar]', () => { navigator.clipboard?.writeText(DB.club.codigo || ''); U.toast('Código copiado'); });
     U.on(main, 'click', '[data-eq-nuevo]', () => equipoModal(null));
     U.on(main, 'click', '[data-eq]', (e, b) => equipoModal(DB.get('equipos', b.dataset.eq)));
-    U.on(main, 'click', '[data-reset]', async () => { if (await U.confirmar('¿Borrar todos los cambios y volver a los datos de ejemplo?', { ok: 'Restablecer', peligro: true })) { DB.resetDemo(); location.hash = '#/panel'; App.route(); } });
   };
   function equipoModal(q) {
     const x = q || { color: Charts.PALETA[DB.all('equipos').length % Charts.PALETA.length] };

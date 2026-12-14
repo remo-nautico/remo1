@@ -10,7 +10,7 @@ No necesita compilar nada: son archivos estáticos (HTML + CSS + JS).
 ## Probarla
 
 Abrí `index.html` desde un servidor (GitHub Pages, o en la compu `python3 -m http.server` y entrá a `http://localhost:8000`).
-En la pantalla de inicio está **"Probá la demo"**: entrás como entrenador o como cualquier deportista con datos de ejemplo guardados en tu navegador.
+Antes hay que preparar Supabase (ver abajo).
 
 ## Publicar en GitHub Pages
 
@@ -20,8 +20,8 @@ Settings → Pages → *Deploy from a branch* → rama y carpeta `/ (root)`.
 
 1. En Supabase → **SQL Editor**, pegá y ejecutá `supabase/schema.sql`. Crea las tablas `clubes`, `miembros` y `registros` con permisos por rol. No toca las tablas de la versión anterior.
 2. `js/config.js` ya apunta a tu proyecto. Si querés que la gente entre con un nombre de usuario (sin email), en Supabase → Authentication → Providers → Email desactivá **Confirm email**.
-3. El entrenador se registra con **"Crear un club nuevo"**. En *Club* ve el **código del club**.
-4. Deportistas y otros entrenadores se registran con **"Unirme a un club"** + el código. Aparecen en *Solicitudes*; el entrenador los aprueba y les asigna equipo.
+3. Por ahora hay **un solo club** (código `REMO01`, en `js/config.js`). El club y su primer entrenador se crean desde el SQL Editor; desde la app no se pueden crear clubes.
+4. Toda cuenta nueva se suma sola a ese club como pendiente. Aparece en *Solicitudes*; el entrenador la aprueba como deportista o entrenador y le asigna equipo.
 
 Permisos: el entrenador puede editar todo su club; el deportista solo puede escribir sus resultados, su asistencia, su ficha y reportar incidencias.
 
@@ -41,8 +41,7 @@ css/app.css           estilos
 js/config.js          Supabase + modelos de Gemini
 js/util.js            fechas, tiempos de remo, modales, íconos
 js/logic.js           cálculos (parcial, vatios, asistencia, mejores marcas)
-js/store.js           datos: modo demo (localStorage) o Supabase
-js/seed.js            datos de ejemplo
+js/store.js           datos y sesión (Supabase)
 js/gemini.js          lectura de fotos con IA
 js/charts.js          gráficos SVG
 js/registro.js        editor de resultados

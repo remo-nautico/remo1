@@ -104,7 +104,9 @@ begin
   return v_club;
 end $$;
 
-grant execute on function public.crear_club(text, text) to authenticated;
+-- Por ahora hay un solo club: nadie puede crear clubes nuevos desde la app.
+-- (El club y su primer entrenador se crean a mano desde el SQL Editor.)
+revoke execute on function public.crear_club(text, text) from public, anon, authenticated;
 grant execute on function public.unirse_club(text, text, text) to authenticated;
 
 -- ---------- Seguridad por filas (RLS) ----------

@@ -551,8 +551,7 @@ const Athlete = (() => {
         <div class="field"><label>Peso (kg)</label><input name="peso" inputmode="decimal" value="${esc(me.peso || '')}"></div>
         <div class="field"><label>Altura (cm)</label><input name="altura" inputmode="numeric" value="${esc(me.altura || '')}"></div>
       </div><button class="btn primary">Guardar</button><div class="xs muted mt-s">El peso se usa para calcular tus vatios por kilo.</div></form>
-      <button class="btn block mt-l" data-logout>${ICON.logout} Cerrar sesión</button>
-      ${DB.session.modo === 'demo' ? '<div class="xs muted mt-s" style="text-align:center">Modo demo · los datos se guardan solo en este navegador</div>' : ''}`;
+      <button class="btn block mt-l" data-logout>${ICON.logout} Cerrar sesión</button>`;
     $('[data-f]', main).onsubmit = (e) => {
       e.preventDefault();
       const f = U.formData(e.target);

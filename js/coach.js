@@ -60,7 +60,7 @@ const Coach = (() => {
       <div class="side-foot">
         <div class="row gap" style="padding:8px 10px">
           <span class="avatar">${U.iniciales(DB.session.nombre)}</span>
-          <div class="grow"><div class="small ellipsis">${esc(DB.session.nombre)}</div><div class="xs muted">Entrenador${DB.session.modo === 'demo' ? ' · demo' : ''}</div></div>
+          <div class="grow"><div class="small ellipsis">${esc(DB.session.nombre)}</div><div class="xs muted">Entrenador</div></div>
           <button class="icon-btn sm" data-logout title="Cerrar sesión">${ICON.logout}</button>
         </div>
       </div>`;
