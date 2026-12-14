@@ -412,24 +412,38 @@ const Coach = (() => {
     DB.where('entrenos', (x) => x.fecha === e.fecha && x.id !== e.id && x.barcos && x.barcos.length).forEach((x) => x.barcos.forEach((bid) => { (ocupados[bid] = ocupados[bid] || []).push(`${Logic.equipo(x.equipoId)?.nombre || ''} ${x.hora || ''}`.trim()); }));
     const barco = (bt) => (bt.barcoId ? DB.get('barcos', bt.barcoId) : null);
     const nombreB = (bt) => { const b = barco(bt); return b ? b.nombre : `${bt.tripulacionId ? DB.get('tripulaciones', bt.tripulacionId)?.nombre || 'Tripulación' : 'Improvisada'} (sin bote)`; };
+    // La tabla arranca con todos los botes disponibles del club (los ya armados primero en su lugar)
+    const enUso = new Set(botes.map((b) => b.barcoId).filter(Boolean));
+    DB.all('barcos').filter((b) => Logic.esShell(b) && !b.retirado && b.estado !== 'fuera' && !enUso.has(b.id))
+      .forEach((b) => botes.push({ barcoId: b.id, clase: b.clase, tripulacionId: null, asientos: Array(Logic.PLAZAS[b.clase] || 1).fill(null) }));
+    const ordenClase = (c) => { const i = Logic.CLASES.indexOf(c); return i < 0 ? 99 : i; };
+    botes.sort((x, y) => (ocupados[x.barcoId] ? 1 : 0) - (ocupados[y.barcoId] ? 1 : 0) || ordenClase(x.clase) - ordenClase(y.clase) || nombreB(x).localeCompare(nombreB(y)));
+    const trips = DB.where('tripulaciones', (t) => t.equipoId === e.equipoId && !t.archivada)
+      .sort((a, b) => (b.titular ? 1 : 0) - (a.titular ? 1 : 0) || ordenClase(a.clase) - ordenClase(b.clase) || a.nombre.localeCompare(b.nombre));
     U.modal({
-      titulo: 'Armar botes', sub: `${Logic.equipo(e.equipoId)?.nombre || ''} · ${U.fechaCorta(e.fecha)} ${e.hora || ''}`, ancho: 640,
+      titulo: 'Armar botes', sub: `${Logic.equipo(e.equipoId)?.nombre || ''} · ${U.fechaCorta(e.fecha)} ${e.hora || ''}`, ancho: 760,
       html: `<div data-cuerpo></div>
         <div class="row gap end mt"><button type="button" class="btn ghost" data-close>Cancelar</button><button type="button" class="btn primary" data-guardar>Guardar</button></div>`,
       onMount: (el, close) => {
-        let modo = 'persona';
+        let modo = 'tabla';
         const dondeVa = (depId) => { for (let k = 0; k < botes.length; k++) { const i = botes[k].asientos.indexOf(depId); if (i >= 0) return { k, i }; } return null; };
-        const libresDe = () => {
-          const enUso = new Set(botes.map((b) => b.barcoId).filter(Boolean));
-          return DB.all('barcos').filter((b) => Logic.esShell(b) && !b.retirado && b.estado !== 'fuera' && !enUso.has(b.id))
-            .sort((a, b) => Logic.CLASES.indexOf(a.clase) - Logic.CLASES.indexOf(b.clase) || a.nombre.localeCompare(b.nombre));
+        const cargarTrip = (tid) => {
+          const t = DB.get('tripulaciones', tid); if (!t) return;
+          const vacio = (bt) => bt.asientos.every((x) => !x);
+          let k = botes.findIndex((bt) => bt.barcoId && bt.barcoId === t.barcoId && bt.clase === t.clase);
+          if (k < 0) k = botes.findIndex((bt) => bt.clase === t.clase && vacio(bt) && !ocupados[bt.barcoId]);
+          if (k < 0) k = botes.findIndex((bt) => bt.clase === t.clase && vacio(bt));
+          if (k < 0) { U.toast(`No hay un ${t.clase} libre para cargar ${t.nombre}`, 'err'); return; }
+          const gente = (t.asientos || []).slice(0, botes[k].asientos.length);
+          gente.filter(Boolean).forEach((d) => { const pos = dondeVa(d); if (pos) botes[pos.k].asientos[pos.i] = null; });
+          botes[k].asientos = botes[k].asientos.map((_, i) => gente[i] || null);
+          botes[k].tripulacionId = t.id;
+          U.toast(`${t.nombre} cargada en ${nombreB(botes[k])}`, 'ok');
         };
-        const nuevoBote = (bid) => { const b = DB.get('barcos', bid); botes.push({ barcoId: b.id, clase: b.clase, tripulacionId: null, asientos: Array(Logic.PLAZAS[b.clase] || 1).fill(null) }); return botes.length - 1; };
-        const optBarco = (b) => `<option value="n:${b.id}">${esc(b.nombre)} · ${esc(b.clase)}${ocupados[b.id] ? ` · ocupado ${esc(ocupados[b.id].join(', '))}` : ''}</option>`;
         const pintar = () => {
           const usados = new Set(botes.flatMap((b) => b.asientos).filter(Boolean));
-          const libres = libresDe();
-          const tabs = `<div class="seg mb" style="display:flex">${[['persona', 'Por persona'], ['asiento', 'Por bote']].map(([m, t]) => `<button type="button" style="flex:1" class="${modo === m ? 'on' : ''}" data-modo="${m}">${t}</button>`).join('')}</div>`;
+          const tabs = `<div class="seg mb" style="display:flex">${[['tabla', 'Tabla de botes'], ['persona', 'Por persona']].map(([m, t]) => `<button type="button" style="flex:1" class="${modo === m ? 'on' : ''}" data-modo="${m}">${t}</button>`).join('')}</div>`;
+          const carga = trips.length ? `<select class="input mb" data-cargar-trip><option value="">Cargar tripulación guardada…</option>${trips.map((t) => `<option value="${t.id}">${esc(t.nombre)} · ${esc(t.clase)}${t.titular ? ' · titular' : ''}</option>`).join('')}</select>` : '';
           const sinLugar = deps.filter((d) => respuesta(d) === 'voy' && !usados.has(d.id));
           const enBoteNoVa = deps.filter((d) => respuesta(d) === 'no' && usados.has(d.id));
           const avisos = `${enBoteNoVa.length ? `<div class="small red mt">${ICON.alert} Están en un bote pero dijeron que no van: ${enBoteNoVa.map((d) => esc(d.nombre.split(' ')[0])).join(', ')}</div>` : ''}
@@ -440,25 +454,27 @@ const Coach = (() => {
               ${ordenDeps.map((d) => {
                 const r = respuesta(d); const pos = dondeVa(d.id);
                 const tag = r === 'voy' ? '<span class="tag green">Va</span>' : r === 'no' ? '<span class="tag red">No va</span>' : '<span class="tag">Sin contestar</span>';
-                const armados = botes.map((bt, k) => {
+                const ops = botes.map((bt, k) => {
                   const lib = bt.asientos.filter((x) => !x).length; const aca = pos && pos.k === k;
-                  return `<option value="k:${k}" ${aca ? 'selected' : ''} ${!aca && !lib ? 'disabled' : ''}>${esc(nombreB(bt))} · ${esc(bt.clase)}${aca ? '' : lib ? ` · ${lib} libre${lib > 1 ? 's' : ''}` : ' · lleno'}</option>`;
+                  return `<option value="${k}" ${aca ? 'selected' : ''} ${!aca && !lib ? 'disabled' : ''}>${esc(nombreB(bt))} · ${esc(bt.clase)}${aca ? '' : !lib ? ' · lleno' : lib < bt.asientos.length ? ` · ${lib} libre${lib > 1 ? 's' : ''}` : ''}${ocupados[bt.barcoId] ? ' · ocupado' : ''}</option>`;
                 }).join('');
                 return `<div class="row gap ${r === 'no' ? 'fila-no' : ''}" style="padding:8px 6px;border-bottom:1px solid var(--line)">
                   <div class="grow" style="min-width:0"><b class="small ellipsis ${r === 'no' ? 'red' : ''}" style="display:block">${esc(d.nombre)}</b><div class="xs mt-s">${tag}${pos ? ` <span class="muted">· ${Logic.nombreAsiento(botes[pos.k].clase, pos.i)}</span>` : ''}</div></div>
-                  <select class="input ${pos && r === 'no' ? 'sel-no' : ''}" data-persona="${d.id}" style="width:auto;max-width:58%"><option value="">— Sin bote —</option>${armados ? `<optgroup label="Ya armados">${armados}</optgroup>` : ''}${libres.length ? `<optgroup label="${armados ? 'Otro bote' : 'Botes'}">${libres.map(optBarco).join('')}</optgroup>` : ''}</select></div>`;
+                  <select class="input ${pos && r === 'no' ? 'sel-no' : ''}" data-persona="${d.id}" style="width:auto;max-width:58%"><option value="">— Sin bote —</option>${ops}</select></div>`;
               }).join('') || '<div class="small muted">Este equipo no tiene deportistas.</div>'}`;
           } else {
             const opcion = (d, sel) => `<option value="${d.id}" ${sel === d.id ? 'selected' : ''} ${usados.has(d.id) && sel !== d.id ? 'disabled' : ''} ${respuesta(d) === 'no' ? 'style="color:var(--red)"' : ''}>${etiqueta(d)}</option>`;
-            abajo = `<div class="small muted mb">Elegí quién va en cada asiento. ✓ = dijo que va, <span class="red">rojo</span> = dijo que no va.</div>
-              ${botes.map((bt, k) => `<div class="card tight mb-s">
-                <div class="row gap mb-s"><div class="grow"><b>${esc(nombreB(bt))}</b> <span class="xs muted">${esc(bt.clase)}</span></div><button type="button" class="icon-btn sm" data-quitar="${k}" title="Quitar bote">${ICON.x}</button></div>
-                ${bt.asientos.map((sel, i) => `<div class="row gap mb-s"><span class="small ${Logic.nombreAsiento(bt.clase, i) === 'Timonel' ? 'green' : 'muted'}" style="width:92px;flex:none">${Logic.nombreAsiento(bt.clase, i)}</span>
+            abajo = `<div class="small muted mb">Completá los asientos de los botes que se usan; los que quedan vacíos no se guardan. ✓ = dijo que va, <span class="red">rojo</span> = dijo que no va.</div>
+              <div class="tabla-botes">${botes.map((bt, k) => {
+                const ocu = bt.asientos.filter(Boolean).length; const trip = bt.tripulacionId && DB.get('tripulaciones', bt.tripulacionId);
+                return `<div class="card tight ${ocu ? 'bote-on' : 'bote-off'}">
+                <div class="row gap mb-s"><div class="grow" style="min-width:0"><b>${esc(nombreB(bt))}</b> <span class="xs muted">${esc(bt.clase)} · ${ocu}/${bt.asientos.length}${trip ? ' · ' + esc(trip.nombre) : ''}</span>${ocupados[bt.barcoId] ? `<div class="xs amber">Ocupado: ${esc(ocupados[bt.barcoId].join(', '))}</div>` : ''}</div>${ocu ? `<button type="button" class="icon-btn sm" data-vaciar="${k}" title="Vaciar bote">${ICON.x}</button>` : ''}</div>
+                ${bt.asientos.map((sel, i) => `<div class="row gap mb-s"><span class="xs ${Logic.nombreAsiento(bt.clase, i) === 'Timonel' ? 'green' : 'muted'}" style="width:78px;flex:none">${Logic.nombreAsiento(bt.clase, i)}</span>
                   <select class="input ${sel && noVa(sel) ? 'sel-no' : ''}" data-asiento="${k}:${i}"><option value="">— vacío —</option><optgroup label="${esc(Logic.equipo(e.equipoId)?.nombre || 'Equipo')}">${ordenDeps.map((d) => opcion(d, sel)).join('')}</optgroup>${otros.length ? `<optgroup label="Otros equipos">${otros.map((d) => opcion(d, sel)).join('')}</optgroup>` : ''}</select></div>`).join('')}
-              </div>`).join('')}
-              <select class="input" data-add-bote><option value="">+ Agregar bote…</option>${libres.map(optBarco).join('')}</select>`;
+              </div>`;
+              }).join('') || '<div class="small muted">No hay botes disponibles.</div>'}</div>`;
           }
-          $('[data-cuerpo]', el).innerHTML = tabs + abajo + avisos;
+          $('[data-cuerpo]', el).innerHTML = tabs + carga + avisos + abajo;
         };
         pintar();
         el.addEventListener('change', (ev) => {
@@ -466,18 +482,16 @@ const Coach = (() => {
           if (d.persona) {
             const pos = dondeVa(d.persona);
             if (pos) botes[pos.k].asientos[pos.i] = null;
-            if (t.value) {
-              const k = t.value.startsWith('n:') ? nuevoBote(t.value.slice(2)) : Number(t.value.slice(2));
-              const libre = botes[k].asientos.indexOf(null); if (libre >= 0) botes[k].asientos[libre] = d.persona;
-            }
-            // Un bote que quedó vacío se saca de la lista
-            if (pos && botes[pos.k].asientos.every((x) => !x)) botes.splice(pos.k, 1);
-          } else if (d.asiento) { const [k, i] = d.asiento.split(':').map(Number); botes[k].asientos[i] = t.value || null; }
-          else if (d.addBote !== undefined && t.value) nuevoBote(t.value.slice(2));
+            if (t.value !== '') { const bt = botes[Number(t.value)]; const libre = bt.asientos.indexOf(null); if (libre >= 0) bt.asientos[libre] = d.persona; }
+          } else if (d.asiento) {
+            const [k, i] = d.asiento.split(':').map(Number);
+            botes[k].asientos[i] = t.value || null;
+          } else if (d.cargarTrip !== undefined && t.value) cargarTrip(t.value);
           else return;
+          botes.forEach((bt) => { if (bt.asientos.every((x) => !x)) bt.tripulacionId = null; });
           pintar();
         });
-        U.on(el, 'click', '[data-quitar]', (ev, b) => { botes.splice(Number(b.dataset.quitar), 1); pintar(); });
+        U.on(el, 'click', '[data-vaciar]', (ev, b) => { const bt = botes[Number(b.dataset.vaciar)]; bt.asientos = bt.asientos.map(() => null); bt.tripulacionId = null; pintar(); });
         U.on(el, 'click', '[data-modo]', (ev, b) => { modo = b.dataset.modo; pintar(); });
         $('[data-guardar]', el).onclick = () => {
           const finales = botes.filter((b) => b.asientos.some(Boolean));

@@ -529,3 +529,8 @@ body.ath { background: #05070a; }
 select.falta { border-color: rgba(255, 181, 71, .6); }
 select.sel-no { border-color: rgba(255, 107, 94, .7); color: var(--red); }
 .fila-no { background: var(--red-bg); border-radius: 8px; }
+/* Armar botes: tabla con todos los botes del club */
+.tabla-botes { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.tabla-botes .card { margin: 0; }
+.tabla-botes .bote-on { border-color: rgba(61, 214, 208, .45); }
+.tabla-botes .bote-off { opacity: .8; }
