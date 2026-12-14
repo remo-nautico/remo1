@@ -402,7 +402,7 @@
   V.equipo_deportistas = (host, eq) => {
     const main = vista(host);
     const deps = Logic.deportistasDe(eq.id);
-    main.innerHTML = cabeceraEquipo(eq, 'Deportistas', `${deps.length} deportistas`, `<button class="btn" data-csv>${ICON.download} Excel</button><button class="btn primary upper" data-nuevo>${ICON.plus} Añadir</button>`) +
+    main.innerHTML = cabeceraEquipo(eq, 'Deportistas', `${deps.length} deportistas`, `<button class="btn" data-csv>${ICON.download} Excel</button><button class="btn" data-integrantes>${ICON.users} Cambiar integrantes</button><button class="btn primary upper" data-nuevo>${ICON.plus} Añadir</button>`) +
       (deps.length ? `<div class="table-wrap"><table class="t"><thead><tr><th>Nombre</th><th>Edad</th><th class="r">Peso</th><th class="r">Asistencia 30 d</th><th class="r">Mejor 2000 m</th><th class="r">Mejor /500</th><th class="r">Metros mes</th><th class="r">Últ. sesión</th></tr></thead><tbody>
       ${deps.map((d) => {
         const m = Logic.mejores(d.id); const pa = pctAsistencia(d.id); const ult = Logic.resultadosDep(d.id).slice(-1)[0];
@@ -412,18 +412,61 @@
       }).join('')}</tbody></table></div>` : '<div class="empty">Este equipo todavía no tiene deportistas. Aprobalos desde Solicitudes o añadilos a mano.</div>');
     U.on(main, 'click', '[data-dep]', (e, r) => { location.hash = '#/deportista/' + r.dataset.dep; });
     U.on(main, 'click', '[data-nuevo]', () => deportistaModal(null, eq.id, () => V.equipo_deportistas(host, eq)));
+    U.on(main, 'click', '[data-integrantes]', () => integrantesModal(eq.id, () => V.equipo_deportistas(host, eq)));
     U.on(main, 'click', '[data-csv]', () => {
       U.descargarCSV(`deportistas-${eq.nombre}`, [['Nombre', 'Sexo', 'Nacimiento', 'Peso', 'Altura', 'Asistencia 30d %', 'Mejor 2000', 'Mejor /500', 'Metros mes'],
         ...deps.map((d) => { const m = Logic.mejores(d.id); return [d.nombre, d.sexo, d.nacimiento, d.peso, d.altura, pctAsistencia(d.id), m.mejor2000 ? U.fmtTiempo(m.mejor2000) : '', m.mejorParcial ? U.fmtTiempo(m.mejorParcial) : '', Logic.metrosMes(d.id)]; })]);
     });
   };
+  // Quién está en cada equipo: todos los deportistas del club con su equipo, editable
+  function integrantesModal(eqId, ok = () => {}) {
+    let filtro = eqId ?? 'todos';
+    let busca = '';
+    let cambios = 0;
+    const opciones = (sel) => `<option value="">Sin equipo</option>${Logic.equipos().map((q) => `<option value="${q.id}" ${q.id === sel ? 'selected' : ''}>${esc(q.nombre)}</option>`).join('')}`;
+    U.modal({
+      titulo: 'Integrantes de los equipos', sub: 'Cambiá el equipo de cada deportista', ancho: 560,
+      html: `<input class="input mb-s" type="search" placeholder="Buscar deportista…" data-busca>
+        <div class="pills sueltas mb" data-filtros></div>
+        <div data-lista></div>`,
+      onMount: (el) => {
+        const pintar = () => {
+          const todos = DB.all('deportistas').sort((a, b) => a.nombre.localeCompare(b.nombre));
+          const cuenta = (id) => todos.filter((d) => (d.equipoId || '') === id).length;
+          const filtros = [['todos', `Todos (${todos.length})`], ...Logic.equipos().map((q) => [q.id, `${q.nombre} (${cuenta(q.id)})`]), ['', `Sin equipo (${cuenta('')})`]];
+          $('[data-filtros]', el).innerHTML = filtros.map(([k, t]) => `<button class="pill ${filtro === k ? 'on solid' : ''}" data-f="${k}">${esc(t)}</button>`).join('');
+          const q = busca.trim().toLowerCase();
+          const ds = todos.filter((d) => (filtro === 'todos' || (d.equipoId || '') === filtro) && (!q || d.nombre.toLowerCase().includes(q)));
+          $('[data-lista]', el).innerHTML = ds.map((d) => `<div class="row gap" style="padding:8px 0;border-bottom:1px solid var(--line)">
+              <span class="dot round" style="background:${d.equipoId ? Logic.colorEquipo(d.equipoId) : 'var(--dim)'}"></span>
+              <b class="grow small ellipsis">${esc(d.nombre)}</b>
+              <select class="input" data-dep="${d.id}" style="width:auto;max-width:55%">${opciones(d.equipoId || '')}</select></div>`).join('') || '<div class="small muted">No hay deportistas acá.</div>';
+        };
+        pintar();
+        $('[data-busca]', el).addEventListener('input', (e) => { busca = e.target.value; pintar(); });
+        U.on(el, 'click', '[data-f]', (e, b) => { filtro = b.dataset.f; pintar(); });
+        el.addEventListener('change', (e) => {
+          const s = e.target.closest('[data-dep]');
+          if (!s) return;
+          const d = DB.get('deportistas', s.dataset.dep);
+          DB.put('deportistas', { ...d, equipoId: s.value || null });
+          cambios++;
+          U.toast(`${d.nombre.split(' ')[0]} → ${s.value ? Logic.equipo(s.value).nombre : 'sin equipo'}`, 'ok');
+          pintar();
+        });
+      },
+      onClose: () => { if (cambios) ok(); },
+    });
+  }
+  Coach.integrantesModal = integrantesModal;
+
   function deportistaModal(d, equipoId, ok) {
     const x = d || { equipoId, sexo: '' };
     U.modal({
       titulo: d ? 'Editar deportista' : 'Añadir deportista', sub: d ? '' : 'Sin cuenta: vos anotás sus datos. Si después se registra con el código del club, aprobalo desde Solicitudes.', ancho: 520,
       html: `<form><div class="form-grid">
         <div class="field full"><label>Nombre y apellido</label><input name="nombre" required value="${esc(x.nombre || '')}"></div>
-        <div class="field"><label>Equipo</label><select name="equipoId">${Logic.equipos().map((q) => `<option value="${q.id}" ${x.equipoId === q.id ? 'selected' : ''}>${esc(q.nombre)}</option>`).join('')}</select></div>
+        <div class="field"><label>Equipo</label><select name="equipoId"><option value="">Sin equipo</option>${Logic.equipos().map((q) => `<option value="${q.id}" ${x.equipoId === q.id ? 'selected' : ''}>${esc(q.nombre)}</option>`).join('')}</select></div>
         <div class="field"><label>Sexo</label><select name="sexo"><option value="">—</option><option value="F" ${x.sexo === 'F' ? 'selected' : ''}>Femenino</option><option value="M" ${x.sexo === 'M' ? 'selected' : ''}>Masculino</option></select></div>
         <div class="field"><label>Nacimiento</label><input type="date" name="nacimiento" value="${esc(x.nacimiento || '')}"></div>
         <div class="field"><label>Peso (kg)</label><input name="peso" inputmode="decimal" value="${esc(x.peso || '')}"></div>
@@ -439,7 +482,7 @@
         $('form', el).onsubmit = (e) => {
           e.preventDefault();
           const f = U.formData(e.target);
-          DB.put('deportistas', { alta: U.hoy(), ...x, ...f, peso: f.peso ? Number(String(f.peso).replace(',', '.')) : null, altura: f.altura ? Number(f.altura) : null });
+          DB.put('deportistas', { alta: U.hoy(), ...x, ...f, equipoId: f.equipoId || null, peso: f.peso ? Number(String(f.peso).replace(',', '.')) : null, altura: f.altura ? Number(f.altura) : null });
           close(); U.toast('Guardado', 'ok'); ok();
         };
       },

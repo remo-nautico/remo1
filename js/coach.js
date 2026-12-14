@@ -157,6 +157,8 @@ const Coach = (() => {
       const ra = Logic.resumenAsistencia(e);
       if (!ra.pasada && ra.total) out.push({ c: 'amber', t: 'Lista sin pasar', s: `${Logic.equipo(e.equipoId)?.nombre || ''} · ${U.DIAS_3[U.diaSemana(e.fecha)].toLowerCase()} ${U.parse(e.fecha).getDate()}`, act: `data-lista="${e.id}"` });
     });
+    const sinEq = DB.where('deportistas', (d) => !d.equipoId).length;
+    if (sinEq) out.push({ c: 'cyan', t: `${sinEq} deportista${sinEq > 1 ? 's' : ''} sin equipo`, s: 'Asignales un equipo', act: 'data-integrantes' });
     const sol = DB.all('solicitudes').length;
     if (sol) out.push({ c: 'green', t: `${sol} solicitud${sol > 1 ? 'es' : ''} de alta`, s: 'Por revisar', act: 'data-go="#/solicitudes"' });
     const inc = DB.where('incidencias', (i) => !i.resuelta).length;
@@ -237,6 +239,7 @@ const Coach = (() => {
       VIEWS.panel(host);
     });
     U.on(main, 'click', '[data-copiar]', () => copiarSemana(semana, () => VIEWS.panel(host)));
+    U.on(main, 'click', '[data-integrantes]', () => Coach.integrantesModal('', () => VIEWS.panel(host)));
     U.on(main, 'click', '[data-alerta]', (e, b) => alertaModal({ fecha: b.dataset.alerta }, () => VIEWS.panel(host)));
     U.on(main, 'click', '[data-ver-asis]', (e, b) => { st.asModo = 'dia'; st.asDia = U.addDias(U.hoy(), 1); location.hash = `#/equipo/${b.dataset.verAsis}/asistencia`; });
     bindComunes(main, () => VIEWS.panel(host));
