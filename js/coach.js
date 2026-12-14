@@ -460,7 +460,7 @@ const Coach = (() => {
             ${sinLugar.length ? `<div class="small amber mt-s">${ICON.alert} Dijeron que van y no tienen lugar: ${sinLugar.map((d) => esc(d.nombre.split(' ')[0])).join(', ')}</div>` : ''}`;
           let abajo;
           if (modo === 'persona') {
-            abajo = `<div class="small muted mb">Elegí en qué bote va cada persona. <span class="red">En rojo</span>: dijeron que no van.</div>
+            abajo = `<div class="small muted mb">Elegí en qué bote va cada persona y, si hace falta, en qué posición. <span class="red">En rojo</span>: dijeron que no van.</div>
               ${ordenDeps.map((d) => {
                 const r = respuesta(d); const pos = dondeVa(d.id);
                 const tag = r === 'voy' ? '<span class="tag green">Va</span>' : r === 'no' ? '<span class="tag red">No va</span>' : '<span class="tag">Sin contestar</span>';
@@ -470,10 +470,11 @@ const Coach = (() => {
                 }).join('');
                 return `<div class="row gap ${r === 'no' ? 'fila-no' : ''}" style="padding:8px 6px;border-bottom:1px solid var(--line)">
                   <div class="grow" style="min-width:0"><b class="small ellipsis ${r === 'no' ? 'red' : ''}" style="display:block">${esc(d.nombre)}</b><div class="xs mt-s">${tag}${pos ? ` <span class="muted">· ${Logic.nombreAsiento(botes[pos.k].clase, pos.i)}</span>` : ''}</div></div>
-                  <select class="input ${pos && r === 'no' ? 'sel-no' : ''}" data-persona="${d.id}" style="width:auto;max-width:58%"><option value="">— Sin bote —</option>${ops}</select></div>`;
+                  <div class="col-sel"><select class="input ${pos && r === 'no' ? 'sel-no' : ''}" data-persona="${d.id}"><option value="">— Sin bote —</option>${ops}</select>
+                  ${pos && botes[pos.k].asientos.length > 1 ? `<select class="input mt-s" data-pos="${d.id}" title="Posición en el bote">${botes[pos.k].asientos.map((o, i) => `<option value="${i}" ${i === pos.i ? 'selected' : ''}>${Logic.nombreAsiento(botes[pos.k].clase, i)}${o && o !== d.id ? ` · cambia con ${esc(Logic.nombreDep(o).split(' ')[0])}` : ''}</option>`).join('')}</select>` : ''}</div></div>`;
               }).join('') || '<div class="small muted">Este equipo no tiene deportistas.</div>'}`;
           } else {
-            const opcion = (d, sel) => `<option value="${d.id}" ${sel === d.id ? 'selected' : ''} ${usados.has(d.id) && sel !== d.id ? 'disabled' : ''} ${respuesta(d) === 'no' ? 'style="color:var(--red)"' : ''}>${etiqueta(d)}</option>`;
+            const opcion = (d, sel) => `<option value="${d.id}" ${sel === d.id ? 'selected' : ''} ${respuesta(d) === 'no' ? 'style="color:var(--red)"' : ''}>${etiqueta(d)}${usados.has(d.id) && sel !== d.id ? ' · ya ubicado' : ''}</option>`;
             abajo = `<div class="small muted mb">Completá los asientos de los botes que se usan; los que quedan vacíos no se guardan. ✓ = dijo que va, <span class="red">rojo</span> = dijo que no va.</div>
               <div class="tabla-botes">${botes.map((bt, k) => {
                 const ocu = bt.asientos.filter(Boolean).length; const trip = bt.tripulacionId && DB.get('tripulaciones', bt.tripulacionId);
@@ -493,8 +494,16 @@ const Coach = (() => {
             const pos = dondeVa(d.persona);
             if (pos) botes[pos.k].asientos[pos.i] = null;
             if (t.value !== '') { const bt = botes[Number(t.value)]; const libre = bt.asientos.indexOf(null); if (libre >= 0) bt.asientos[libre] = d.persona; }
+          } else if (d.pos) {
+            const pos = dondeVa(d.pos); if (!pos) return;
+            const bt = botes[pos.k]; const j = Number(t.value);
+            [bt.asientos[pos.i], bt.asientos[j]] = [bt.asientos[j] || null, d.pos];
           } else if (d.asiento) {
             const [k, i] = d.asiento.split(':').map(Number);
+            const antes = botes[k].asientos[i];
+            const desde = t.value ? dondeVa(t.value) : null;
+            // Si la persona ya estaba en otro asiento, se intercambia con quien estaba acá
+            if (desde) botes[desde.k].asientos[desde.i] = antes || null;
             botes[k].asientos[i] = t.value || null;
           } else if (d.cargarTrip !== undefined && t.value) cargarTrip(t.value);
           else return;
