@@ -699,6 +699,7 @@
     const hoy = U.hoy();
     const entsSem = Logic.entrenosRango(semana[0], semana[6], eq.id);
     const head = cabeceraEquipo(eq, 'Asistencia', `${deps.length} deportistas · ${entsSem.length} días de entreno`, `
+      ${Logic.equipos().length > 1 ? `<select class="input" data-eq-sw style="width:auto">${Logic.equipos().map((q) => `<option value="${q.id}" ${q.id === eq.id ? 'selected' : ''}>${esc(q.nombre)}</option>`).join('')}</select>` : ''}
       <div class="seg">${[['dia', 'Día'], ['semana', 'Semana'], ['mes', 'Mes']].map(([k, t]) => `<button class="${st.asModo === k ? 'on' : ''}" data-modo="${k}">${t}</button>`).join('')}</div>
       <div class="week-nav"><button data-nav="-1">${ICON.left}</button><span class="lbl2">${st.asModo === 'mes' ? U.mesTitulo(...[U.parse(st.asDia).getFullYear(), U.parse(st.asDia).getMonth()]) : U.rangoSemana(st.asDia)}</span><button data-nav="1">${ICON.right}</button></div>
       <button class="btn" data-csv>${ICON.download} Excel</button>`);
@@ -762,6 +763,8 @@
     main.innerHTML = head + cuerpo;
     const re = () => V.equipo_asistencia(host, eq);
     U.on(main, 'click', '[data-modo]', (e, b) => { st.asModo = b.dataset.modo; re(); });
+    const sw = $('[data-eq-sw]', main);
+    if (sw) sw.onchange = () => { location.hash = `#/equipo/${sw.value}/asistencia`; };
     U.on(main, 'click', '[data-nav]', (e, b) => {
       const n = Number(b.dataset.nav);
       if (st.asModo === 'mes') { const d = U.parse(st.asDia); st.asDia = U.iso(new Date(d.getFullYear(), d.getMonth() + n, 1)); } else st.asDia = U.addDias(st.asDia, 7 * n);
