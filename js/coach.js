@@ -71,9 +71,16 @@ const Coach = (() => {
       root.innerHTML = `<div class="coach">
         <aside class="side"></aside>
         <div>
-          <div class="topbar-m"><button class="icon-btn" data-menu>${ICON.menu}</button><div class="logo">${ICON.oar} REMO</div><span style="width:34px"></span></div>
+          <div class="topbar-m"><div class="logo">${ICON.oar} REMO</div><span class="small muted ellipsis" data-club-m></span><span class="avatar" data-av-m></span></div>
           <main class="main"></main>
-        </div></div>`;
+        </div>
+        <nav class="tabbar coach-tabbar">
+          <a href="#/panel" data-ctab="panel">${ICON.cal}<span>Hoy</span></a>
+          <a href="#/calendario" data-ctab="calendario">${ICON.grid}<span>Calendario</span></a>
+          <a href="javascript:void 0" data-ctab="programar" class="center"><span class="ic">${ICON.plus}</span><span>Programar</span></a>
+          <a href="#/equipo" data-ctab="asistencia">${ICON.check}<span>Asistencia</span></a>
+          <a href="javascript:void 0" data-ctab="mas" data-menu>${ICON.menu}<span>Más</span></a>
+        </nav></div>`;
       const shell = $('.coach', root);
       U.on(shell, 'click', '[data-menu]', () => shell.classList.toggle('menu-open'));
       shell.addEventListener('click', (e) => { if (e.target === shell && shell.classList.contains('menu-open')) shell.classList.remove('menu-open'); });
@@ -84,9 +91,18 @@ const Coach = (() => {
         $('.side', shell).innerHTML = sidebar(location.hash || '#/panel');
       });
       U.on(shell, 'click', '[data-logout]', () => App.logout());
+      U.on(shell, 'click', '[data-ctab=programar]', (e) => { e.preventDefault(); programarModal({ fecha: U.hoy() }); });
     }
-    $('.coach', root).classList.remove('menu-open');
+    const shell = $('.coach', root);
+    shell.classList.remove('menu-open');
     $('.side', root).innerHTML = sidebar(path);
+    // Barra inferior (celular)
+    const eqAsis = st.ultimoEquipo && DB.get('equipos', st.ultimoEquipo) ? st.ultimoEquipo : (Logic.equipos()[0] || {}).id;
+    $('[data-ctab=asistencia]', shell).setAttribute('href', eqAsis ? `#/equipo/${eqAsis}/asistencia` : '#/club');
+    const tab = path.startsWith('#/calendario') ? 'calendario' : /^#\/equipo\/[^/]+\/asistencia/.test(path) ? 'asistencia' : path.startsWith('#/panel') ? 'panel' : 'mas';
+    U.$$('[data-ctab]', shell).forEach((a) => a.classList.toggle('on', a.dataset.ctab === tab));
+    $('[data-club-m]', shell).textContent = DB.club.nombre || '';
+    $('[data-av-m]', shell).textContent = U.iniciales(DB.session.nombre);
     return $('.main', root);
   }
 
@@ -96,6 +112,7 @@ const Coach = (() => {
     const [v, a, b] = parts;
     window.scrollTo(0, 0);
     if (v === 'equipo' && a) {
+      st.ultimoEquipo = a;
       const eq = DB.get('equipos', a);
       if (!eq) { main.innerHTML = '<div class="empty">Ese equipo no existe.</div>'; return; }
       const fn = VIEWS['equipo_' + (b || 'deportistas')];

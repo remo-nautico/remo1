@@ -28,7 +28,7 @@
   --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 15px; -webkit-font-smoothing: antialiased; }
+html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 15px; -webkit-font-smoothing: antialiased; }
 body.no-scroll { overflow: hidden; }
 a { color: var(--green); text-decoration: none; }
 button { font-family: inherit; font-size: inherit; color: inherit; cursor: pointer; }
@@ -444,3 +444,63 @@ body.ath { background: #05070a; }
   .kpi .v { font-size: 19px; }
 }
 .sm-in { padding: 7px 8px !important; font-family: var(--mono); font-size: 14px !important; min-width: 62px; }
+
+/* ============================================================
+   Entrenador en el celular
+   ============================================================ */
+.coach-tabbar { display: none; }
+@media (max-width: 860px) {
+  /* iOS hace zoom al tocar un campo con letra < 16px */
+  input, select, textarea, .input, .sm-in { font-size: 16px !important; }
+  html, body { overflow-x: hidden; }
+  .coach-tabbar { display: grid; max-width: none; }
+  .coach .side { padding-bottom: 90px; }
+  .coach > div { min-width: 0; }
+  .topbar-m { gap: 12px; }
+  .topbar-m [data-club-m] { flex: 1; text-align: right; }
+  .main { padding: 18px 14px 110px; }
+  .view { min-width: 0; }
+  .page-head { margin-bottom: 14px; gap: 12px; }
+  .page-head > .row, .page-head > button, .page-head > a { width: 100%; }
+  .page-head .row > .btn { flex: 1 1 auto; }
+  .page-head .row > .btn.primary { flex-basis: 100%; }
+  .page-head .row > select { flex: 1 1 100%; }
+  h1 { font-size: 26px; }
+  .tabs-big button { font-size: 22px; padding: 2px 8px; }
+  .dash, .dash > * { min-width: 0; }
+  .week-nav { width: 100%; }
+  .week-nav .lbl2 { flex: 1; justify-content: center; }
+  .view > .row.gap.wrap.mb > .btn { flex: 1 1 auto; }
+  .view > .row.gap.wrap.mb > .btn.primary { display: none; } /* ya está el + de la barra */
+  .week-grid { grid-template-columns: repeat(7, 132px); }
+  .sess { padding: 14px; }
+  .sess .title { font-size: 18px; }
+  .cal-legend { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+  .cal-legend span { flex: none; }
+  .cal .wh { padding: 6px 2px; text-align: center; font-size: 9.5px; letter-spacing: .04em; }
+  .cal .c { min-height: 62px; padding: 4px; }
+  .cal .c .today-b { display: none; }
+  .cal .c .it { display: inline-flex; margin: 3px 2px 0 0; }
+  .cal .c .it span, .cal .c .it .h { display: none; }
+  .cal .c .it i { width: 10px; height: 3px; }
+  .cal .c .it svg { width: 11px; height: 11px; }
+  .filters { padding: 10px; }
+  .filters select { min-width: 0; flex: 1 1 140px; }
+  .filters .seg { overflow-x: auto; max-width: 100%; }
+  .seg button { padding: 7px 10px; }
+  .att-row { padding: 10px 12px; }
+  .toggle2 button { min-width: 0; padding: 8px 10px; }
+  .days-strip .day-card { padding: 8px 2px; }
+  .days-strip .day-card .n { font-size: 16px; }
+  .crew-grid { grid-template-columns: 1fr; }
+  .tpl-grid { grid-template-columns: 1fr; }
+  .kpi .v { font-size: 20px; }
+  /* Ventanas como hoja que sube desde abajo */
+  .modal-bg { align-items: flex-end; padding: 0; }
+  .modal { border-radius: 16px 16px 0 0; max-height: 92vh; overflow-y: auto; max-width: none !important; animation: sube .2s; }
+  .modal-head { position: sticky; top: 0; background: var(--panel); z-index: 2; padding-bottom: 10px; }
+  .modal-body { padding: 8px 16px calc(20px + env(safe-area-inset-bottom)); }
+  .bloque { flex-wrap: wrap; }
+  body:not(.ath) .toast { bottom: 96px; }
+}
+@keyframes sube { from { transform: translateY(40px); opacity: 0; } }
