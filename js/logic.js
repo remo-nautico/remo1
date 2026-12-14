@@ -59,9 +59,20 @@ const Logic = (() => {
   const conEquipos = (d, ids) => { const l = [...new Set((ids || []).filter(Boolean))]; return { ...d, equipos: l, equipoId: l[0] || null }; };
   // equipoId puede ser un id o una lista de ids (los equipos de un deportista)
   const eqOk = (id, q) => !q || (Array.isArray(q) ? q.includes(id) : id === q);
+  /* El equipo es solo una categoría: los entrenos son de todo el club y cualquiera puede ir.
+     e.equipos = categorías del entreno (vacío = todo el club); e.equipoId = la primera o '' */
+  const equiposEntreno = (e) => (!e ? [] : Array.isArray(e.equipos) && e.equipos.length ? e.equipos.filter(Boolean) : e.equipoId ? [e.equipoId] : []);
+  // Para filtrar por equipo: entra si es de ese equipo o de todo el club
+  const entrenoDeEquipo = (e, q) => { const l = equiposEntreno(e); return !q || !l.length || (Array.isArray(q) ? q.some((x) => l.includes(x)) : l.includes(q)); };
+  const eqDeEntreno = (e) => {
+    const l = equiposEntreno(e);
+    if (!l.length) return { id: '', nombre: 'Todo el club', color: '#9aa4b2' };
+    if (l.length === 1) return equipo(l[0]) || { id: '', nombre: '', color: '#9aa4b2' };
+    return { id: l[0], nombre: l.map((id) => equipo(id)?.nombre).filter(Boolean).join(', '), color: equipo(l[0])?.color || '#9aa4b2' };
+  };
   const deportistasDe = (equipoId) => DB.where('deportistas', (d) => !equipoId || (Array.isArray(equipoId) ? equipoId.some((q) => enEquipo(d, q)) : enEquipo(d, equipoId))).sort((a, b) => a.nombre.localeCompare(b.nombre));
-  const entrenosDia = (fecha, equipoId) => DB.where('entrenos', (e) => e.fecha === fecha && eqOk(e.equipoId, equipoId)).sort((a, b) => (a.hora || '').localeCompare(b.hora || ''));
-  const entrenosRango = (desde, hasta, equipoId) => DB.where('entrenos', (e) => e.fecha >= desde && e.fecha <= hasta && eqOk(e.equipoId, equipoId));
+  const entrenosDia = (fecha, equipoId) => DB.where('entrenos', (e) => e.fecha === fecha && entrenoDeEquipo(e, equipoId)).sort((a, b) => (a.hora || '').localeCompare(b.hora || ''));
+  const entrenosRango = (desde, hasta, equipoId) => DB.where('entrenos', (e) => e.fecha >= desde && e.fecha <= hasta && entrenoDeEquipo(e, equipoId));
   const asist = (entrenoId, depId) => DB.get('asistencia', `${entrenoId}__${depId}`);
   const resultadoDe = (entrenoId, depId) => DB.where('resultados', (r) => r.entrenoId === entrenoId && r.deportistaId === depId)[0] || null;
   const resultadosDep = (depId) => DB.where('resultados', (r) => r.deportistaId === depId).sort((a, b) => a.fecha.localeCompare(b.fecha) || (a.creado || '').localeCompare(b.creado || ''));
@@ -94,14 +105,13 @@ const Logic = (() => {
   }
   // Entrenos por los que se le está preguntando a este deportista y que todavía no contestó
   function pendientesAlerta(dep) {
-    const eqs = equiposDe(dep);
-    if (!eqs.length) return [];
-    return fechasAlerta(eqs).flatMap((f) => entrenosDia(f, eqs))
+    if (!dep) return [];
+    return fechasAlerta().flatMap((f) => entrenosDia(f))
       .filter((e) => puedeContestar(e) && !((asist(e.id, dep.id) || {}).respuesta));
   }
 
   function resumenAsistencia(entreno) {
-    const deps = deportistasDe(entreno.equipoId);
+    const deps = deportistasDe(); // todo el club puede ir a cualquier entreno
     let van = 0, noVan = 0, sin = 0, vinieron = 0, faltaron = 0, pasada = false, anot = 0;
     const faltan = [];
     deps.forEach((d) => {
@@ -231,7 +241,7 @@ const Logic = (() => {
 
   return {
     TIPOS, ANOTA, MODALIDADES, CLASES, PLAZAS, esShell, METRICAS,
-    armarResultado, equipo, equipos, equiposDe, enEquipo, nombresEquipos, conEquipos, deportistasDe, entrenosDia, entrenosRango, asist, setAsist, resultadoDe, resultadosDep,
+    armarResultado, equipo, equipos, equiposDe, enEquipo, nombresEquipos, conEquipos, equiposEntreno, entrenoDeEquipo, eqDeEntreno, deportistasDe, entrenosDia, entrenosRango, asist, setAsist, resultadoDe, resultadosDep,
     eventosOrden, eventosDe, resumenAsistencia, puedeContestar, alertaConfig, alertasActivas, pendientesAlerta, RANK_METRICAS, RANK_PERIODOS, tablaRanking, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, nombreBote, dijoQueNo, mejores, metrosMes, colorEquipo, nombreDep,
   };
 })();
