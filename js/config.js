@@ -13,6 +13,9 @@ window.REMO_CONFIG = {
   SUPABASE_URL: 'https://bpclsyvvwsdybicddmee.supabase.co',
   SUPABASE_KEY: 'sb_publishable_1tWdx70gALNUqj38Hh75UQ_s2I4fgf1',
 
+  // Club único: toda cuenta nueva se suma a este club (queda pendiente hasta que un entrenador la apruebe).
+  CLUB_CODIGO: 'REMO01',
+
   // Los usuarios pueden entrar con un nombre de usuario en vez de email:
   // "juan" se convierte en "juan@remo.local" (igual que en la versión anterior).
   DOMINIO_INTERNO: 'remo.local',

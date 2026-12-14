@@ -120,7 +120,7 @@ const DB = (() => {
     return session;
   }
 
-  async function registrar({ nombre, usuario, pass, accion, nombreClub, codigo, rolPedido }) {
+  async function registrar({ nombre, usuario, pass, rolPedido }) {
     const c = cliente();
     if (!c) throw new Error('Supabase no está configurado (js/config.js).');
     const email = emailDe(usuario);
@@ -131,9 +131,8 @@ const DB = (() => {
       if (r.error) throw traducirError(r.error);
       data = r.data;
     }
-    const rpc = accion === 'crear'
-      ? await c.rpc('crear_club', { p_nombre_club: nombreClub, p_nombre: nombre })
-      : await c.rpc('unirse_club', { p_codigo: String(codigo || '').trim().toUpperCase(), p_nombre: nombre, p_rol: rolPedido || 'deportista' });
+    // Por ahora hay un solo club: toda cuenta nueva se suma a él (código en js/config.js)
+    const rpc = await c.rpc('unirse_club', { p_codigo: CFG.CLUB_CODIGO || 'REMO01', p_nombre: nombre, p_rol: rolPedido || 'deportista' });
     if (rpc.error) throw traducirError(rpc.error);
     session = { modo: 'supabase', userId: data.user.id };
     await cargarSupabase();

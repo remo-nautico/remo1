@@ -60,34 +60,20 @@ const App = (() => {
           </form>` : '<div class="card small muted">Las cuentas reales no están configuradas (falta Supabase en <span class="mono">js/config.js</span>). </div>'}`;
       } else {
         box.innerHTML = `
-          <h2>Crear cuenta</h2><div class="small muted mt-s mb">Si tu club ya usa REMO, pedile el código a tu entrenador.</div>
+          <h2>Crear cuenta</h2><div class="small muted mt-s mb">Tu cuenta se suma al club. Un entrenador la aprueba y ya podés entrar.</div>
           <form data-reg>
-            <div class="pills mb"><button type="button" class="pill on" data-acc="unirse">Unirme a un club</button><button type="button" class="pill" data-acc="crear">Crear un club nuevo</button></div>
             <div class="field"><label>Nombre y apellido</label><input name="nombre" required></div>
             <div class="field"><label>Usuario o email</label><input name="usuario" required autocomplete="username"><div class="hint">Si ponés un usuario sin @ no hace falta confirmar email.</div></div>
             <div class="field"><label>Contraseña</label><input name="pass" type="password" minlength="6" required autocomplete="new-password"></div>
-            <div data-unirse>
-              <div class="field"><label>Código del club</label><input name="codigo" class="mono" style="text-transform:uppercase;letter-spacing:.15em"></div>
-              <div class="field"><label>Soy</label><select name="rolPedido"><option value="deportista">Deportista</option><option value="entrenador">Entrenador/a</option></select></div>
-            </div>
-            <div data-crear class="hidden"><div class="field"><label>Nombre del club</label><input name="nombreClub" placeholder="Club Náutico…"></div><div class="hint mb">Vas a ser el primer entrenador del club.</div></div>
+            <div class="field"><label>Soy</label><select name="rolPedido"><option value="deportista">Deportista</option><option value="entrenador">Entrenador/a</option></select></div>
             <button class="btn primary block lg upper">Crear cuenta</button>
             <div class="small muted mt">¿Ya tenés cuenta? <button type="button" class="link" data-m="entrar">Entrá</button></div>
           </form>`;
-        let accion = 'unirse';
-        U.on(box, 'click', '[data-acc]', (e, b) => {
-          accion = b.dataset.acc;
-          U.$$('[data-acc]', box).forEach((x) => x.classList.toggle('on', x === b));
-          $('[data-unirse]', box).classList.toggle('hidden', accion !== 'unirse');
-          $('[data-crear]', box).classList.toggle('hidden', accion !== 'crear');
-        });
         $('[data-reg]', box).onsubmit = async (e) => {
           e.preventDefault();
           const f = U.formData(e.target);
-          if (accion === 'unirse' && !f.codigo.trim()) { U.toast('Poné el código del club.', 'error'); return; }
-          if (accion === 'crear' && !f.nombreClub.trim()) { U.toast('Poné el nombre del club.', 'error'); return; }
           const btn = e.target.querySelector('button.primary'); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
-          try { await DB.registrar({ ...f, accion }); location.hash = ''; route(); }
+          try { await DB.registrar(f); location.hash = ''; route(); }
           catch (err) { U.toast(err.message, 'error'); btn.disabled = false; btn.textContent = 'Crear cuenta'; }
         };
       }
