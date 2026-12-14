@@ -1,8 +1,7 @@
 /* ============================================================
    REMO · Configuración
    ------------------------------------------------------------
-   Supabase: si dejás SUPABASE_URL vacío, la app funciona solo en
-   modo demo (datos guardados en este navegador).
+   Supabase: URL y clave pública de tu proyecto.
    Antes de usar cuentas reales, ejecutá supabase/schema.sql en el
    SQL Editor de tu proyecto (ver README.md).
 

@@ -10,7 +10,7 @@ No necesita compilar nada: son archivos estáticos (HTML + CSS + JS).
 ## Probarla
 
 Abrí `index.html` desde un servidor (GitHub Pages, o en la compu `python3 -m http.server` y entrá a `http://localhost:8000`).
-En la pantalla de inicio está **"Probá la demo"**: entrás como entrenador o como cualquier deportista con datos de ejemplo guardados en tu navegador.
+Antes hay que preparar Supabase (ver abajo).
 
 ## Publicar en GitHub Pages
 
@@ -41,8 +41,7 @@ css/app.css           estilos
 js/config.js          Supabase + modelos de Gemini
 js/util.js            fechas, tiempos de remo, modales, íconos
 js/logic.js           cálculos (parcial, vatios, asistencia, mejores marcas)
-js/store.js           datos: modo demo (localStorage) o Supabase
-js/seed.js            datos de ejemplo
+js/store.js           datos y sesión (Supabase)
 js/gemini.js          lectura de fotos con IA
 js/charts.js          gráficos SVG
 js/registro.js        editor de resultados

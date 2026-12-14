@@ -57,10 +57,7 @@ const App = (() => {
             <div class="field"><label>Contraseña</label><input name="p" type="password" autocomplete="current-password" required></div>
             <button class="btn primary block lg upper">Entrar</button>
             <div class="small muted mt">¿No tenés cuenta? <button type="button" class="link" data-m="registro">Registrate</button></div>
-          </form>` : '<div class="card small muted">Las cuentas reales no están configuradas (falta Supabase en <span class="mono">js/config.js</span>). Probá la demo.</div>'}
-          <div class="divider">o probá la demo</div>
-          <div class="demo-grid" data-demo></div>`;
-        pintarDemo();
+          </form>` : '<div class="card small muted">Las cuentas reales no están configuradas (falta Supabase en <span class="mono">js/config.js</span>). </div>'}`;
       } else {
         box.innerHTML = `
           <h2>Crear cuenta</h2><div class="small muted mt-s mb">Si tu club ya usa REMO, pedile el código a tu entrenador.</div>
@@ -105,16 +102,6 @@ const App = (() => {
       };
     };
 
-    const pintarDemo = () => {
-      const { entrenadores, deportistas, equipos } = DB.demoUsuarios();
-      const cont = $('[data-demo]', box);
-      cont.innerHTML = `
-        ${entrenadores.slice(0, 1).map((u) => `<button class="demo-user" data-demo-u="${u.id}" data-rol="entrenador"><span class="avatar">${U.iniciales(u.nombre)}</span><span class="grow"><b>${esc(u.nombre)}</b><div class="xs muted">Entrenador · panel completo</div></span><span class="tag green">Entrenador</span></button>`).join('')}
-        <div class="field mt-s" style="margin-bottom:0"><label>O entrá como deportista</label><select class="input" data-dep>${equipos.map((q) => `<optgroup label="${esc(q.nombre)}">${deportistas.filter((d) => d.equipoId === q.id).map((d) => `<option value="${d.id}">${esc(d.nombre)}</option>`).join('')}</optgroup>`).join('')}</select></div>
-        <button class="btn block" data-dep-go>${ICON.user} Entrar como deportista</button>`;
-      U.on(cont, 'click', '[data-demo-u]', (e, b) => { DB.loginDemo(b.dataset.rol, b.dataset.demoU); location.hash = ''; route(); });
-      $('[data-dep-go]', cont).onclick = () => { DB.loginDemo('deportista', $('[data-dep]', cont).value); location.hash = ''; route(); };
-    };
     pintar(modo);
   }
 
