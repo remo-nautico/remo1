@@ -182,6 +182,7 @@ const Logic = (() => {
 
   /* ---------- Botes de un entreno de agua ---------- */
   const botesDe = (e) => (e && e.barcos ? e.barcos.map((id) => DB.get('barcos', id)).filter(Boolean) : []);
+  const botesTxt = (e) => botesDe(e).map((b) => `${b.nombre} (${b.clase})`).join(', ');
   const conTimonel = (clase) => ['4+', '8+'].includes(clase);
   // Nombre del asiento i (0 = proa) en un bote de esa clase
   function nombreAsiento(clase, i) {
@@ -193,23 +194,29 @@ const Logic = (() => {
     if (i === remeros - 1) return `Marca (${i + 1})`;
     return `Asiento ${i + 1}`;
   }
-  // Botes del entreno con la gente asignada: [{ barco, asientos: [depId|null] }]
+  // Tripulaciones del entreno (con o sin bote todavía):
+  // [{ barco|null, clase, tripulacionId, nombre, asientos: [depId|null] }]
   function botesArmados(e) {
-    return botesDe(e).map((barco) => {
-      const b = (e.botes || []).find((x) => x.barcoId === barco.id) || {};
-      const n = PLAZAS[barco.clase] || 1;
-      return { barco, asientos: Array.from({ length: n }, (_, i) => (b.asientos || [])[i] || null) };
+    const lista = e && e.botes && e.botes.length ? e.botes : ((e && e.barcos) || []).map((id) => ({ barcoId: id, asientos: [] }));
+    return lista.map((b) => {
+      const barco = b.barcoId ? DB.get('barcos', b.barcoId) : null;
+      const trip = b.tripulacionId ? DB.get('tripulaciones', b.tripulacionId) : null;
+      const clase = (barco && barco.clase) || b.clase || (trip && trip.clase) || '4x';
+      const n = PLAZAS[clase] || 1;
+      return { barco, clase, tripulacionId: b.tripulacionId || null, nombre: trip ? trip.nombre : 'Improvisada', asientos: Array.from({ length: n }, (_, i) => (b.asientos || [])[i] || null) };
     });
   }
+  // Texto corto de una tripulación del entreno: "B · Tramuntana" o "Improvisada 4x (sin bote)"
+  const nombreBote = (x) => (x.barco ? `${x.barco.nombre}` : `${x.nombre} ${x.clase} (sin bote)`);
+  const dijoQueNo = (e, depId) => { const a = asist(e.id, depId); return !!(a && a.respuesta === 'no'); };
   // Dónde va un deportista en ese entreno
   function miBote(e, depId) {
-    for (const { barco, asientos } of botesArmados(e)) {
-      const i = asientos.indexOf(depId);
-      if (i >= 0) return { barco, asiento: nombreAsiento(barco.clase, i), companeros: asientos.filter((x, j) => x && j !== i).map((x) => nombreDep(x)) };
+    for (const x of botesArmados(e)) {
+      const i = x.asientos.indexOf(depId);
+      if (i >= 0) return { barco: { nombre: x.barco ? x.barco.nombre : x.nombre, clase: x.clase }, sinBote: !x.barco, asiento: nombreAsiento(x.clase, i), companeros: x.asientos.filter((y, j) => y && j !== i).map((y) => nombreDep(y)) };
     }
     return null;
   }
-  const botesTxt = (e) => botesDe(e).map((b) => `${b.nombre} (${b.clase})`).join(', ');
 
   function colorEquipo(id) { const e = equipo(id); return e ? e.color : '#9aa4b2'; }
   function nombreDep(id) { const d = DB.get('deportistas', id); return d ? d.nombre : '—'; }
@@ -217,6 +224,6 @@ const Logic = (() => {
   return {
     TIPOS, ANOTA, MODALIDADES, CLASES, PLAZAS, esShell, METRICAS,
     armarResultado, equipo, equipos, deportistasDe, entrenosDia, entrenosRango, asist, setAsist, resultadoDe, resultadosDep,
-    eventosOrden, eventosDe, resumenAsistencia, puedeContestar, alertaConfig, alertasActivas, pendientesAlerta, RANK_METRICAS, RANK_PERIODOS, tablaRanking, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, mejores, metrosMes, colorEquipo, nombreDep,
+    eventosOrden, eventosDe, resumenAsistencia, puedeContestar, alertaConfig, alertasActivas, pendientesAlerta, RANK_METRICAS, RANK_PERIODOS, tablaRanking, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, nombreBote, dijoQueNo, mejores, metrosMes, colorEquipo, nombreDep,
   };
 })();
