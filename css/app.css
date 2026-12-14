@@ -523,3 +523,9 @@ body.ath { background: #05070a; }
   .trip-t td:last-child { grid-column: 2; padding-top: 0; }
   .trip-t select { width: 100%; }
 }
+
+/* Armar botes */
+.arm-t td { vertical-align: middle; }
+select.falta { border-color: rgba(255, 181, 71, .6); }
+select.sel-no { border-color: rgba(255, 107, 94, .7); color: var(--red); }
+.fila-no { background: var(--red-bg); border-radius: 8px; }
