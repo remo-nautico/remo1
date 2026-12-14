@@ -514,3 +514,12 @@ body.ath { background: #05070a; }
 .pills.sueltas { display: flex; border: 0; padding: 0; background: none; border-radius: 0; gap: 6px; }
 .pills.sueltas .pill { border-color: var(--line2); }
 .pills.sueltas .pill.on.solid { border-color: var(--green); }
+/* Tabla de tripulaciones al programar: en el celular el bote va debajo del nombre */
+@media (max-width: 600px) {
+  .trip-t thead { display: none; }
+  .trip-t tr { display: grid; grid-template-columns: 40px 1fr; align-items: center; }
+  .trip-t td { border: 0 !important; }
+  .trip-t tr { border-bottom: 1px solid var(--line); padding: 4px 0; }
+  .trip-t td:last-child { grid-column: 2; padding-top: 0; }
+  .trip-t select { width: 100%; }
+}

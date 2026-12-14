@@ -337,7 +337,7 @@ const Coach = (() => {
         <div class="field"><label>Título</label><input name="titulo" required value="${esc(base.titulo || '')}" placeholder="8 × 500 m r 2'"></div>
         <div class="field"><label>Tipo</label><select name="tipo">${Object.entries(Logic.TIPOS).map(([k, t]) => `<option value="${k}" ${base.tipo === k ? 'selected' : ''}>${t.nombre}</option>`).join('')}</select></div>
       </div>
-      <div class="field ${base.tipo === 'agua' ? '' : 'hidden'}" data-botes-wrap><label>${ICON.boat} Bote que se va a usar <span class="red">*</span></label><div class="row gap-l wrap" data-botes></div></div>
+      <div class="field ${base.tipo === 'agua' ? '' : 'hidden'}" data-botes-wrap><label>${ICON.boat} Tripulaciones y botes <span class="red">*</span></label><div class="xs muted mb-s">Tildá las tripulaciones que salen y elegí el bote de cada una, o creá una improvisada.</div><div data-botes></div></div>
       ${bloquesHTML(base.bloques)}
       <div class="field"><label>Indicaciones</label><textarea name="notas" placeholder="Calentamiento, ritmo, pulso objetivo…">${esc(base.notas || '')}</textarea></div>
       ${anotaHTML(base.anota || [])}
@@ -352,21 +352,55 @@ const Coach = (() => {
       titulo: e ? 'Editar entreno' : 'Programar entreno', sub: e ? Logic.equipo(e.equipoId)?.nombre : 'Nuevo entreno', ancho: 640, html,
       onMount: (el, close) => {
         bindBloques(el);
-        // Botes: solo para entrenos de agua. Muestra si ya están ocupados ese día.
-        let elegidos = new Set(base.barcos || []);
+        // Agua: tabla de tripulaciones guardadas del equipo (cada una con su bote) + improvisadas
+        const previos = ((e && e.botes) || base.botes || []).filter((x) => x.barcoId);
+        const sueltos = ((e && e.barcos) || base.barcos || []).filter((id) => !previos.some((x) => x.barcoId === id)).map((id) => ({ barcoId: id, asientos: [] }));
+        const selTrip = {};
+        previos.filter((x) => x.tripulacionId).forEach((x) => { selTrip[x.tripulacionId] = x.barcoId; });
+        let improvisadas = [...previos.filter((x) => !x.tripulacionId), ...sueltos].map((x) => ({ barcoId: x.barcoId, asientos: x.asientos || [], equipoId: e ? e.equipoId : null }));
+        const equiposSel = () => (e ? [e.equipoId] : $$('[name=equipos]', el).filter((c) => c.checked).map((c) => c.value));
+        const nombreCorto = (id) => Logic.nombreDep(id).split(' ')[0];
         const pintarBotes = () => {
           const caja = $('[data-botes]', el);
-          $$('[name=barcos]', caja).forEach((c) => { if (c.checked) elegidos.add(c.value); else elegidos.delete(c.value); });
+          const eqs = equiposSel();
           const fecha = $('[name=fecha]', el).value;
-          const orden = (b) => Logic.CLASES.indexOf(b.clase);
-          const botes = DB.all('barcos').filter((b) => Logic.esShell(b) && !b.retirado).sort((a, b) => orden(a) - orden(b) || a.nombre.localeCompare(b.nombre));
+          const orden = (c) => Logic.CLASES.indexOf(c);
+          const botesOk = DB.all('barcos').filter((x) => Logic.esShell(x) && !x.retirado && x.estado !== 'fuera').sort((x, y) => orden(x.clase) - orden(y.clase) || x.nombre.localeCompare(y.nombre));
           const ocupados = {};
           DB.where('entrenos', (x) => x.fecha === fecha && (!e || x.id !== e.id) && x.barcos && x.barcos.length).forEach((x) => x.barcos.forEach((id) => { (ocupados[id] = ocupados[id] || []).push(`${Logic.equipo(x.equipoId)?.nombre || ''} ${x.hora || ''}`.trim()); }));
-          caja.innerHTML = botes.length ? botes.map((b) => `<label class="check"><input type="checkbox" name="barcos" data-multi value="${b.id}" ${elegidos.has(b.id) ? 'checked' : ''} ${b.estado === 'fuera' ? 'disabled' : ''}> <b>${esc(b.nombre)}</b> <span class="xs muted">${esc(b.clase)}</span>${b.estado === 'fuera' ? ' <span class="xs red">fuera de servicio</span>' : ''}${ocupados[b.id] ? ` <span class="xs amber">ese día: ${esc(ocupados[b.id].join(', '))}</span>` : ''}</label>`).join('')
-            : '<div class="small muted">No hay botes cargados. Cargalos en <a href="#/hangar" data-close>Hangar</a>.</div>';
+          const opcBote = (clase, sel) => `<option value="">Elegí bote…</option>${botesOk.filter((x) => !clase || x.clase === clase).map((x) => `<option value="${x.id}" ${sel === x.id ? 'selected' : ''}>${esc(x.nombre)}${clase ? '' : ` (${esc(x.clase)})`}${ocupados[x.id] ? ` · ocupado ${esc(ocupados[x.id].join(', '))}` : ''}</option>`).join('')}`;
+          const trips = DB.where('tripulaciones', (t) => !t.archivada && eqs.includes(t.equipoId))
+            .sort((x, y) => (y.titular ? 1 : 0) - (x.titular ? 1 : 0) || orden(x.clase) - orden(y.clase) || (x.nombre || '').localeCompare(y.nombre || ''));
+          const varios = eqs.length > 1;
+          const filasTrip = trips.map((t) => {
+            const on = t.id in selTrip;
+            const remeros = (t.asientos || []).filter(Boolean).map(nombreCorto).join(', ') || '<span class="dim">sin remeros</span>';
+            return `<tr><td><input type="checkbox" data-trip-sel="${t.id}" ${on ? 'checked' : ''}></td>
+              <td><b>${esc(t.nombre)}</b> <span class="xs muted">${esc(t.clase)}${varios ? ' · ' + esc(Logic.equipo(t.equipoId)?.nombre || '') : ''}${t.titular ? ' · titular' : ''}</span><div class="xs muted mt-s">${remeros}</div></td>
+              <td><select class="input" data-trip-bote="${t.id}" ${on ? '' : 'disabled'} style="min-width:130px">${opcBote(t.clase, on ? selTrip[t.id] : '')}</select></td></tr>`;
+          }).join('');
+          const filasImp = improvisadas.map((im, i) => `<tr><td><button type="button" class="icon-btn sm" data-imp-quitar="${i}" title="Quitar">${ICON.x}</button></td>
+              <td><b>Improvisada</b><div class="xs muted mt-s">${im.asientos.filter(Boolean).length ? im.asientos.filter(Boolean).map(nombreCorto).join(', ') : 'La gente se elige después'}</div>${varios ? `<div class="mt-s"><select class="input" data-imp-eq="${i}" style="min-width:110px">${eqs.map((q) => `<option value="${q}" ${(im.equipoId || eqs[0]) === q ? 'selected' : ''}>${esc(Logic.equipo(q)?.nombre || '')}</option>`).join('')}</select></div>` : ''}</td>
+              <td><select class="input" data-imp-bote="${i}" style="min-width:130px">${opcBote(null, im.barcoId)}</select></td></tr>`).join('');
+          caja.innerHTML = `${filasTrip || filasImp ? `<div class="table-wrap"><table class="t trip-t"><thead><tr><th style="width:36px"></th><th>Tripulación</th><th style="width:42%">Bote</th></tr></thead><tbody>${filasTrip}${filasImp}</tbody></table></div>` : ''}
+            ${!trips.length ? `<div class="small muted mt-s">${eqs.length ? 'Este equipo no tiene tripulaciones guardadas. Creá una improvisada o guardalas en Tripulaciones.' : 'Elegí el equipo para ver sus tripulaciones.'}</div>` : ''}
+            <button type="button" class="btn sm mt-s" data-imp-nueva>${ICON.plus} Tripulación improvisada</button>`;
         };
         const verBotes = () => { $('[data-botes-wrap]', el).classList.toggle('hidden', $('[name=tipo]', el).value !== 'agua'); };
         pintarBotes();
+        el.addEventListener('change', (ev) => {
+          const t = ev.target, d = t.dataset;
+          if (d.tripSel) {
+            if (t.checked) { const tr = DB.get('tripulaciones', d.tripSel); const bt = tr && DB.get('barcos', tr.barcoId); selTrip[d.tripSel] = bt && bt.clase === tr.clase && !bt.retirado && bt.estado !== 'fuera' ? bt.id : ''; }
+            else delete selTrip[d.tripSel];
+            pintarBotes();
+          } else if (d.tripBote) selTrip[d.tripBote] = t.value;
+          else if (d.impBote) improvisadas[Number(d.impBote)].barcoId = t.value;
+          else if (d.impEq) improvisadas[Number(d.impEq)].equipoId = t.value;
+          else if (t.name === 'equipos') pintarBotes();
+        });
+        U.on(el, 'click', '[data-imp-nueva]', () => { improvisadas.push({ barcoId: '', asientos: [], equipoId: equiposSel()[0] || null }); pintarBotes(); });
+        U.on(el, 'click', '[data-imp-quitar]', (ev, x) => { improvisadas.splice(Number(x.dataset.impQuitar), 1); pintarBotes(); });
         $('[name=tipo]', el).addEventListener('change', verBotes);
         $('[name=fecha]', el).addEventListener('change', pintarBotes);
         $('[name=plantillaId]', el).addEventListener('change', () => setTimeout(verBotes));
@@ -386,22 +420,40 @@ const Coach = (() => {
           ev.preventDefault();
           const f = U.formData(ev.target);
           const bloques = leerBloques(el);
-          const barcos = f.tipo === 'agua' ? (f.barcos || []) : [];
-          if (f.tipo === 'agua' && !barcos.length) { U.toast('Elegí el bote que se va a usar.', 'error'); $('[data-botes-wrap]', el).scrollIntoView({ block: 'center' }); return; }
-          const botes = barcos.map((bid) => ((e && e.botes) || base.botes || []).find((x) => x.barcoId === bid) || { barcoId: bid, asientos: [] });
-          const datos = { fecha: f.fecha, hora: f.hora, horaFin: f.horaFin, plantillaId: f.plantillaId || null, titulo: f.titulo.trim() || U.descBloques(bloques), tipo: f.tipo, bloques, notas: f.notas, anota: f.anota || [], esTest: f.esTest, conComentario: f.conComentario, barcos, botes };
+          // Botes del entreno a partir de las tripulaciones elegidas y las improvisadas
+          let botes = [];
+          if (f.tipo === 'agua') {
+            const eqs = e ? [e.equipoId] : (f.equipos || []);
+            const err = (msg) => { U.toast(msg, 'error'); $('[data-botes-wrap]', el).scrollIntoView({ block: 'center' }); };
+            const deTrip = Object.entries(selTrip).map(([tid, bid]) => { const t = DB.get('tripulaciones', tid); const ya = previos.find((x) => x.tripulacionId === tid); return t && eqs.includes(t.equipoId) ? { barcoId: bid, asientos: [...((ya ? ya.asientos : t.asientos) || [])], tripulacionId: tid, equipoId: t.equipoId, nombre: t.nombre } : null; }).filter(Boolean);
+            const imps = improvisadas.map((im) => ({ barcoId: im.barcoId, asientos: [...(im.asientos || [])], equipoId: e ? e.equipoId : (eqs.includes(im.equipoId) ? im.equipoId : eqs[0]), nombre: 'improvisada' }));
+            botes = [...deTrip, ...imps];
+            if (!botes.length) return err('Elegí una tripulación o creá una improvisada.');
+            const sinBote = botes.find((x) => !x.barcoId);
+            if (sinBote) return err(`Falta elegir el bote de la tripulación ${sinBote.nombre}.`);
+            const ids = botes.map((x) => x.barcoId);
+            const repe = ids.find((id, i) => ids.indexOf(id) !== i);
+            if (repe) return err(`El bote ${DB.get('barcos', repe)?.nombre || ''} está elegido dos veces.`);
+            const gente = botes.flatMap((x) => x.asientos).filter(Boolean);
+            const dos = gente.find((id, i) => gente.indexOf(id) !== i);
+            if (dos) return err(`${Logic.nombreDep(dos)} está en dos tripulaciones.`);
+            botes = botes.map((x) => { const n = Logic.PLAZAS[(DB.get('barcos', x.barcoId) || {}).clase] || x.asientos.length || 1; return { ...x, asientos: Array.from({ length: n }, (_, i) => x.asientos[i] || null) }; });
+          }
+          const botesDe = (eqId) => botes.filter((x) => x.equipoId === eqId).map(({ equipoId, nombre, ...r }) => r);
+          const datos = { fecha: f.fecha, hora: f.hora, horaFin: f.horaFin, plantillaId: f.plantillaId || null, titulo: f.titulo.trim() || U.descBloques(bloques), tipo: f.tipo, bloques, notas: f.notas, anota: f.anota || [], esTest: f.esTest, conComentario: f.conComentario };
+          const conBotes = (eqId) => { const bs = botesDe(eqId); return { ...datos, botes: bs, barcos: bs.map((x) => x.barcoId) }; };
           if (e) {
-            DB.put('entrenos', { ...e, ...datos });
+            DB.put('entrenos', { ...e, ...conBotes(e.equipoId) });
             U.toast('Entreno actualizado', 'ok');
           } else {
             if (!f.equipos || !f.equipos.length) { U.toast('Elegí al menos un equipo.', 'error'); return; }
             const fechas = [f.fecha];
             if (f.repetir && f.repetir > f.fecha) for (let d = U.addDias(f.fecha, 7); d <= f.repetir; d = U.addDias(d, 7)) fechas.push(d);
             let n = 0, ultimo = null;
-            fechas.forEach((fe) => f.equipos.forEach((eqId) => { ultimo = DB.put('entrenos', { ...datos, fecha: fe, equipoId: eqId }); n++; }));
+            fechas.forEach((fe) => f.equipos.forEach((eqId) => { ultimo = DB.put('entrenos', { ...conBotes(eqId), fecha: fe, equipoId: eqId }); n++; }));
             U.toast(n === 1 ? 'Entreno programado' : `${n} entrenos programados`, 'ok');
             // Uno solo de agua: seguir directo a elegir quién va en cada bote
-            if (n === 1 && f.tipo === 'agua') { close(); botesModal(ultimo.id, opts.onOk || rerender); return; }
+            if (n === 1 && f.tipo === 'agua' && ultimo.botes.some((x) => x.asientos.some((a) => !a))) { close(); botesModal(ultimo.id, opts.onOk || rerender); return; }
           }
           close();
           if (opts.onOk) opts.onOk(); else rerender();
@@ -417,7 +469,7 @@ const Coach = (() => {
     const deps = Logic.deportistasDe(e.equipoId);
     const otros = DB.where('deportistas', (d) => d.equipoId && d.equipoId !== e.equipoId).sort((a, b) => a.nombre.localeCompare(b.nombre));
     // Estado de trabajo: [{ barcoId, asientos }]
-    let botes = Logic.botesArmados(e).map((x) => ({ barcoId: x.barco.id, asientos: x.asientos }));
+    let botes = Logic.botesArmados(e).map((x) => ({ barcoId: x.barco.id, asientos: x.asientos, tripulacionId: ((e.botes || []).find((y) => y.barcoId === x.barco.id) || {}).tripulacionId }));
     const respuesta = (d) => { const a = Logic.asist(e.id, d.id); return a && a.respuesta; };
     const etiqueta = (d) => `${esc(d.nombre)}${respuesta(d) === 'voy' ? ' ✓' : respuesta(d) === 'no' ? ' (no va)' : ''}`;
     const ordenDeps = [...deps].sort((a, b) => ({ voy: 0, null: 1, undefined: 1, no: 2 }[respuesta(a)] - { voy: 0, null: 1, undefined: 1, no: 2 }[respuesta(b)]) || a.nombre.localeCompare(b.nombre));
