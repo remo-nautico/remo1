@@ -16,7 +16,7 @@ const App = (() => {
       Coach.render(root(), location.hash);
     } else {
       document.body.classList.add('ath');
-      if (!/^#\/(semana|datos|ergo|calendario|perfil)/.test(path)) history.replaceState(null, '', '#/semana');
+      if (!/^#\/(semana|datos|ergo|tabla|perfil)/.test(path)) history.replaceState(null, '', '#/semana');
       Athlete.render(root(), location.hash);
     }
   }

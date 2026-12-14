@@ -504,3 +504,13 @@ body.ath { background: #05070a; }
   body:not(.ath) .toast { bottom: 96px; }
 }
 @keyframes sube { from { transform: translateY(40px); opacity: 0; } }
+
+/* Tabla del deportista */
+.rank { display: flex; align-items: center; gap: 10px; padding: 10px 8px; border-bottom: 1px solid var(--line); }
+.rank.yo { background: rgba(61, 214, 208, .1); border-radius: 10px; border-bottom-color: transparent; }
+.rank .pos { width: 26px; text-align: center; font-family: var(--mono); color: var(--muted); font-weight: 700; }
+.rank .v { font-weight: 700; white-space: nowrap; }
+/* Grupo de filtros que puede ocupar varias líneas: cada botón con su borde */
+.pills.sueltas { display: flex; border: 0; padding: 0; background: none; border-radius: 0; gap: 6px; }
+.pills.sueltas .pill { border-color: var(--line2); }
+.pills.sueltas .pill.on.solid { border-color: var(--green); }
