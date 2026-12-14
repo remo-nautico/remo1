@@ -426,6 +426,8 @@ const Coach = (() => {
       html: `<div data-cuerpo></div>
         <div class="row gap end mt"><button type="button" class="btn ghost" data-close>Cancelar</button><button type="button" class="btn primary" data-guardar>Guardar</button></div>`,
       onMount: (el, close) => {
+        let modo = 'persona';
+        const dondeVa = (depId) => { for (let k = 0; k < botes.length; k++) { const i = botes[k].asientos.indexOf(depId); if (i >= 0) return { k, i }; } return null; };
         const pintar = () => {
           const usados = new Set(botes.flatMap((b) => b.asientos).filter(Boolean));
           const libres = DB.all('barcos').filter((b) => Logic.esShell(b) && !b.retirado && b.estado !== 'fuera' && !botes.some((x) => x.barcoId === b.id))
@@ -433,7 +435,30 @@ const Coach = (() => {
           const sinBote = deps.filter((d) => respuesta(d) === 'voy' && !usados.has(d.id));
           const sinContestar = deps.filter((d) => !respuesta(d) && !usados.has(d.id));
           const opcion = (d, sel) => `<option value="${d.id}" ${sel === d.id ? 'selected' : ''} ${usados.has(d.id) && sel !== d.id ? 'disabled' : ''}>${etiqueta(d)}</option>`;
-          $('[data-cuerpo]', el).innerHTML = `
+          const tabs = `<div class="seg mb" style="display:flex">${[['persona', 'Por persona'], ['asiento', 'Por asiento']].map(([m, t]) => `<button type="button" style="flex:1" class="${modo === m ? 'on' : ''}" data-modo="${m}">${t}</button>`).join('')}</div>`;
+          const agregar = libres.length ? `<div class="row gap mt-s"><select class="input" data-nuevo-bote><option value="">+ Agregar bote…</option>${libres.map((b) => `<option value="${b.id}">${esc(b.nombre)} · ${esc(b.clase)}</option>`).join('')}</select></div>` : '';
+          if (modo === 'persona') {
+            // A cada deportista se le elige el bote; se sienta en el primer lugar libre
+            const resumen = botes.map((bt) => { const b = DB.get('barcos', bt.barcoId) || {}; return `<span class="tag">${esc(b.nombre || '—')} ${bt.asientos.filter(Boolean).length}/${bt.asientos.length}</span>`; }).join(' ');
+            $('[data-cuerpo]', el).innerHTML = `${tabs}
+              <div class="small muted mb">Elegí en qué bote va cada persona. Primero aparecen los que dijeron que van.</div>
+              ${botes.length ? `<div class="row gap wrap mb">${resumen}</div>` : '<div class="small amber mb">Agregá un bote abajo para empezar.</div>'}
+              ${ordenDeps.map((d) => {
+                const r = respuesta(d); const pos = dondeVa(d.id);
+                const tag = r === 'voy' ? '<span class="tag green">Va</span>' : r === 'no' ? '<span class="tag red">No va</span>' : '<span class="tag">Sin contestar</span>';
+                return `<div class="row gap" style="padding:8px 0;border-bottom:1px solid var(--line)">
+                  <div class="grow" style="min-width:0"><b class="small ellipsis" style="display:block">${esc(d.nombre)}</b><div class="xs mt-s">${tag}${pos ? ` <span class="muted">· ${Logic.nombreAsiento((DB.get('barcos', botes[pos.k].barcoId) || {}).clase, pos.i)}</span>` : ''}</div></div>
+                  <select class="input" data-persona="${d.id}" style="width:auto;max-width:55%"><option value="">— Sin bote —</option>${botes.map((bt, k) => {
+                    const b = DB.get('barcos', bt.barcoId) || { nombre: '—', clase: '' };
+                    const libresB = bt.asientos.filter((x) => !x).length;
+                    const aca = pos && pos.k === k;
+                    return `<option value="${k}" ${aca ? 'selected' : ''} ${!aca && !libresB ? 'disabled' : ''}>${esc(b.nombre)} (${esc(b.clase)})${aca ? '' : libresB ? ` · ${libresB} libre${libresB > 1 ? 's' : ''}` : ' · lleno'}</option>`;
+                  }).join('')}</select></div>`;
+              }).join('') || '<div class="small muted">Este equipo no tiene deportistas.</div>'}
+              ${agregar}`;
+            return;
+          }
+          $('[data-cuerpo]', el).innerHTML = `${tabs}
             <div class="small muted mb">Elegí quién va en cada asiento. ✓ = dijo que va. Los que ya están en un bote aparecen deshabilitados.</div>
             ${botes.map((bt, k) => {
               const barco = DB.get('barcos', bt.barcoId) || { nombre: '—', clase: '1x' };
@@ -446,14 +471,19 @@ const Coach = (() => {
                   <select class="input" data-asiento="${k}:${i}"><option value="">— vacío —</option><optgroup label="${esc(Logic.equipo(e.equipoId)?.nombre || 'Equipo')}">${ordenDeps.map((d) => opcion(d, sel)).join('')}</optgroup>${otros.length ? `<optgroup label="Otros equipos">${otros.map((d) => opcion(d, sel)).join('')}</optgroup>` : ''}</select></div>`).join('')}
               </div>`;
             }).join('') || '<div class="empty small">Todavía no hay botes en este entreno.</div>'}
-            ${libres.length ? `<div class="row gap mt-s"><select class="input" data-nuevo-bote><option value="">+ Agregar bote…</option>${libres.map((b) => `<option value="${b.id}">${esc(b.nombre)} · ${esc(b.clase)}</option>`).join('')}</select></div>` : ''}
+            ${agregar}
             ${sinBote.length ? `<div class="small amber mt">${ICON.alert} Dijeron que van y no tienen bote: ${sinBote.map((d) => esc(d.nombre.split(' ')[0])).join(', ')}</div>` : ''}
             ${sinContestar.length ? `<div class="xs muted mt-s">Sin contestar y sin bote: ${sinContestar.map((d) => esc(d.nombre.split(' ')[0])).join(', ')}</div>` : ''}`;
         };
         pintar();
         el.addEventListener('change', (ev) => {
           const t = ev.target;
-          if (t.dataset.asiento) { const [k, i] = t.dataset.asiento.split(':').map(Number); botes[k].asientos[i] = t.value || null; pintar(); }
+          if (t.dataset.persona) {
+            const depId = t.dataset.persona; const pos = dondeVa(depId);
+            if (pos) botes[pos.k].asientos[pos.i] = null;
+            if (t.value !== '') { const bt = botes[Number(t.value)]; const libre = bt.asientos.indexOf(null); if (libre >= 0) bt.asientos[libre] = depId; }
+            pintar();
+          } else if (t.dataset.asiento) { const [k, i] = t.dataset.asiento.split(':').map(Number); botes[k].asientos[i] = t.value || null; pintar(); }
           else if (t.dataset.nuevoBote !== undefined && t.value) { const b = DB.get('barcos', t.value); botes.push({ barcoId: b.id, asientos: Array(Logic.PLAZAS[b.clase] || 1).fill(null) }); pintar(); }
           else if (t.dataset.trip && t.value) {
             const k = Number(t.dataset.trip); const trip = DB.get('tripulaciones', t.value);
@@ -463,6 +493,7 @@ const Coach = (() => {
           }
         });
         U.on(el, 'click', '[data-quitar]', (ev, b) => { botes.splice(Number(b.dataset.quitar), 1); pintar(); });
+        U.on(el, 'click', '[data-modo]', (ev, b) => { modo = b.dataset.modo; pintar(); });
         $('[data-guardar]', el).onclick = () => {
           if (!botes.length) { U.toast('Un entreno de agua necesita al menos un bote.', 'error'); return; }
           DB.put('entrenos', { ...DB.get('entrenos', id), barcos: botes.map((b) => b.barcoId), botes });
