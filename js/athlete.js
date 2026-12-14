@@ -133,21 +133,23 @@ const Athlete = (() => {
       <div class="row gap-l xs muted mt-s"><span>— Entreno</span><span class="amber">— Test</span><span class="red">■ Competición</span></div>
       <div class="col gap mt">
         ${asistHTML}
-        ${e ? `<div class="work-card" data-go="#/ergo/${e.id}">
+        ${e ? `<div class="work-card" data-detalle="${e.id}" style="cursor:pointer">
           <div class="row between"><span class="eyebrow">${st.dia === hoy ? 'Hoy' : U.DIAS[U.diaSemana(st.dia)]} · ${U.DIAS[U.diaSemana(e.fecha)]} ${U.parse(e.fecha).getDate()} · ${esc(Logic.eqDeEntreno(e).nombre)}</span><span class="tag">${(Logic.TIPOS[e.tipo] || {}).corto || ''}</span></div>
           <div class="row between"><div class="t">${esc(e.titulo)}</div>${e.bloques && e.bloques.length ? `<span class="mono small muted">${U.fmtMetros(U.metrosEstimados(e.bloques))} m</span>` : ''}</div>
           ${(() => { const mb = Logic.miBote(e, me.id); return mb ? `<div class="card tight mt-s" style="background:rgba(61,214,208,.08);border-color:rgba(61,214,208,.35)"><div class="small">${ICON.boat} Vas en <b>${esc(mb.barco.nombre)}</b> <span class="xs muted">${esc(mb.barco.clase)}${mb.sinBote ? ' · bote a confirmar' : ''}</span> · <b>${esc(mb.asiento)}</b></div>${mb.companeros.length ? `<div class="xs muted mt-s">Con ${esc(mb.companeros.join(', '))}</div>` : ''}</div>` : Logic.botesDe(e).length ? `<div class="small mt-s">${ICON.boat} Botes: <b>${esc(Logic.botesTxt(e))}</b>${e.tipo === 'agua' ? ' <span class="xs muted">· todavía no te asignaron bote</span>' : ''}</div>` : ''; })()}
           ${e.notas ? `<div class="small muted mt-s">${esc(e.notas)}</div>` : ''}
-          ${res ? `<div class="row gap mt" style="border-top:1px solid var(--line);padding-top:10px"><span class="green">${ICON.check}</span><span class="small grow">Anotado · <b class="mono">${U.fmtTiempo(res.parcial)}</b> /500</span><span class="small green">Ver ›</span></div>`
-          : e.anota && e.anota.length && e.fecha <= hoy ? `<button class="btn primary block upper mt">${ICON.plus} Anotar resultados</button>` : e.anota && e.anota.length ? '<div class="xs muted mt-s">Ese día vas a anotar tus datos acá.</div>' : ''}
+          <div class="xs cyan mt-s">Tocá para ver el entreno completo ›</div>
+          ${res ? `<div class="row gap mt" style="border-top:1px solid var(--line);padding-top:10px"><span class="green">${ICON.check}</span><span class="small grow">Anotado · <b class="mono">${U.fmtTiempo(res.parcial)}</b> /500</span><span class="small green" data-go="#/ergo/${e.id}">Ver ›</span></div>`
+          : e.anota && e.anota.length && e.fecha <= hoy ? `<button class="btn primary block upper mt" data-go="#/ergo/${e.id}">${ICON.plus} Anotar resultados</button>` : e.anota && e.anota.length ? '<div class="xs muted mt-s">Ese día vas a anotar tus datos acá.</div>' : ''}
         </div>` : `<div class="empty small">${U.DIAS[U.diaSemana(st.dia)]}: sin entreno programado.</div>`}
-        ${ents.length > 1 ? ents.slice(1).map((x) => `<div class="card tight click" data-go="#/ergo/${x.id}"><b>${esc(x.titulo)}</b> <span class="xs muted">${esc(x.hora)} · ${esc(Logic.eqDeEntreno(x).nombre)}</span></div>`).join('') : ''}
+        ${ents.length > 1 ? ents.slice(1).map((x) => `<div class="card tight click" data-detalle="${x.id}"><b>${esc(x.titulo)}</b> <span class="xs muted">${esc(x.hora)} · ${esc(Logic.eqDeEntreno(x).nombre)}</span></div>`).join('') : ''}
       </div>
       ${proxEv.length ? `<div class="eyebrow mt-l mb-s">Próximos</div>${proxEv.map(evRow).join('')}` : ''}`;
 
     U.on(main, 'click', '[data-sem]', (ev, b) => { const n = Number(b.dataset.sem); st.semana = n === 0 ? U.lunes(hoy) : U.addDias(st.semana, 7 * n); st.dia = n === 0 ? hoy : U.semanaDe(st.semana)[0]; vSemana(host); });
     U.on(main, 'click', '[data-dia]', (ev, b) => { st.dia = b.dataset.dia; vSemana(host); });
     U.on(main, 'click', '[data-go]', (ev, b) => { location.hash = b.dataset.go; });
+    U.on(main, 'click', '[data-detalle]', (ev, b) => { if (ev.target.closest('[data-go], button')) return; detalleEntreno(b.dataset.detalle, () => vSemana(host)); });
     U.on(main, 'click', '[data-resp]', (ev, b) => {
       const r = b.dataset.resp;
       if (r === 'no') {
@@ -157,6 +159,53 @@ const Athlete = (() => {
           onMount: (el, close) => { $('form', el).onsubmit = (x) => { x.preventDefault(); Logic.setAsist(e.id, me.id, { respuesta: 'no', motivo: U.formData(x.target).motivo, porEntrenador: false }); close(); U.toast('Avisado. ¡Gracias!'); vSemana(host); }; },
         });
       } else { Logic.setAsist(e.id, me.id, { respuesta: 'voy', motivo: '', porEntrenador: false }); U.toast('¡Te esperamos!', 'ok'); vSemana(host); }
+    });
+  }
+  /* ---------- Panel con la info completa de un entreno ---------- */
+  function detalleEntreno(id, refrescar = () => {}) {
+    const e = DB.get('entrenos', id);
+    if (!e) return;
+    const me = yo();
+    const hoy = U.hoy();
+    const tipo = Logic.TIPOS[e.tipo] || Logic.TIPOS.otro;
+    const eq = Logic.eqDeEntreno(e);
+    const a = Logic.asist(e.id, me.id);
+    const ra = Logic.resumenAsistencia(e);
+    const res = Logic.resultadoDe(e.id, me.id);
+    const mb = Logic.miBote(e, me.id);
+    const botes = e.tipo === 'agua' ? Logic.botesArmados(e) : [];
+    const bloques = e.bloques || [];
+    const durMin = bloques.reduce((t, b) => t + (b.tipo === 'tiempo' ? b.reps * b.valor : 0) + (b.reps > 1 ? (b.reps - 1) * (b.descanso || 0) : 0), 0);
+    const seccion = (t, html) => `<div class="eyebrow mt mb-s">${t}</div>${html}`;
+    const estado = a && a.presente === true ? '<span class="tag green">Viniste</span>'
+      : a && a.presente === false ? '<span class="tag red">Faltaste</span>'
+      : a && a.respuesta === 'voy' ? '<span class="tag green">Dijiste que vas</span>'
+      : a && a.respuesta === 'no' ? `<span class="tag red">Dijiste que no vas</span>${a.motivo ? ` <span class="xs muted">${esc(a.motivo)}</span>` : ''}`
+      : '<span class="tag">Sin contestar</span>';
+    const html = `
+      <div class="row gap wrap mb">
+        <span class="tag" style="color:${tipo.color};border-color:${tipo.color}">${esc(tipo.nombre)}</span>
+        <span class="tag">${esc(U.fechaLarga(e.fecha))}</span>
+        <span class="tag">${ICON.clock} ${esc(e.hora || '')}${e.horaFin ? '–' + esc(e.horaFin) : ''}</span>
+        <span class="tag" style="color:${eq.color};border-color:${eq.color}">${esc(eq.nombre)}</span>
+        ${e.esTest ? '<span class="tag amber">Test</span>' : ''}
+      </div>
+      ${bloques.length ? seccion('Plan', `<div class="card tight">${bloques.map((b, i) => `<div class="row gap" style="padding:6px 0;${i ? 'border-top:1px solid var(--line)' : ''}"><span class="mono xs muted" style="width:18px">${i + 1}</span><b class="grow">${esc(U.descBloques([b]))}</b>${b.reps > 1 ? `<span class="xs muted">${b.reps} series</span>` : ''}</div>`).join('')}
+        <div class="row gap wrap xs muted mt-s" style="border-top:1px solid var(--line);padding-top:8px"><span>Total ~<b class="mono">${U.fmtMetros(U.metrosEstimados(bloques))} m</b></span>${durMin && bloques.every((x) => x.tipo === 'tiempo') ? `<span>Duración con pausas ~<b class="mono">${esc(U.fmtDuracion(durMin))}</b></span>` : ''}</div></div>`) : ''}
+      ${e.notas ? seccion('Notas del entrenador', `<div class="card tight small" style="white-space:pre-wrap">${esc(e.notas)}</div>`) : ''}
+      ${e.anota && e.anota.length ? seccion('Qué anotás', `<div class="row gap-s wrap">${e.anota.map((k) => `<span class="tag">${esc(Logic.ANOTA[k] || k)}</span>`).join('')}${e.conComentario ? '<span class="tag">comentario</span>' : ''}</div>`) : ''}
+      ${seccion('Asistencia', `<div class="row gap wrap">${estado}<span class="xs muted">${ra.pasada ? `Vinieron ${ra.vinieron}` : `Van ${ra.van}`} de ${ra.total}</span></div>`)}
+      ${e.tipo === 'agua' ? seccion('Botes', `${mb ? `<div class="card tight mb-s" style="background:rgba(61,214,208,.08);border-color:rgba(61,214,208,.35)"><div class="small">${ICON.boat} Vas en <b>${esc(mb.barco.nombre)}</b> <span class="xs muted">${esc(mb.barco.clase)}${mb.sinBote ? ' · bote a confirmar' : ''}</span> · <b>${esc(mb.asiento)}</b></div></div>` : '<div class="small muted mb-s">Todavía no te asignaron bote.</div>'}
+        ${botes.length ? `<div class="grid2" style="gap:8px">${botes.map((x) => `<div class="card tight"><b class="small">${esc(x.barco ? x.barco.nombre : x.nombre)} <span class="xs muted">${esc(x.clase)}</span></b><div class="xs mt-s">${x.asientos.map((d, i) => `<div><span class="muted">${Logic.nombreAsiento(x.clase, i)}:</span> ${d ? `<span class="${d === me.id ? 'cyan' : ''}">${esc(Logic.nombreDep(d))}${d === me.id ? ' (vos)' : ''}</span>` : '<span class="dim">vacío</span>'}</div>`).join('')}</div></div>`).join('')}</div>` : ''}`) : ''}
+      ${res ? seccion('Tu resultado', `<div class="card tight row gap wrap"><span class="green">${ICON.check}</span>${res.metros ? `<span class="small"><b class="mono">${U.fmtMetros(res.metros)}</b> m</span>` : ''}${res.tiempo ? `<span class="small"><b class="mono">${esc(U.fmtDuracion(res.tiempo))}</b></span>` : ''}${res.parcial ? `<span class="small"><b class="mono">${U.fmtTiempo(res.parcial)}</b> /500</span>` : ''}</div>`) : ''}
+      <div class="row gap end mt">
+        <button type="button" class="btn ghost" data-close>Cerrar</button>
+        ${res ? `<button type="button" class="btn" data-ir="#/ergo/${e.id}">Ver mi resultado</button>` : e.anota && e.anota.length && e.fecha <= hoy ? `<button type="button" class="btn primary" data-ir="#/ergo/${e.id}">${ICON.plus} Anotar resultados</button>` : ''}
+      </div>`;
+    U.modal({
+      titulo: e.titulo || 'Entreno', sub: `${U.DIAS[U.diaSemana(e.fecha)]} ${U.parse(e.fecha).getDate()} · ${e.hora || ''}`, ancho: 560, html,
+      onMount: (el, close) => { U.on(el, 'click', '[data-ir]', (ev, b) => { close(); location.hash = b.dataset.ir; }); },
+      onClose: refrescar,
     });
   }
   function evRow(x) {
