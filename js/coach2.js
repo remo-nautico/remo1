@@ -246,7 +246,7 @@
       <h1>${esc(e.nombre)}</h1><div class="muted">${fechasEv(e)}${e.hora ? ' · ' + esc(e.hora) : ''} · ${esc(e.lugar || '')}</div>
       ${e.notas ? `<h2>Indicaciones</h2><p>${esc(e.notas)}</p>` : ''}
       <h2>Deportistas convocados (${deps.length})</h2>
-      <table><thead><tr><th>#</th><th>Nombre</th><th>Equipo</th></tr></thead><tbody>${deps.map((d, i) => `<tr><td>${i + 1}</td><td>${esc(d.nombre)}</td><td>${esc(Logic.equipo(d.equipoId)?.nombre || '')}</td></tr>`).join('') || '<tr><td colspan="3">Sin convocados todavía.</td></tr>'}</tbody></table>
+      <table><thead><tr><th>#</th><th>Nombre</th><th>Equipo</th></tr></thead><tbody>${deps.map((d, i) => `<tr><td>${i + 1}</td><td>${esc(d.nombre)}</td><td>${esc(Logic.nombresEquipos(d))}</td></tr>`).join('') || '<tr><td colspan="3">Sin convocados todavía.</td></tr>'}</tbody></table>
       <div class="firma">${esc(DB.session.nombre)}<br>Entrenador/a · ${esc(DB.club.nombre)}</div>`);
   }
   function imprimirJustificantes(e) {
@@ -256,7 +256,7 @@
       <div class="page"><div class="head"><b>${esc(DB.club.nombre)}</b><span>${U.fechaMedia(U.hoy())}</span></div>
       <h1>Justificante de asistencia a competición</h1>
       <p style="margin-top:28px">A quien corresponda:</p>
-      <p>Por la presente se hace constar que <b>${esc(d.nombre)}</b>, deportista federado/a del ${esc(DB.club.nombre)} en el equipo <b>${esc(Logic.equipo(d.equipoId)?.nombre || '')}</b>, ha sido convocado/a para participar en <b>${esc(e.nombre)}</b>, que se celebra el ${fechasEv(e)}${e.lugar ? ' en ' + esc(e.lugar) : ''}.</p>
+      <p>Por la presente se hace constar que <b>${esc(d.nombre)}</b>, deportista federado/a del ${esc(DB.club.nombre)} en el equipo <b>${esc(Logic.nombresEquipos(d))}</b>, ha sido convocado/a para participar en <b>${esc(e.nombre)}</b>, que se celebra el ${fechasEv(e)}${e.lugar ? ' en ' + esc(e.lugar) : ''}.</p>
       <p>Se extiende el presente justificante a petición del interesado/a para que conste ante el centro educativo o laboral que corresponda.</p>
       <div class="firma">${esc(DB.session.nombre)}<br>Entrenador/a · ${esc(DB.club.nombre)}</div></div>`).join(''));
   }
@@ -423,35 +423,34 @@
     let filtro = eqId ?? 'todos';
     let busca = '';
     let cambios = 0;
-    const opciones = (sel) => `<option value="">Sin equipo</option>${Logic.equipos().map((q) => `<option value="${q.id}" ${q.id === sel ? 'selected' : ''}>${esc(q.nombre)}</option>`).join('')}`;
     U.modal({
-      titulo: 'Integrantes de los equipos', sub: 'Cambiá el equipo de cada deportista', ancho: 560,
+      titulo: 'Integrantes de los equipos', sub: 'Tocá los equipos de cada deportista: puede estar en más de uno', ancho: 600,
       html: `<input class="input mb-s" type="search" placeholder="Buscar deportista…" data-busca>
         <div class="pills sueltas mb" data-filtros></div>
         <div data-lista></div>`,
       onMount: (el) => {
         const pintar = () => {
           const todos = DB.all('deportistas').sort((a, b) => a.nombre.localeCompare(b.nombre));
-          const cuenta = (id) => todos.filter((d) => (d.equipoId || '') === id).length;
-          const filtros = [['todos', `Todos (${todos.length})`], ...Logic.equipos().map((q) => [q.id, `${q.nombre} (${cuenta(q.id)})`]), ['', `Sin equipo (${cuenta('')})`]];
+          const eqs = Logic.equipos();
+          const cuenta = (id) => todos.filter((d) => (id ? Logic.enEquipo(d, id) : !Logic.equiposDe(d).length)).length;
+          const filtros = [['todos', `Todos (${todos.length})`], ...eqs.map((q) => [q.id, `${q.nombre} (${cuenta(q.id)})`]), ['', `Sin equipo (${cuenta('')})`]];
           $('[data-filtros]', el).innerHTML = filtros.map(([k, t]) => `<button class="pill ${filtro === k ? 'on solid' : ''}" data-f="${k}">${esc(t)}</button>`).join('');
           const q = busca.trim().toLowerCase();
-          const ds = todos.filter((d) => (filtro === 'todos' || (d.equipoId || '') === filtro) && (!q || d.nombre.toLowerCase().includes(q)));
-          $('[data-lista]', el).innerHTML = ds.map((d) => `<div class="row gap" style="padding:8px 0;border-bottom:1px solid var(--line)">
-              <span class="dot round" style="background:${d.equipoId ? Logic.colorEquipo(d.equipoId) : 'var(--dim)'}"></span>
-              <b class="grow small ellipsis">${esc(d.nombre)}</b>
-              <select class="input" data-dep="${d.id}" style="width:auto;max-width:55%">${opciones(d.equipoId || '')}</select></div>`).join('') || '<div class="small muted">No hay deportistas acá.</div>';
+          const ds = todos.filter((d) => (filtro === 'todos' || (filtro ? Logic.enEquipo(d, filtro) : !Logic.equiposDe(d).length)) && (!q || d.nombre.toLowerCase().includes(q)));
+          $('[data-lista]', el).innerHTML = ds.map((d) => `<div style="padding:8px 0;border-bottom:1px solid var(--line)">
+              <b class="small ellipsis" style="display:block">${esc(d.nombre)}</b>
+              <div class="row gap-s wrap mt-s">${eqs.map((q) => { const on = Logic.enEquipo(d, q.id); return `<button type="button" class="pill eq-chip ${on ? 'on' : ''}" style="${on ? `border-color:${q.color};color:${q.color}` : ''}" data-dep="${d.id}" data-eq="${q.id}"><span class="dot round" style="background:${on ? q.color : 'var(--dim)'}"></span> ${esc(q.nombre)}</button>`; }).join('')}</div></div>`).join('') || '<div class="small muted">No hay deportistas acá.</div>';
         };
         pintar();
         $('[data-busca]', el).addEventListener('input', (e) => { busca = e.target.value; pintar(); });
         U.on(el, 'click', '[data-f]', (e, b) => { filtro = b.dataset.f; pintar(); });
-        el.addEventListener('change', (e) => {
-          const s = e.target.closest('[data-dep]');
-          if (!s) return;
-          const d = DB.get('deportistas', s.dataset.dep);
-          DB.put('deportistas', { ...d, equipoId: s.value || null });
+        U.on(el, 'click', '[data-dep][data-eq]', (e, b) => {
+          const d = DB.get('deportistas', b.dataset.dep);
+          const actual = Logic.equiposDe(d);
+          const sale = actual.includes(b.dataset.eq);
+          DB.put('deportistas', Logic.conEquipos(d, sale ? actual.filter((x) => x !== b.dataset.eq) : [...actual, b.dataset.eq]));
           cambios++;
-          U.toast(`${d.nombre.split(' ')[0]} → ${s.value ? Logic.equipo(s.value).nombre : 'sin equipo'}`, 'ok');
+          U.toast(`${d.nombre.split(' ')[0]} ${sale ? 'sale de' : 'entra a'} ${Logic.equipo(b.dataset.eq).nombre}`, 'ok');
           pintar();
         });
       },
@@ -461,12 +460,12 @@
   Coach.integrantesModal = integrantesModal;
 
   function deportistaModal(d, equipoId, ok) {
-    const x = d || { equipoId, sexo: '' };
+    const x = d || { equipoId, equipos: equipoId ? [equipoId] : [], sexo: '' };
     U.modal({
       titulo: d ? 'Editar deportista' : 'Añadir deportista', sub: d ? '' : 'Sin cuenta: vos anotás sus datos. Si después se registra con el código del club, aprobalo desde Solicitudes.', ancho: 520,
       html: `<form><div class="form-grid">
         <div class="field full"><label>Nombre y apellido</label><input name="nombre" required value="${esc(x.nombre || '')}"></div>
-        <div class="field"><label>Equipo</label><select name="equipoId"><option value="">Sin equipo</option>${Logic.equipos().map((q) => `<option value="${q.id}" ${x.equipoId === q.id ? 'selected' : ''}>${esc(q.nombre)}</option>`).join('')}</select></div>
+        <div class="field full"><label>Equipos <span class="muted">(puede estar en más de uno)</span></label><div class="row gap-l wrap">${Logic.equipos().map((q) => `<label class="check"><input type="checkbox" name="equipos" data-multi value="${q.id}" ${Logic.equiposDe(x).includes(q.id) ? 'checked' : ''}><span class="dot round" style="background:${q.color}"></span>${esc(q.nombre)}</label>`).join('')}</div></div>
         <div class="field"><label>Sexo</label><select name="sexo"><option value="">—</option><option value="F" ${x.sexo === 'F' ? 'selected' : ''}>Femenino</option><option value="M" ${x.sexo === 'M' ? 'selected' : ''}>Masculino</option></select></div>
         <div class="field"><label>Nacimiento</label><input type="date" name="nacimiento" value="${esc(x.nacimiento || '')}"></div>
         <div class="field"><label>Peso (kg)</label><input name="peso" inputmode="decimal" value="${esc(x.peso || '')}"></div>
@@ -482,7 +481,7 @@
         $('form', el).onsubmit = (e) => {
           e.preventDefault();
           const f = U.formData(e.target);
-          DB.put('deportistas', { alta: U.hoy(), ...x, ...f, equipoId: f.equipoId || null, peso: f.peso ? Number(String(f.peso).replace(',', '.')) : null, altura: f.altura ? Number(f.altura) : null });
+          DB.put('deportistas', { ...Logic.conEquipos({ alta: U.hoy(), ...x, ...f }, f.equipos), peso: f.peso ? Number(String(f.peso).replace(',', '.')) : null, altura: f.altura ? Number(f.altura) : null });
           close(); U.toast('Guardado', 'ok'); ok();
         };
       },
@@ -503,7 +502,7 @@
     main.innerHTML = `
       <div class="page-head"><div class="row gap-l">
         <span class="avatar lg">${U.iniciales(d.nombre)}</span>
-        <div><a href="#/equipo/${eq.id}/deportistas" class="eyebrow" style="color:${eq.color}">‹ ${esc(eq.nombre)}</a><h1>${esc(d.nombre)}</h1><div class="sub">${[edad(d.nacimiento) ? edad(d.nacimiento) + ' años' : '', d.peso ? d.peso + ' kg' : '', d.altura ? d.altura + ' cm' : ''].filter(Boolean).join(' · ') || '—'}</div></div></div>
+        <div><a href="#/equipo/${eq.id}/deportistas" class="eyebrow" style="color:${eq.color}">‹ ${esc(eq.nombre)}</a><h1>${esc(d.nombre)}</h1><div class="sub">${[Logic.equiposDe(d).length > 1 ? esc(Logic.nombresEquipos(d)) : '', edad(d.nacimiento) ? edad(d.nacimiento) + ' años' : '', d.peso ? d.peso + ' kg' : '', d.altura ? d.altura + ' cm' : ''].filter(Boolean).join(' · ') || '—'}</div></div></div>
         <div class="row gap"><button class="btn" data-edit>${ICON.edit} Editar</button><button class="btn primary upper" data-anotar>${ICON.plus} Anotar sesión</button></div></div>
       <div class="grid3" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
         <div class="kpi g"><div class="lbl">Mejor 2000 m</div><div class="v">${m.mejor2000 ? U.fmtTiempo(m.mejor2000) : '—'}</div><div class="s">${m.mejor2000Res ? U.fechaMedia(m.mejor2000Res.fecha) : ''}</div></div>
@@ -603,7 +602,7 @@
   function tripulacionModal(t, eq, ok) {
     const x = t || { equipoId: eq.id, clase: '4x', asientos: [], titular: true, tiempos: [] };
     const deps = Logic.deportistasDe(eq.id);
-    const otros = DB.where('deportistas', (d) => d.equipoId !== eq.id).sort((a, b) => a.nombre.localeCompare(b.nombre));
+    const otros = DB.where('deportistas', (d) => !Logic.enEquipo(d, eq.id)).sort((a, b) => a.nombre.localeCompare(b.nombre));
     const asientosHTML = (clase, asientos) => {
       const n = Logic.PLAZAS[clase] || 4;
       const tim = ['4+', '8+'].includes(clase);
@@ -861,7 +860,7 @@
       return `<div class="card">
         <div class="row between top gap"><div style="min-width:0"><h3 class="ellipsis">${esc(rk.nombre)}</h3><div class="xs muted">${esc(Logic.descRanking(rk))}</div></div>
           ${rk.visible ? '<span class="tag green">Visible</span>' : '<span class="tag">Oculto</span>'}</div>
-        <div class="mt-s" style="max-height:330px;overflow:auto">${filas.map((x, i) => `<div class="rank"><span class="pos">${medalla(i)}</span><div class="grow" style="min-width:0"><b class="small ellipsis" style="display:block">${esc(x.d.nombre)}</b>${rk.equipoId ? '' : `<div class="xs muted">${esc(Logic.equipo(x.d.equipoId)?.nombre || '')}</div>`}</div><span class="mono small v">${met.fmt(x.v)}</span></div>`).join('') || '<div class="small muted" style="padding:10px 0">Todavía nadie tiene datos en este período.</div>'}</div>
+        <div class="mt-s" style="max-height:330px;overflow:auto">${filas.map((x, i) => `<div class="rank"><span class="pos">${medalla(i)}</span><div class="grow" style="min-width:0"><b class="small ellipsis" style="display:block">${esc(x.d.nombre)}</b>${rk.equipoId ? '' : `<div class="xs muted">${esc(Logic.nombresEquipos(x.d))}</div>`}</div><span class="mono small v">${met.fmt(x.v)}</span></div>`).join('') || '<div class="small muted" style="padding:10px 0">Todavía nadie tiene datos en este período.</div>'}</div>
         <div class="row gap mt">
           <button class="btn sm ${rk.visible ? '' : 'primary'}" data-vis="${rk.id}">${rk.visible ? 'Ocultar a los deportistas' : 'Publicar'}</button>
           <span class="grow"></span>

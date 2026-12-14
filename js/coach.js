@@ -159,7 +159,7 @@ const Coach = (() => {
       const ra = Logic.resumenAsistencia(e);
       if (!ra.pasada && ra.total) out.push({ c: 'amber', t: 'Lista sin pasar', s: `${Logic.equipo(e.equipoId)?.nombre || ''} · ${U.DIAS_3[U.diaSemana(e.fecha)].toLowerCase()} ${U.parse(e.fecha).getDate()}`, act: `data-lista="${e.id}"` });
     });
-    const sinEq = DB.where('deportistas', (d) => !d.equipoId).length;
+    const sinEq = DB.where('deportistas', (d) => !Logic.equiposDe(d).length).length;
     if (sinEq) out.push({ c: 'cyan', t: `${sinEq} deportista${sinEq > 1 ? 's' : ''} sin equipo`, s: 'Asignales un equipo', act: 'data-integrantes' });
     const sol = DB.all('solicitudes').length;
     if (sol) out.push({ c: 'green', t: `${sol} solicitud${sol > 1 ? 'es' : ''} de alta`, s: 'Por revisar', act: 'data-go="#/solicitudes"' });
@@ -329,7 +329,7 @@ const Coach = (() => {
     const eqs = Logic.equipos();
     const eqSel = e ? [e.equipoId] : opts.equipoId ? [opts.equipoId] : [];
     const html = `<form>
-      ${e ? '' : `<div class="field"><label>Equipos</label><div class="row gap-l wrap">${eqs.map((q) => `<label class="check"><input type="checkbox" name="equipos" data-multi value="${q.id}" ${eqSel.includes(q.id) || (!eqSel.length && eqs.length === 1) ? 'checked' : ''}><span class="dot round" style="background:${q.color}"></span>${esc(q.nombre)}</label>`).join('')}</div></div>`}
+      ${e ? '' : `<div class="field"><label>Equipos</label><div class="row gap-l wrap">${eqs.length > 1 ? `<label class="check"><input type="checkbox" data-todos-eq ${eqSel.length === eqs.length ? 'checked' : ''}><b>Todos</b></label>` : ''}${eqs.map((q) => `<label class="check"><input type="checkbox" name="equipos" data-multi value="${q.id}" ${eqSel.includes(q.id) || (!eqSel.length && eqs.length === 1) ? 'checked' : ''}><span class="dot round" style="background:${q.color}"></span>${esc(q.nombre)}</label>`).join('')}</div></div>`}
       <div class="form-grid">
         <div class="field"><label>Fecha</label><input type="date" name="fecha" required value="${esc((e && e.fecha) || opts.fecha || U.hoy())}"></div>
         <div class="row gap"><div class="field grow"><label>Empieza</label><input type="time" name="hora" value="${esc(base.hora || '16:00')}"></div><div class="field grow"><label>Termina</label><input type="time" name="horaFin" value="${esc(base.horaFin || '18:00')}"></div></div>
@@ -355,6 +355,13 @@ const Coach = (() => {
         const verBotes = () => { $('[data-botes-wrap]', el).classList.toggle('hidden', $('[name=tipo]', el).value !== 'agua'); };
         $('[name=tipo]', el).addEventListener('change', verBotes);
         $('[name=plantillaId]', el).addEventListener('change', () => setTimeout(verBotes));
+        // "Todos" marca o desmarca todos los equipos, y se sincroniza con ellos
+        const todosEq = $('[data-todos-eq]', el);
+        if (todosEq) {
+          const cajas = () => $$('[name=equipos]', el);
+          todosEq.addEventListener('change', () => cajas().forEach((c) => { c.checked = todosEq.checked; }));
+          cajas().forEach((c) => c.addEventListener('change', () => { todosEq.checked = cajas().every((x) => x.checked); }));
+        }
         $('[name=plantillaId]', el).onchange = (ev) => {
           const p = DB.get('plantillas', ev.target.value);
           if (!p) return;
@@ -399,7 +406,7 @@ const Coach = (() => {
     const e = DB.get('entrenos', id);
     if (!e) return;
     const deps = Logic.deportistasDe(e.equipoId);
-    const otros = DB.where('deportistas', (d) => d.equipoId && d.equipoId !== e.equipoId).sort((a, b) => a.nombre.localeCompare(b.nombre));
+    const otros = DB.where('deportistas', (d) => Logic.equiposDe(d).length && !Logic.enEquipo(d, e.equipoId)).sort((a, b) => a.nombre.localeCompare(b.nombre));
     // Estado de trabajo: [{ barcoId ('' = sin bote todavía), clase, tripulacionId, asientos }]
     let botes = Logic.botesArmados(e).map((x) => ({ barcoId: x.barco ? x.barco.id : '', clase: x.clase, tripulacionId: x.tripulacionId, asientos: x.asientos }));
     const respuesta = (d) => { const a = Logic.asist(e.id, d.id); return a && a.respuesta; };
