@@ -182,6 +182,33 @@ const Logic = (() => {
 
   /* ---------- Botes de un entreno de agua ---------- */
   const botesDe = (e) => (e && e.barcos ? e.barcos.map((id) => DB.get('barcos', id)).filter(Boolean) : []);
+  const conTimonel = (clase) => ['4+', '8+'].includes(clase);
+  // Nombre del asiento i (0 = proa) en un bote de esa clase
+  function nombreAsiento(clase, i) {
+    const n = PLAZAS[clase] || 1;
+    if (conTimonel(clase) && i === n - 1) return 'Timonel';
+    const remeros = conTimonel(clase) ? n - 1 : n;
+    if (remeros === 1) return 'Single';
+    if (i === 0) return 'Proa (1)';
+    if (i === remeros - 1) return `Marca (${i + 1})`;
+    return `Asiento ${i + 1}`;
+  }
+  // Botes del entreno con la gente asignada: [{ barco, asientos: [depId|null] }]
+  function botesArmados(e) {
+    return botesDe(e).map((barco) => {
+      const b = (e.botes || []).find((x) => x.barcoId === barco.id) || {};
+      const n = PLAZAS[barco.clase] || 1;
+      return { barco, asientos: Array.from({ length: n }, (_, i) => (b.asientos || [])[i] || null) };
+    });
+  }
+  // Dónde va un deportista en ese entreno
+  function miBote(e, depId) {
+    for (const { barco, asientos } of botesArmados(e)) {
+      const i = asientos.indexOf(depId);
+      if (i >= 0) return { barco, asiento: nombreAsiento(barco.clase, i), companeros: asientos.filter((x, j) => x && j !== i).map((x) => nombreDep(x)) };
+    }
+    return null;
+  }
   const botesTxt = (e) => botesDe(e).map((b) => `${b.nombre} (${b.clase})`).join(', ');
 
   function colorEquipo(id) { const e = equipo(id); return e ? e.color : '#9aa4b2'; }
@@ -190,6 +217,6 @@ const Logic = (() => {
   return {
     TIPOS, ANOTA, MODALIDADES, CLASES, PLAZAS, esShell, METRICAS,
     armarResultado, equipo, equipos, deportistasDe, entrenosDia, entrenosRango, asist, setAsist, resultadoDe, resultadosDep,
-    eventosOrden, eventosDe, resumenAsistencia, puedeContestar, alertaConfig, alertasActivas, pendientesAlerta, RANK_METRICAS, RANK_PERIODOS, tablaRanking, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, mejores, metrosMes, colorEquipo, nombreDep,
+    eventosOrden, eventosDe, resumenAsistencia, puedeContestar, alertaConfig, alertasActivas, pendientesAlerta, RANK_METRICAS, RANK_PERIODOS, tablaRanking, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, mejores, metrosMes, colorEquipo, nombreDep,
   };
 })();
