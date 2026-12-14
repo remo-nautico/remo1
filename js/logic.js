@@ -52,14 +52,21 @@ const Logic = (() => {
   /* ---------- Consultas frecuentes ---------- */
   const equipo = (id) => DB.get('equipos', id);
   const equipos = () => DB.all('equipos').sort((a, b) => (a.orden || 0) - (b.orden || 0) || a.nombre.localeCompare(b.nombre));
-  const deportistasDe = (equipoId) => DB.where('deportistas', (d) => !equipoId || d.equipoId === equipoId).sort((a, b) => a.nombre.localeCompare(b.nombre));
-  const entrenosDia = (fecha, equipoId) => DB.where('entrenos', (e) => e.fecha === fecha && (!equipoId || e.equipoId === equipoId)).sort((a, b) => (a.hora || '').localeCompare(b.hora || ''));
-  const entrenosRango = (desde, hasta, equipoId) => DB.where('entrenos', (e) => e.fecha >= desde && e.fecha <= hasta && (!equipoId || e.equipoId === equipoId));
+  // Un deportista puede estar en varios equipos: d.equipos = [ids]; d.equipoId queda como el primero (compatibilidad)
+  const equiposDe = (d) => (!d ? [] : Array.isArray(d.equipos) && d.equipos.length ? d.equipos.filter(Boolean) : d.equipoId ? [d.equipoId] : []);
+  const enEquipo = (d, equipoId) => equiposDe(d).includes(equipoId);
+  const nombresEquipos = (d) => equiposDe(d).map((id) => equipo(id)?.nombre).filter(Boolean).join(', ');
+  const conEquipos = (d, ids) => { const l = [...new Set((ids || []).filter(Boolean))]; return { ...d, equipos: l, equipoId: l[0] || null }; };
+  // equipoId puede ser un id o una lista de ids (los equipos de un deportista)
+  const eqOk = (id, q) => !q || (Array.isArray(q) ? q.includes(id) : id === q);
+  const deportistasDe = (equipoId) => DB.where('deportistas', (d) => !equipoId || (Array.isArray(equipoId) ? equipoId.some((q) => enEquipo(d, q)) : enEquipo(d, equipoId))).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  const entrenosDia = (fecha, equipoId) => DB.where('entrenos', (e) => e.fecha === fecha && eqOk(e.equipoId, equipoId)).sort((a, b) => (a.hora || '').localeCompare(b.hora || ''));
+  const entrenosRango = (desde, hasta, equipoId) => DB.where('entrenos', (e) => e.fecha >= desde && e.fecha <= hasta && eqOk(e.equipoId, equipoId));
   const asist = (entrenoId, depId) => DB.get('asistencia', `${entrenoId}__${depId}`);
   const resultadoDe = (entrenoId, depId) => DB.where('resultados', (r) => r.entrenoId === entrenoId && r.deportistaId === depId)[0] || null;
   const resultadosDep = (depId) => DB.where('resultados', (r) => r.deportistaId === depId).sort((a, b) => a.fecha.localeCompare(b.fecha) || (a.creado || '').localeCompare(b.creado || ''));
   const eventosOrden = () => DB.all('eventos').sort((a, b) => a.fecha.localeCompare(b.fecha));
-  const eventosDe = (equipoId) => eventosOrden().filter((e) => !e.equipos || !e.equipos.length || !equipoId || e.equipos.includes(equipoId));
+  const eventosDe = (equipoId) => eventosOrden().filter((e) => !e.equipos || !e.equipos.length || !equipoId || (Array.isArray(equipoId) ? equipoId.some((q) => e.equipos.includes(q)) : e.equipos.includes(equipoId)));
 
   function setAsist(entrenoId, depId, patch) {
     const id = `${entrenoId}__${depId}`;
@@ -75,7 +82,7 @@ const Logic = (() => {
   const alertasActivas = () => DB.where('alertas', (a) => a.tipo === 'asistencia' && a.fecha >= U.hoy()).sort((a, b) => a.fecha.localeCompare(b.fecha));
   function fechasAlerta(equipoId) {
     const hoy = U.hoy();
-    const out = new Set(alertasActivas().filter((a) => !a.equipoId || a.equipoId === equipoId).map((a) => a.fecha));
+    const out = new Set(alertasActivas().filter((a) => !a.equipoId || eqOk(a.equipoId, equipoId)).map((a) => a.fecha));
     const c = alertaConfig();
     if (c.auto) {
       const ahora = new Date();
@@ -87,8 +94,9 @@ const Logic = (() => {
   }
   // Entrenos por los que se le está preguntando a este deportista y que todavía no contestó
   function pendientesAlerta(dep) {
-    if (!dep || !dep.equipoId) return [];
-    return fechasAlerta(dep.equipoId).flatMap((f) => entrenosDia(f, dep.equipoId))
+    const eqs = equiposDe(dep);
+    if (!eqs.length) return [];
+    return fechasAlerta(eqs).flatMap((f) => entrenosDia(f, eqs))
       .filter((e) => puedeContestar(e) && !((asist(e.id, dep.id) || {}).respuesta));
   }
 
@@ -172,7 +180,7 @@ const Logic = (() => {
   function tablaRanking(rk) {
     const met = RANK_METRICAS[rk.metrica] || RANK_METRICAS.metros;
     const desde = desdePeriodo(rk.periodo);
-    const deps = rk.equipoId ? deportistasDe(rk.equipoId) : DB.all('deportistas').filter((d) => d.equipoId);
+    const deps = rk.equipoId ? deportistasDe(rk.equipoId) : DB.all('deportistas').filter((d) => equiposDe(d).length);
     return deps.map((d) => ({ d, v: valorRanking(d.id, rk.metrica, desde) })).filter((x) => x.v !== null)
       .sort((a, b) => (met.menor ? a.v - b.v : b.v - a.v));
   }
@@ -223,7 +231,7 @@ const Logic = (() => {
 
   return {
     TIPOS, ANOTA, MODALIDADES, CLASES, PLAZAS, esShell, METRICAS,
-    armarResultado, equipo, equipos, deportistasDe, entrenosDia, entrenosRango, asist, setAsist, resultadoDe, resultadosDep,
+    armarResultado, equipo, equipos, equiposDe, enEquipo, nombresEquipos, conEquipos, deportistasDe, entrenosDia, entrenosRango, asist, setAsist, resultadoDe, resultadosDep,
     eventosOrden, eventosDe, resumenAsistencia, puedeContestar, alertaConfig, alertasActivas, pendientesAlerta, RANK_METRICAS, RANK_PERIODOS, tablaRanking, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, nombreBote, dijoQueNo, mejores, metrosMes, colorEquipo, nombreDep,
   };
 })();

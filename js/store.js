@@ -190,7 +190,7 @@ const DB = (() => {
       cache.entrenadores.set(userId, { id: userId, nombre: sol.nombre, email: sol.email });
       emitir();
     } else {
-      put('deportistas', { id: userId, nombre: sol.nombre, equipoId: equipoId || null, sexo: '', alta: U.hoy() });
+      put('deportistas', { id: userId, nombre: sol.nombre, equipoId: equipoId || null, equipos: equipoId ? [equipoId] : [], sexo: '', alta: U.hoy() });
     }
   }
   async function rechazarSolicitud(userId) {

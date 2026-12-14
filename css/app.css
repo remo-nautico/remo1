@@ -534,3 +534,5 @@ select.sel-no { border-color: rgba(255, 107, 94, .7); color: var(--red); }
 .tabla-botes .card { margin: 0; }
 .tabla-botes .bote-on { border-color: rgba(61, 214, 208, .45); }
 .tabla-botes .bote-off { opacity: .8; }
+/* Integrantes: botón por equipo (un deportista puede estar en varios) */
+.eq-chip { padding: 4px 10px; font-size: 13px; }

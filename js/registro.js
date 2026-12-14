@@ -33,7 +33,7 @@ const Registro = (() => {
     const series = opts.series || r.series || (e ? U.seriesPlanas(e.bloques).map((s) => ({ metros: s.tipo === 'dist' ? s.valor : null, tiempo: s.tipo === 'tiempo' ? s.valor : null })) : [{}]);
     const dep = DB.get('deportistas', opts.deportistaId);
     const tipo = r.tipo || (e && e.tipo) || opts.tipo || 'ergo';
-    const entrenosDep = dep ? DB.where('entrenos', (x) => x.equipoId === dep.equipoId && x.fecha <= U.hoy() && x.fecha >= U.addDias(U.hoy(), -21)).sort((a, b) => b.fecha.localeCompare(a.fecha)) : [];
+    const entrenosDep = dep ? DB.where('entrenos', (x) => Logic.enEquipo(dep, x.equipoId) && x.fecha <= U.hoy() && x.fecha >= U.addDias(U.hoy(), -21)).sort((a, b) => b.fecha.localeCompare(a.fecha)) : [];
     const html = `
       <form class="reg-form">
         ${opts.fotos && opts.fotos.length ? `<div class="thumbs mb">${opts.fotos.map((f) => `<img src="${f.url}" alt="">`).join('')}</div>` : ''}
