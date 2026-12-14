@@ -1,0 +1,23 @@
+/* ============================================================
+   REMO · Configuración
+   ------------------------------------------------------------
+   Supabase: si dejás SUPABASE_URL vacío, la app funciona solo en
+   modo demo (datos guardados en este navegador).
+   Antes de usar cuentas reales, ejecutá supabase/schema.sql en el
+   SQL Editor de tu proyecto (ver README.md).
+
+   Gemini: la clave NO va acá (este archivo es público en GitHub).
+   El entrenador la pega en  Club → Inteligencia artificial  y queda
+   guardada en la base de datos, visible solo para los miembros del club.
+   ============================================================ */
+window.REMO_CONFIG = {
+  SUPABASE_URL: 'https://bpclsyvvwsdybicddmee.supabase.co',
+  SUPABASE_KEY: 'sb_publishable_1tWdx70gALNUqj38Hh75UQ_s2I4fgf1',
+
+  // Los usuarios pueden entrar con un nombre de usuario en vez de email:
+  // "juan" se convierte en "juan@remo.local" (igual que en la versión anterior).
+  DOMINIO_INTERNO: 'remo.local',
+
+  // Modelos de Gemini, en orden. Si uno está saturado o no existe, se prueba el siguiente.
+  GEMINI_MODELOS: ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite'],
+};

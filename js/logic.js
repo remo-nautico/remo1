@@ -1,0 +1,126 @@
+/* ============================================================
+   REMO · Lógica de dominio (cálculos compartidos)
+   ============================================================ */
+const Logic = (() => {
+  const TIPOS = {
+    ergo: { nombre: 'Ergómetro', corto: 'ERGO', color: '#6af28f' },
+    agua: { nombre: 'Agua', corto: 'AGUA', color: '#3dd6d0' },
+    gimnasio: { nombre: 'Gimnasio', corto: 'GYM', color: '#b48cff' },
+    carrera: { nombre: 'Carrera', corto: 'CARRERA', color: '#ffb547' },
+    otro: { nombre: 'Otro', corto: 'OTRO', color: '#9aa4b2' },
+  };
+  const ANOTA = { m: 'metros', t: 'tiempo', '/500': 'parcial', spm: 'paladas', ppm: 'pulso' };
+  const MODALIDADES = { movil: 'Banco móvil', fijo: 'Banco fijo', mar: 'Remo de mar' };
+  const CLASES = ['1x', '2x', '2-', '4x', '4-', '4+', '8+', 'Llaüt', 'Yola', 'Trainera', 'Otro'];
+  const PLAZAS = { '1x': 1, '2x': 2, '2-': 2, '4x': 4, '4-': 4, '4+': 5, '8+': 9, Llaüt: 9, Yola: 5, Trainera: 14, Otro: 4 };
+
+  // Completa un resultado a partir de sus series: totales, parcial medio, vatios, etc.
+  function armarResultado(r) {
+    const series = (r.series || []).map((s) => {
+      const metros = s.metros != null && s.metros !== '' ? Number(s.metros) : null;
+      const tiempo = s.tiempo != null && s.tiempo !== '' ? Number(s.tiempo) : null;
+      const parcial = metros && tiempo ? U.parcialDe(metros, tiempo) : (s.parcial ? Number(s.parcial) : null);
+      return {
+        metros, tiempo, parcial: parcial ? +parcial.toFixed(1) : null,
+        spm: s.spm ? Number(s.spm) : null, ppm: s.ppm ? Number(s.ppm) : null,
+        vatios: parcial ? U.vatiosDeParcial(parcial) : (s.vatios ? Number(s.vatios) : null),
+      };
+    });
+    const conMT = series.filter((s) => s.metros && s.tiempo);
+    const metros = r.metros != null && r.metros !== '' && !series.length ? Number(r.metros) : series.reduce((a, s) => a + (s.metros || 0), 0) || (r.metros ? Number(r.metros) : null);
+    const tiempo = series.length ? series.reduce((a, s) => a + (s.tiempo || 0), 0) || null : (r.tiempo ? Number(r.tiempo) : null);
+    let parcial = null;
+    if (conMT.length) parcial = U.parcialDe(conMT.reduce((a, s) => a + s.metros, 0), conMT.reduce((a, s) => a + s.tiempo, 0));
+    else if (metros && tiempo) parcial = U.parcialDe(metros, tiempo);
+    else if (r.parcial) parcial = Number(r.parcial);
+    const spm = U.promedio(series.map((s) => s.spm)) ?? (r.spm ? Number(r.spm) : null);
+    const ppm = U.promedio(series.map((s) => s.ppm)) ?? (r.ppm ? Number(r.ppm) : null);
+    return {
+      ...r,
+      series,
+      metros: metros || null,
+      tiempo: tiempo || null,
+      parcial: parcial ? +parcial.toFixed(1) : null,
+      vatios: parcial ? U.vatiosDeParcial(parcial) : null,
+      spm: spm ? Math.round(spm) : null,
+      ppm: ppm ? Math.round(ppm) : null,
+    };
+  }
+
+  /* ---------- Consultas frecuentes ---------- */
+  const equipo = (id) => DB.get('equipos', id);
+  const equipos = () => DB.all('equipos').sort((a, b) => (a.orden || 0) - (b.orden || 0) || a.nombre.localeCompare(b.nombre));
+  const deportistasDe = (equipoId) => DB.where('deportistas', (d) => !equipoId || d.equipoId === equipoId).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  const entrenosDia = (fecha, equipoId) => DB.where('entrenos', (e) => e.fecha === fecha && (!equipoId || e.equipoId === equipoId)).sort((a, b) => (a.hora || '').localeCompare(b.hora || ''));
+  const entrenosRango = (desde, hasta, equipoId) => DB.where('entrenos', (e) => e.fecha >= desde && e.fecha <= hasta && (!equipoId || e.equipoId === equipoId));
+  const asist = (entrenoId, depId) => DB.get('asistencia', `${entrenoId}__${depId}`);
+  const resultadoDe = (entrenoId, depId) => DB.where('resultados', (r) => r.entrenoId === entrenoId && r.deportistaId === depId)[0] || null;
+  const resultadosDep = (depId) => DB.where('resultados', (r) => r.deportistaId === depId).sort((a, b) => a.fecha.localeCompare(b.fecha) || (a.creado || '').localeCompare(b.creado || ''));
+  const eventosOrden = () => DB.all('eventos').sort((a, b) => a.fecha.localeCompare(b.fecha));
+  const eventosDe = (equipoId) => eventosOrden().filter((e) => !e.equipos || !e.equipos.length || !equipoId || e.equipos.includes(equipoId));
+
+  function setAsist(entrenoId, depId, patch) {
+    const id = `${entrenoId}__${depId}`;
+    const prev = DB.get('asistencia', id) || { id, entrenoId, deportistaId: depId, respuesta: null, presente: null, porEntrenador: false };
+    return DB.put('asistencia', { ...prev, ...patch });
+  }
+
+  function resumenAsistencia(entreno) {
+    const deps = deportistasDe(entreno.equipoId);
+    let van = 0, noVan = 0, sin = 0, vinieron = 0, faltaron = 0, pasada = false, anot = 0;
+    const faltan = [];
+    deps.forEach((d) => {
+      const a = asist(entreno.id, d.id);
+      if (a && a.respuesta === 'voy') van++; else if (a && a.respuesta === 'no') noVan++; else sin++;
+      if (a && a.presente === true) vinieron++;
+      if (a && a.presente === false) { faltaron++; faltan.push(d.nombre.split(' ')[0]); }
+      if (a && a.presente !== null && a.presente !== undefined) pasada = true;
+      if (resultadoDe(entreno.id, d.id)) anot++;
+    });
+    return { total: deps.length, van, noVan, sin, vinieron, faltaron, pasada, anot, faltan };
+  }
+
+  // Si la hora de inicio ya pasó, el deportista ya no puede contestar
+  function puedeContestar(entreno) {
+    const ahora = new Date();
+    const hoy = U.hoy();
+    if (entreno.fecha > hoy) return true;
+    if (entreno.fecha < hoy) return false;
+    const [h, m] = (entreno.hora || '23:59').split(':').map(Number);
+    return ahora.getHours() * 60 + ahora.getMinutes() < h * 60 + m;
+  }
+
+  function mejores(depId) {
+    const rs = resultadosDep(depId).filter((r) => r.tipo === 'ergo');
+    let mejorParcial = null, mejor2000 = null, mejorParcialRes = null, mejor2000Res = null;
+    rs.forEach((r) => {
+      r.series.forEach((s) => {
+        if (s.parcial && (!mejorParcial || s.parcial < mejorParcial)) { mejorParcial = s.parcial; mejorParcialRes = r; }
+      });
+      if (r.series.length === 1 && r.series[0].metros === 2000 && r.series[0].tiempo && (!mejor2000 || r.series[0].tiempo < mejor2000)) { mejor2000 = r.series[0].tiempo; mejor2000Res = r; }
+    });
+    return { mejorParcial, mejorParcialRes, mejor2000, mejor2000Res };
+  }
+
+  function metrosMes(depId, ym = U.hoy().slice(0, 7)) {
+    return resultadosDep(depId).filter((r) => r.fecha.startsWith(ym)).reduce((a, r) => a + (r.metros || 0), 0);
+  }
+
+  const METRICAS = {
+    parcial: { nombre: 'Parcial /500m', corto: 'Parcial', fmt: (v) => U.fmtTiempo(v), menorEsMejor: true, de: (r) => r.parcial },
+    vatios: { nombre: 'Vatios', corto: 'Vatios', fmt: (v) => `${Math.round(v)} W`, de: (r) => r.vatios },
+    vatiosKg: { nombre: 'Vatios / kg', corto: 'Vatios/kg', fmt: (v) => v.toFixed(2), de: (r) => { const d = DB.get('deportistas', r.deportistaId); return r.vatios && d && d.peso ? r.vatios / d.peso : null; } },
+    metros: { nombre: 'Metros', corto: 'Metros', fmt: (v) => U.fmtMetros(v), de: (r) => r.metros },
+    spm: { nombre: 'Paladas por minuto', corto: 'Paladas', fmt: (v) => `${Math.round(v)} spm`, de: (r) => r.spm },
+    ppm: { nombre: 'Pulso medio', corto: 'Pulso', fmt: (v) => `${Math.round(v)} ppm`, de: (r) => r.ppm },
+  };
+
+  function colorEquipo(id) { const e = equipo(id); return e ? e.color : '#9aa4b2'; }
+  function nombreDep(id) { const d = DB.get('deportistas', id); return d ? d.nombre : '—'; }
+
+  return {
+    TIPOS, ANOTA, MODALIDADES, CLASES, PLAZAS, METRICAS,
+    armarResultado, equipo, equipos, deportistasDe, entrenosDia, entrenosRango, asist, setAsist, resultadoDe, resultadosDep,
+    eventosOrden, eventosDe, resumenAsistencia, puedeContestar, mejores, metrosMes, colorEquipo, nombreDep,
+  };
+})();

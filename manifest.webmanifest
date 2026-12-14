@@ -1,0 +1,11 @@
+{
+  "name": "REMO · Gestión de clubes de remo",
+  "short_name": "REMO",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#080b10",
+  "theme_color": "#080b10",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
