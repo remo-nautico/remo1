@@ -177,8 +177,9 @@ const Athlete = (() => {
     const bloques = e.bloques || [];
     const durMin = bloques.reduce((t, b) => t + (b.tipo === 'tiempo' ? b.reps * b.valor : 0) + (b.reps > 1 ? (b.reps - 1) * (b.descanso || 0) : 0), 0);
     const seccion = (t, html) => `<div class="eyebrow mt mb-s">${t}</div>${html}`;
-    const estado = a && a.presente === true ? '<span class="tag green">Viniste</span>'
-      : a && a.presente === false ? '<span class="tag red">Faltaste</span>'
+    const v = Logic.vino(e, me.id);
+    const estado = v === true ? '<span class="tag green">Mandaste el trabajo</span>'
+      : v === false ? '<span class="tag red">No mandaste el trabajo</span>'
       : a && a.respuesta === 'voy' ? '<span class="tag green">Dijiste que vas</span>'
       : a && a.respuesta === 'no' ? `<span class="tag red">Dijiste que no vas</span>${a.motivo ? ` <span class="xs muted">${esc(a.motivo)}</span>` : ''}`
       : '<span class="tag">Sin contestar</span>';
