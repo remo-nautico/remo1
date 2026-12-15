@@ -110,6 +110,31 @@ const Logic = (() => {
       .filter((e) => puedeContestar(e) && !((asist(e.id, dep.id) || {}).respuesta));
   }
 
+  /* Asistencia = mandó el trabajo. Si anotó resultados del entreno, vino.
+     Si el entreno pide anotar, ya pasó, dijo que iba y no mandó nada: faltó.
+     Lo que marque el entrenador a mano se respeta (salvo que haya resultado). */
+  function vino(e, depId) {
+    if (resultadoDe(e.id, depId)) return true;
+    const a = asist(e.id, depId);
+    if (a && a.presente !== null && a.presente !== undefined) return a.presente;
+    if (e.anota && e.anota.length && e.fecha < U.hoy() && a && a.respuesta === 'voy') return false;
+    return null;
+  }
+  // % de entrenos en los que mandó el trabajo, entre los que cuentan
+  function pctAsistencia(depId, desde, hasta = U.hoy()) {
+    const vs = entrenosRango(desde, hasta).map((e) => vino(e, depId)).filter((v) => v !== null);
+    return vs.length ? Math.round((vs.filter(Boolean).length / vs.length) * 100) : null;
+  }
+  // Mejores del entreno: por parcial /500 si hay, si no por metros
+  function topEntreno(e, n = 3) {
+    const rs = DB.where('resultados', (r) => r.entrenoId === e.id);
+    const porParcial = rs.some((r) => r.parcial);
+    const lista = rs.filter((r) => (porParcial ? r.parcial : r.metros))
+      .sort((a, b) => (porParcial ? a.parcial - b.parcial : b.metros - a.metros))
+      .slice(0, n)
+      .map((r) => ({ d: DB.get('deportistas', r.deportistaId) || { id: r.deportistaId, nombre: '—' }, r, v: porParcial ? `${U.fmtTiempo(r.parcial)} /500` : `${U.fmtMetros(r.metros)} m` }));
+    return { lista, porParcial, total: rs.length };
+  }
   function resumenAsistencia(entreno) {
     const deps = deportistasDe(); // todo el club puede ir a cualquier entreno
     let van = 0, noVan = 0, sin = 0, vinieron = 0, faltaron = 0, pasada = false, anot = 0;
@@ -117,9 +142,10 @@ const Logic = (() => {
     deps.forEach((d) => {
       const a = asist(entreno.id, d.id);
       if (a && a.respuesta === 'voy') van++; else if (a && a.respuesta === 'no') noVan++; else sin++;
-      if (a && a.presente === true) vinieron++;
-      if (a && a.presente === false) { faltaron++; faltan.push(d.nombre.split(' ')[0]); }
-      if (a && a.presente !== null && a.presente !== undefined) pasada = true;
+      const v = vino(entreno, d.id);
+      if (v === true) vinieron++;
+      if (v === false) { faltaron++; faltan.push(d.nombre.split(' ')[0]); }
+      if (v !== null) pasada = true;
       if (resultadoDe(entreno.id, d.id)) anot++;
     });
     return { total: deps.length, van, noVan, sin, vinieron, faltaron, pasada, anot, faltan };
@@ -181,8 +207,7 @@ const Logic = (() => {
     if (met === 'parcial') { const ps = rs.filter((r) => r.tipo === 'ergo').flatMap((r) => (r.series || []).map((x) => x.parcial)).filter(Boolean); return ps.length ? Math.min(...ps) : null; }
     if (met === 't2000') { const ts = rs.filter((r) => r.tipo === 'ergo' && r.series && r.series.length === 1 && r.series[0].metros === 2000 && r.series[0].tiempo).map((r) => r.series[0].tiempo); return ts.length ? Math.min(...ts) : null; }
     if (met === 'asistencia') {
-      const as = DB.where('asistencia', (a) => a.deportistaId === depId && a.presente !== null && a.presente !== undefined && (DB.get('entrenos', a.entrenoId)?.fecha || '') >= desde && (DB.get('entrenos', a.entrenoId)?.fecha || '') <= hoy);
-      return as.length ? Math.round((as.filter((a) => a.presente).length / as.length) * 100) : null;
+      return pctAsistencia(depId, desde, hoy);
     }
     return null;
   }
@@ -242,6 +267,6 @@ const Logic = (() => {
   return {
     TIPOS, ANOTA, MODALIDADES, CLASES, PLAZAS, esShell, METRICAS,
     armarResultado, equipo, equipos, equiposDe, enEquipo, nombresEquipos, conEquipos, equiposEntreno, entrenoDeEquipo, eqDeEntreno, deportistasDe, entrenosDia, entrenosRango, asist, setAsist, resultadoDe, resultadosDep,
-    eventosOrden, eventosDe, resumenAsistencia, puedeContestar, alertaConfig, alertasActivas, pendientesAlerta, RANK_METRICAS, RANK_PERIODOS, tablaRanking, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, nombreBote, dijoQueNo, mejores, metrosMes, colorEquipo, nombreDep,
+    eventosOrden, eventosDe, vino, pctAsistencia, topEntreno, resumenAsistencia, puedeContestar, alertaConfig, alertasActivas, pendientesAlerta, RANK_METRICAS, RANK_PERIODOS, tablaRanking, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, nombreBote, dijoQueNo, mejores, metrosMes, colorEquipo, nombreDep,
   };
 })();
