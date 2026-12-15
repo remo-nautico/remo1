@@ -135,7 +135,7 @@ const Coach = (() => {
     const anotan = e.anota && e.anota.length;
     const num = ra.pasada ? ra.vinieron : ra.van;
     const pie = ra.pasada
-      ? (ra.faltan.length ? `<span class="red">Faltan ${esc(ra.faltan.slice(0, 3).join(', '))}${ra.faltan.length > 3 ? '…' : ''}</span>` : '<span class="green">Lista pasada</span>') + (ra.sin && !ra.pasada ? ` · ${ra.sin} sin contestar` : '')
+      ? (ra.faltan.length ? `<span class="red">Faltan ${esc(ra.faltan.slice(0, 3).join(', '))}${ra.faltan.length > 3 ? '…' : ''}</span>` : '<span class="green">Todos mandaron el trabajo</span>') + (ra.sin && !ra.pasada ? ` · ${ra.sin} sin contestar` : '')
       : `${ra.sin} sin contestar`;
     return `
       <div class="card sess" style="--c:${eq ? eq.color : '#888'}">
@@ -144,8 +144,9 @@ const Coach = (() => {
         <div class="wk"><b class="mono xs" style="color:${tipo.color}">${tipo.corto}</b> ${esc(U.descBloques(e.bloques) || e.notas || '')}${anotan ? ' · anotan datos' : ''}${e.esTest ? ' · <span class="amber">test</span>' : ''}</div>
         ${e.tipo === 'agua' ? (() => { const bs = Logic.botesArmados(e); const lug = bs.reduce((a, b) => a + b.asientos.length, 0); const ocu = bs.reduce((a, b) => a + b.asientos.filter(Boolean).length, 0); return `<div class="row gap xs mt-s"><span class="muted grow ellipsis">${ICON.boat} ${bs.length ? esc(bs.map(Logic.nombreBote).join(', ')) : 'Sin armar'}</span><button class="link" data-botes="${e.id}">Armar botes ${lug ? `${ocu}/${lug}` : ''}</button></div>`; })() : ''}
         <div class="row gap mt-s"><span class="small muted" style="width:80px">Asistencia</span><div class="progress"><i style="width:${ra.total ? (num / ra.total) * 100 : 0}%"></i></div><span class="mono small">${num}/${ra.total}</span></div>
+        ${(() => { const tp = Logic.topEntreno(e); return tp.lista.length ? `<div class="top-mini mt-s click" data-entreno="${e.id}"><span class="xs muted">Top</span>${tp.lista.map((x, i) => `<span class="xs"><b>${['🥇', '🥈', '🥉'][i]}</b> ${esc(x.d.nombre.split(' ')[0])} <span class="mono muted">${esc(x.v.replace(' /500', ''))}</span></span>`).join('')}</div>` : ''; })()}
         <div class="meta">
-          <span>${pie} <button class="link" data-lista="${e.id}">Pasar lista</button></span>
+          <span>${pie} <button class="link" data-lista="${e.id}">Asistencia</button></span>
           ${anotan ? `<button class="link muted" data-entreno="${e.id}">Anotaciones ${ra.anot}/${ra.total}</button>` : ''}
         </div>
       </div>`;
@@ -153,6 +154,15 @@ const Coach = (() => {
 
   function pendientes() {
     const out = [];
+    // Trabajo sin mandar: dijeron que iban y no anotaron (últimos 7 días)
+    const hoy = U.hoy();
+    const conFaltas = Logic.entrenosRango(U.addDias(hoy, -7), U.addDias(hoy, -1)).filter((e) => e.anota && e.anota.length)
+      .sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.hora || '').localeCompare(a.hora || ''))
+      .map((e) => ({ e, ra: Logic.resumenAsistencia(e) })).filter((x) => x.ra.faltan.length);
+    conFaltas.slice(0, 3).forEach(({ e, ra }) => {
+      out.push({ c: 'amber', t: `${ra.faltan.length} sin mandar el trabajo`, s: `${e.titulo} · ${U.DIAS_3[U.diaSemana(e.fecha)].toLowerCase()} ${U.parse(e.fecha).getDate()} · ${ra.faltan.slice(0, 3).join(", ")}${ra.faltan.length > 3 ? '…' : ''}`, act: `data-entreno="${e.id}"` });
+    });
+    if (conFaltas.length > 3) { const n = conFaltas.slice(3).reduce((t, x) => t + x.ra.faltan.length, 0); out.push({ c: 'amber', t: `${n} trabajos más sin mandar`, s: `En ${conFaltas.length - 3} entrenos más de esta semana`, act: 'data-go="#/calendario"' }); }
     const sinEq = DB.where('deportistas', (d) => !Logic.equiposDe(d).length).length;
     if (sinEq) out.push({ c: 'cyan', t: `${sinEq} deportista${sinEq > 1 ? 's' : ''} sin equipo`, s: 'Asignales un equipo', act: 'data-integrantes' });
     const sol = DB.all('solicitudes').length;
@@ -538,12 +548,15 @@ const Coach = (() => {
         ${Logic.botesDe(e).length ? `<span class="tag cyan">${ICON.boat} ${esc(Logic.botesTxt(e))}</span>` : ''}
       </div>
       <div class="muted small mb">${esc(U.descBloques(e.bloques))}${e.notas ? ' · ' + esc(e.notas) : ''}</div>
+      ${(() => { const tp = Logic.topEntreno(e, 5); return tp.lista.length ? `<div class="card tight mb"><div class="row between mb-s"><span class="eyebrow">Top del entreno</span><span class="xs muted">${tp.porParcial ? 'por parcial /500' : 'por metros'} · ${tp.total} anotaron</span></div>
+        <div class="podio">${tp.lista.slice(0, 3).map((x, i) => `<div class="p p${i + 1}"><div class="m">${['🥇', '🥈', '🥉'][i]}</div><b class="small ellipsis" style="display:block">${esc(x.d.nombre)}</b><div class="mono small">${esc(x.v)}</div></div>`).join('')}</div>
+        ${tp.lista.slice(3).map((x, i) => `<div class="row gap small mt-s"><span class="mono muted" style="width:22px">${i + 4}º</span><span class="grow">${esc(x.d.nombre)}</span><span class="mono">${esc(x.v)}</span></div>`).join('')}</div>` : ''; })()}
       ${e.tipo === 'agua' && Logic.botesArmados(e).length ? `<div class="grid2 mb" style="gap:8px">${Logic.botesArmados(e).map((x) => `<div class="card tight"><b class="small">${ICON.boat} ${esc(x.barco ? x.barco.nombre : x.nombre)} <span class="xs muted">${esc(x.clase)}${x.barco ? '' : ' · sin bote'}</span></b><div class="xs mt-s">${x.asientos.map((d, i) => `<div><span class="muted">${Logic.nombreAsiento(x.clase, i)}:</span> ${d ? `<span class="${Logic.dijoQueNo(e, d) ? 'red' : ''}">${esc(Logic.nombreDep(d))}${Logic.dijoQueNo(e, d) ? ' (no va)' : ''}</span>` : '<span class="dim">vacío</span>'}</div>`).join('')}</div></div>`).join('')}</div>` : ''}
       <div class="row gap wrap mb">
         <span class="small">Asistencia: <b class="mono">${ra.pasada ? ra.vinieron : ra.van}/${ra.total}</b></span>
         <span class="small">Anotaciones: <b class="mono">${ra.anot}/${ra.total}</b></span>
         <span class="grow"></span>
-        <button class="btn sm" data-a="lista">${ICON.check} Pasar lista</button>
+        <button class="btn sm" data-a="lista">${ICON.check} Corregir asistencia</button>
         ${e.tipo === 'agua' ? `<button class="btn sm" data-a="botes">${ICON.boat} Armar botes</button>` : ''}
         <button class="btn sm" data-a="editar">${ICON.edit} Editar</button>
         <button class="btn sm" data-a="duplicar">Duplicar</button>
@@ -602,7 +615,7 @@ const Coach = (() => {
         <div class="toggle2"><button data-p="1" class="${a && a.presente === true ? 'si' : ''}">Vino</button><button data-p="0" class="${a && a.presente === false ? 'no' : ''}">No vino</button></div></div>`;
     };
     U.modal({
-      titulo: 'Pasar lista', sub: `${Logic.eqDeEntreno(e)?.nombre} · ${U.fechaCorta(e.fecha)} · ${e.titulo}`, ancho: 560,
+      titulo: 'Corregir asistencia', sub: `${Logic.eqDeEntreno(e)?.nombre} · ${U.fechaCorta(e.fecha)} · ${e.titulo}`, ancho: 560,
       html: `<div class="row gap mb"><button class="btn sm" data-todos-conf>${ICON.check} Marcar los que confirmaron</button><button class="btn sm" data-todos>Todos vinieron</button></div>
         <div class="card flush" data-lista>${deps.map(fila).join('')}</div>
         <div class="row end mt"><button class="btn primary" data-close>Listo</button></div>`,

@@ -539,3 +539,9 @@ select.sel-no { border-color: rgba(255, 107, 94, .7); color: var(--red); }
 /* Armar botes, por persona: bote y posición uno debajo del otro */
 .col-sel { display: flex; flex-direction: column; min-width: 0; flex: 0 0 55%; }
 .col-sel select { width: 100%; }
+/* Top de cada entreno */
+.top-mini { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 6px 8px; border-radius: 8px; background: rgba(255, 215, 0, .06); }
+.podio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; align-items: end; text-align: center; }
+.podio .p { padding: 8px 6px; border-radius: 10px; border: 1px solid var(--line); min-width: 0; }
+.podio .p1 { border-color: rgba(255, 215, 0, .5); background: rgba(255, 215, 0, .07); padding-top: 14px; }
+.podio .m { font-size: 20px; }

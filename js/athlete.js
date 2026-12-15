@@ -114,8 +114,8 @@ const Athlete = (() => {
           ${a && a.respuesta === 'no' && a.motivo ? `<div class="small muted mb-s">Motivo: ${esc(a.motivo)}</div>` : ''}
           <div class="xs muted">Contestá hasta las ${esc(e.hora)}, que es cuando empieza, para que el entrenador cuente con vos.</div></div>`;
       } else {
-        const p = a && a.presente;
-        asistHTML = `<div class="card tight row gap"><span class="${p === true ? 'green' : p === false ? 'red' : 'muted'}">${p === true ? ICON.check : p === false ? ICON.x : ICON.clock}</span><div class="grow small">${p === true ? 'Viniste a este entreno' : p === false ? 'Faltaste a este entreno' : a && a.respuesta === 'voy' ? 'Dijiste que ibas · lista sin pasar' : 'El plazo para contestar ya pasó'}</div></div>`;
+        const p = Logic.vino(e, me.id);
+        asistHTML = `<div class="card tight row gap"><span class="${p === true ? 'green' : p === false ? 'red' : 'muted'}">${p === true ? ICON.check : p === false ? ICON.x : ICON.clock}</span><div class="grow small">${p === true ? 'Mandaste el trabajo de este entreno' : p === false ? 'No mandaste el trabajo de este entreno' : a && a.respuesta === 'voy' ? 'Dijiste que ibas · lista sin pasar' : 'El plazo para contestar ya pasó'}</div></div>`;
       }
     }
     const res = e ? Logic.resultadoDe(e.id, me.id) : null;
@@ -605,8 +605,7 @@ const Athlete = (() => {
       Coach.bindCalculadora(main);
       return;
     }
-    const as = DB.where('asistencia', (a) => a.deportistaId === me.id && a.presente !== null && a.presente !== undefined);
-    const pct = as.length ? Math.round((as.filter((a) => a.presente).length / as.length) * 100) : null;
+    const pct = Logic.pctAsistencia(me.id, U.addDias(U.hoy(), -365));
     const total = Logic.resultadosDep(me.id).reduce((a, r) => a + (r.metros || 0), 0);
     main.innerHTML = `
       <div class="row gap-l mt"><span class="avatar lg" style="width:60px;height:60px;font-size:20px">${U.iniciales(me.nombre)}</span><div><h2>${esc(me.nombre)}</h2><div class="small muted">${esc(Logic.nombresEquipos(me) || 'Sin equipo')} · ${esc(DB.club.nombre)}</div></div></div>

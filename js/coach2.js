@@ -392,10 +392,7 @@
     return `<div class="page-head"><div><div class="eyebrow" style="color:${eq.color}">${esc(eq.nombre)}</div><h1>${titulo}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div><div class="row gap wrap">${acciones}</div></div>`;
   }
   function pctAsistencia(depId, dias = 30) {
-    const desde = U.addDias(U.hoy(), -dias);
-    const as = DB.where('asistencia', (a) => a.deportistaId === depId && a.presente !== null && a.presente !== undefined && (DB.get('entrenos', a.entrenoId)?.fecha || '') >= desde);
-    if (!as.length) return null;
-    return Math.round((as.filter((a) => a.presente).length / as.length) * 100);
+    return Logic.pctAsistencia(depId, U.addDias(U.hoy(), -dias));
   }
   function edad(n) { if (!n) return null; const d = U.parse(n), h = new Date(); let e = h.getFullYear() - d.getFullYear(); if (h < new Date(h.getFullYear(), d.getMonth(), d.getDate())) e--; return e; }
 
@@ -773,7 +770,7 @@
         </div><div>${deps.map((d) => {
           const a = Logic.asist(e.id, d.id);
           const tag = a && a.respuesta === 'voy' ? `<span class="tag green">${a.porEntrenador ? 'Lo puso el entrenador: va' : 'Dijo que va'}</span>` : a && a.respuesta === 'no' ? `<span class="tag red">No va${a.motivo ? ' · ' + esc(a.motivo) : ''}</span>` : '<span class="tag">Sin contestar</span>';
-          return `<div class="att-row" data-dep="${d.id}"><div class="grow"><b>${esc(d.nombre)}</b><div class="mt-s">${tag}</div></div><div class="toggle2"><button data-p="1" class="${a && a.presente === true ? 'si' : ''}">Vino</button><button data-p="0" class="${a && a.presente === false ? 'no' : ''}">No vino</button></div></div>`;
+          return `<div class="att-row" data-dep="${d.id}"><div class="grow"><b>${esc(d.nombre)}</b><div class="mt-s">${tag}</div></div><div class="toggle2"><button data-p="1" class="${Logic.vino(e, d.id) === true ? 'si' : ''}">${Logic.resultadoDe(e.id, d.id) ? 'Mandó' : 'Vino'}</button><button data-p="0" class="${Logic.vino(e, d.id) === false ? 'no' : ''}">No vino</button></div></div>`;
         }).join('')}</div></div>`;
         main._entreno = e;
       }
@@ -784,21 +781,21 @@
           const celdas = semana.map((f) => {
             const e = entsSem.find((x) => x.fecha === f);
             if (!e) return '<td class="m dim">·</td>';
-            const a = Logic.asist(e.id, d.id);
-            if (a && a.presente !== null && a.presente !== undefined) { tot++; if (a.presente) si++; }
-            const cls = a && a.presente === true ? 'si' : a && a.presente === false ? 'no' : a && a.respuesta === 'voy' ? 'voy' : '';
-            const txt = a && a.presente === true ? '✓' : a && a.presente === false ? '✕' : a && a.respuesta === 'voy' ? '?' : a && a.respuesta === 'no' ? '–' : '';
+            const a = Logic.asist(e.id, d.id); const v = Logic.vino(e, d.id);
+            if (v !== null) { tot++; if (v) si++; }
+            const cls = v === true ? 'si' : v === false ? 'no' : a && a.respuesta === 'voy' ? 'voy' : '';
+            const txt = v === true ? '✓' : v === false ? '✕' : a && a.respuesta === 'voy' ? '?' : a && a.respuesta === 'no' ? '–' : '';
             return `<td class="m"><span class="mcell ${cls}" data-cell="${e.id}|${d.id}" title="${a && a.respuesta ? 'Respondió: ' + a.respuesta : 'Sin respuesta'}">${txt}</span></td>`;
           }).join('');
           return `<tr><td><b>${esc(d.nombre)}</b></td>${celdas}<td class="r num ${tot && si / tot < 0.7 ? 'red' : ''}">${tot ? Math.round((si / tot) * 100) + '%' : '—'}</td></tr>`;
-        }).join('')}</tbody></table></div><div class="xs dim mt-s">Tocá una celda para pasar de vacío → vino ✓ → no vino ✕. "?" = dijo que va, sin pasar lista.</div>`;
+        }).join('')}</tbody></table></div><div class="xs dim mt-s">✓ = mandó el trabajo (o lo marcaste vos), ✕ = dijo que iba y no lo mandó. "?" = dijo que va, todavía sin trabajo. Tocá una celda para corregirla a mano.</div>`;
     } else {
       const ym = st.asDia.slice(0, 7);
       const entsMes = DB.where('entrenos', (e) => Logic.entrenoDeEquipo(e, eq.id) && e.fecha.startsWith(ym) && e.fecha <= hoy);
-      cuerpo = `<div class="table-wrap"><table class="t"><thead><tr><th>Deportista</th><th class="r">Entrenos</th><th class="r">Vino</th><th class="r">Faltó</th><th class="r">Sin pasar</th><th style="width:30%">Asistencia</th></tr></thead><tbody>
+      cuerpo = `<div class="table-wrap"><table class="t"><thead><tr><th>Deportista</th><th class="r">Entrenos</th><th class="r">Vino</th><th class="r">Faltó</th><th class="r">Sin dato</th><th style="width:30%">Asistencia</th></tr></thead><tbody>
         ${deps.map((d) => {
           let si = 0, no = 0, sp = 0;
-          entsMes.forEach((e) => { const a = Logic.asist(e.id, d.id); if (a && a.presente === true) si++; else if (a && a.presente === false) no++; else sp++; });
+          entsMes.forEach((e) => { const v = Logic.vino(e, d.id); if (v === true) si++; else if (v === false) no++; else sp++; });
           const pct = si + no ? Math.round((si / (si + no)) * 100) : null;
           return `<tr><td><b>${esc(d.nombre)}</b></td><td class="r num">${entsMes.length}</td><td class="r num green">${si}</td><td class="r num red">${no}</td><td class="r num muted">${sp}</td><td><div class="row gap"><div class="progress"><i style="width:${pct || 0}%;background:${pct < 70 ? 'var(--red)' : pct < 85 ? 'var(--amber)' : 'var(--green)'}"></i></div><span class="mono small" style="width:40px;text-align:right">${pct === null ? '—' : pct + '%'}</span></div></td></tr>`;
         }).join('')}</tbody></table></div>`;
@@ -842,7 +839,7 @@
     U.on(main, 'click', '[data-csv]', () => {
       const ents = Logic.entrenosRango(semana[0], semana[6], eq.id).sort((a, b) => a.fecha.localeCompare(b.fecha));
       U.descargarCSV(`asistencia-${eq.nombre}-${semana[0]}`, [['Deportista', ...ents.map((e) => `${e.fecha} ${e.hora || ''}`)],
-        ...deps.map((d) => [d.nombre, ...ents.map((e) => { const a = Logic.asist(e.id, d.id); return a && a.presente === true ? 'Vino' : a && a.presente === false ? 'No vino' : a && a.respuesta === 'voy' ? 'Dijo que va' : a && a.respuesta === 'no' ? 'Dijo que no' : ''; })])]);
+        ...deps.map((d) => [d.nombre, ...ents.map((e) => { const a = Logic.asist(e.id, d.id); const v = Logic.vino(e, d.id); return v === true ? 'Vino' : v === false ? 'No vino' : a && a.respuesta === 'voy' ? 'Dijo que va' : a && a.respuesta === 'no' ? 'Dijo que no' : ''; })])]);
     });
   };
 
