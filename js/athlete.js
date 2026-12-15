@@ -300,6 +300,7 @@ const Athlete = (() => {
     const pendientes = DB.where('entrenos', (e) => e.fecha <= hoy && e.fecha >= U.addDias(hoy, -4) && e.anota && e.anota.length && !Logic.resultadoDe(e.id, me.id)).sort((a, b) => b.fecha.localeCompare(a.fecha));
     main.innerHTML = `
       <div class="eyebrow">Anotar</div><h1>¿Qué entrenaste?</h1>
+      <div class="card mt row gap click" data-vivo style="border-color:rgba(61,214,208,.45);background:rgba(61,214,208,.06)"><span class="cyan" style="font-size:22px">${ICON.bt || '📶'}</span><div class="grow"><b>Conectar al ergómetro</b><div class="small muted">Datos en vivo en el celular por Bluetooth (PM5 de Concept2)</div></div><span class="dim">${ICON.right}</span></div>
       <div class="photo-zone mt">
         <div class="ic">${ICON.camera}</div>
         <b>Sacale una foto a la pantalla</b>
@@ -314,6 +315,7 @@ const Athlete = (() => {
       <input type="file" accept="image/*" multiple data-in="galeria" hidden>`;
     U.on(main, 'click', '[data-ent]', (e, b) => { flow = null; location.hash = '#/ergo/' + b.dataset.ent; });
     U.on(main, 'click', '[data-libre]', () => { flow = nuevoFlow(null, { paso: 'libre' }); pintarFlow(host); });
+    U.on(main, 'click', '[data-vivo]', () => { flow = nuevoFlow(pendientes.find((x) => x.fecha === hoy && x.tipo === 'ergo') || null, { paso: 'vivo', desde: 'elegir' }); pintarFlow(host); });
     U.on(main, 'click', '[data-foto]', (e, b) => {
       if (!Gemini.clave()) { U.toast('Tu entrenador todavía no configuró la IA (Club → Inteligencia artificial).', 'error'); return; }
       $(`[data-in="${b.dataset.foto}"]`, main).click();
@@ -408,17 +410,21 @@ const Athlete = (() => {
           <div class="small muted mt-s">Foto a la pantalla de resumen o de intervalos. Podés subir varias.</div>
           <div class="row gap mt" style="justify-content:center"><button class="btn primary" data-foto="camara">${ICON.camera} Cámara</button><button class="btn" data-foto="galeria">${ICON.image} Galería</button></div>
         </div>
-        <button class="btn block lg mt" data-mano>${ICON.edit} Anotar serie por serie</button>
+        <button class="btn block lg mt" data-vivo-ent style="border-color:rgba(61,214,208,.45);color:var(--cyan)">📶 Remar conectado al ergómetro</button>
+        <button class="btn block lg mt-s" data-mano>${ICON.edit} Anotar serie por serie</button>
         <input type="file" accept="image/*" capture="environment" data-in="camara" hidden><input type="file" accept="image/*" multiple data-in="galeria" hidden>`;
       bindCab(main, host);
       bindFotos(main, host);
       $('[data-mano]', main).onclick = () => { f.paso = 'serie'; f.idx = 0; pintarFlow(host); };
+      $('[data-vivo-ent]', main).onclick = () => { f.paso = 'vivo'; f.desde = 'modo'; pintarFlow(host); };
       return;
     }
 
+    if (f.paso === 'vivo') { pintarVivo(main, host); return; }
+
     if (f.paso === 'revisar') {
       const res = Logic.armarResultado({ series: f.series });
-      main.innerHTML = cabFlow('Revisá los datos', 'Leído con IA') + `
+      main.innerHTML = cabFlow('Revisá los datos', f.fuente === 'ergo' ? 'Del ergómetro' : 'Leído con IA') + `
         <div class="thumbs mb">${f.fotos.map((x) => `<img src="${x.url}" alt="">`).join('')}</div>
         <div class="field"><label>Sesión</label><input class="input" data-titulo value="${esc(f.titulo)}" ${f.entrenoId ? 'readonly' : ''}></div>
         <div class="col gap-s">${f.series.map((s, i) => `<div class="card tight" data-i="${i}"><div class="row between mb-s"><span class="eyebrow muted">Serie ${i + 1}</span><span class="mono small green" data-p>${s.metros && s.tiempo ? U.fmtTiempo(U.parcialDe(s.metros, s.tiempo)) + ' /500' : ''}</span></div>
@@ -539,7 +545,8 @@ const Athlete = (() => {
     if (atras) atras.onclick = () => {
       const f = flow;
       if (f.paso === 'serie' && f.idx > 0) { f.idx--; }
-      else if (f.paso === 'bienestar') { if (f.fuente === 'foto') f.paso = 'revisar'; else { f.paso = 'serie'; f.idx = f.series.length - 1; } }
+      else if (f.paso === 'vivo') { PM5.desconectar(); soltarPantalla(); if (f.desde === 'modo') f.paso = 'modo'; else { flow = null; location.hash = '#/ergo'; return vErgo(host); } }
+      else if (f.paso === 'bienestar') { if (f.fuente === 'foto' || f.fuente === 'ergo') f.paso = 'revisar'; else { f.paso = 'serie'; f.idx = f.series.length - 1; } }
       else if (f.paso === 'final') f.paso = 'bienestar';
       else if (f.paso === 'serie' || f.paso === 'revisar') f.paso = f.entrenoId ? 'modo' : 'libre';
       else { flow = null; location.hash = '#/ergo'; return vErgo(host); }
@@ -550,6 +557,115 @@ const Athlete = (() => {
       if (await U.confirmar('¿Salir sin guardar?', { ok: 'Salir', peligro: true })) { flow = null; location.hash = '#/semana'; }
     };
   }
+  /* ---------------- Ergómetro en vivo (PM5 por Bluetooth) ---------------- */
+  let wakeLock = null;
+  let soltarVivo = null;
+  async function mantenerPantalla() { try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { /* no disponible */ } }
+  function soltarPantalla() { try { if (wakeLock) wakeLock.release(); } catch (e) { /* nada */ } wakeLock = null; if (soltarVivo) { soltarVivo(); soltarVivo = null; } }
+  const fmtR = (s) => (s ? U.fmtTiempo(s) : '—');
+  const fmtT = (s) => (s ? U.fmtTiempo(s, 0) : '0:00');
+  function graficoRitmo(h) {
+    const xs = h.slice(-80).filter((x) => x.ritmo && x.ritmo < 300);
+    if (xs.length < 2) return '<div class="xs dim" style="padding:20px 0;text-align:center">El gráfico aparece cuando empezás a remar</div>';
+    const W = 320, H = 90, min = Math.min(...xs.map((x) => x.ritmo)) - 2, max = Math.max(...xs.map((x) => x.ritmo)) + 2;
+    const pts = xs.map((x, i) => `${((i / (xs.length - 1)) * W).toFixed(1)},${(((x.ritmo - min) / (max - min || 1)) * H).toFixed(1)}`).join(' ');
+    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:90px"><polyline points="${pts}" fill="none" stroke="var(--cyan)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
+      <div class="row between xs dim"><span>más rápido ${fmtR(min + 2)}</span><span>/500 por palada (arriba = más rápido)</span><span>${fmtR(max - 2)}</span></div>`;
+  }
+  function pintarVivo(main, host) {
+    const f = flow;
+    const d = PM5.estado();
+    if (!d || !d.conectado) {
+      const ios = PM5.esIOS();
+      main.innerHTML = cabFlow('Conectar al ergómetro', f.titulo ? esc(f.titulo).toUpperCase() : 'EN VIVO') + `
+        <div class="photo-zone mt"><div class="ic">📶</div><b>Ergómetro Concept2 con monitor PM5</b>
+          <div class="small muted mt-s">1. En el monitor tocá <b>Conectar</b> (o el ícono de Bluetooth) para que se pueda encontrar.<br>2. Tocá el botón de abajo y elegí el <b>PM5</b> en la lista.</div>
+          ${PM5.soportado() ? '<button class="btn primary lg mt" data-conectar>📶 Buscar el ergómetro</button>' : `<div class="small amber mt">${ios ? 'En iPhone, Safari no permite Bluetooth en páginas web. Abrí la app con el navegador <b>Bluefy</b> (gratis en el App Store) y conectá desde ahí.' : 'Este navegador no tiene Bluetooth. Abrí la app en <b>Chrome</b>.'}</div>`}
+          <div class="small mt-s" data-estado></div>
+        </div>
+        <div class="xs dim mt">Los datos se ven en vivo en el celular. Al terminar los pasás a tu entreno con un toque.</div>`;
+      bindCab(main, host);
+      const b = $('[data-conectar]', main);
+      if (b) b.onclick = async () => {
+        b.disabled = true; $('[data-estado]', main).textContent = 'Buscando…';
+        try { await PM5.conectar(); mantenerPantalla(); pintarFlow(host); }
+        catch (err) { b.disabled = false; $('[data-estado]', main).textContent = err && err.name === 'NotFoundError' ? 'No elegiste ningún ergómetro.' : 'No se pudo conectar: ' + (err.message || err); }
+      };
+      return;
+    }
+    const plan = f.plan || [];
+    main.innerHTML = cabFlow('', 'Ergómetro en vivo') + `
+      <div class="row gap mb-s"><span class="dot round" data-k="punto" style="background:var(--green)"></span><b class="small grow" data-k="nombre"></b><span class="tag" data-k="estado"></span></div>
+      ${plan.length ? '<div class="card tight mb-s small" data-k="objetivo"></div>' : ''}
+      <div class="vivo-main card">
+        <div class="vivo-ritmo"><span class="eyebrow muted">/500 ahora</span><b class="mono" data-k="ritmo">—</b></div>
+        <div class="vivo-grid">
+          <div><span class="eyebrow muted">Tiempo</span><b class="mono" data-k="tiempo">0:00</b></div>
+          <div><span class="eyebrow muted">Metros</span><b class="mono" data-k="metros">0</b></div>
+          <div><span class="eyebrow muted">Paladas/min</span><b class="mono" data-k="spm">—</b></div>
+          <div><span class="eyebrow muted">Vatios</span><b class="mono" data-k="vatios">—</b></div>
+          <div><span class="eyebrow muted">Pulso</span><b class="mono" data-k="ppm">—</b></div>
+          <div><span class="eyebrow muted">Calorías</span><b class="mono" data-k="cal">—</b></div>
+        </div>
+      </div>
+      <div class="card tight mt-s" data-k="grafico"></div>
+      <div class="vivo-mas mt-s">
+        <div><span>/500 promedio</span><b class="mono" data-k="ritmoProm">—</b></div>
+        <div><span>Vatios promedio</span><b class="mono" data-k="vatiosProm">—</b></div>
+        <div><span>Metros por palada</span><b class="mono" data-k="distPalada">—</b></div>
+        <div><span>Paladas</span><b class="mono" data-k="paladas">0</b></div>
+        <div><span>Fuerza pico</span><b class="mono" data-k="fuerzaPico">—</b></div>
+        <div><span>Fuerza media</span><b class="mono" data-k="fuerzaProm">—</b></div>
+        <div><span>Largo de palada</span><b class="mono" data-k="largo">—</b></div>
+        <div><span>Ritmo drive : recup.</span><b class="mono" data-k="ratio">—</b></div>
+        <div><span>Drag factor</span><b class="mono" data-k="drag">—</b></div>
+        <div><span>Proyectado</span><b class="mono" data-k="proy">—</b></div>
+      </div>
+      <div data-k="parciales"></div>
+      <div class="sticky-foot row gap"><button class="btn" data-desc>Desconectar</button><button class="btn primary grow upper" data-fin>Terminar y anotar ›</button></div>`;
+    bindCab(main, host);
+    const set = (k, v) => { const el = $(`[data-k="${k}"]`, main); if (el) el.textContent = v; };
+    let ultGraf = 0;
+    const pintar = (x) => {
+      if (!main.isConnected) return;
+      set('nombre', x.nombre + (x.conectado ? '' : ' · desconectado'));
+      $('[data-k="punto"]', main).style.background = x.conectado ? 'var(--green)' : 'var(--red)';
+      set('estado', x.porIntervalos && x.descanso ? 'Descanso' : x.estadoTxt);
+      set('ritmo', fmtR(x.ritmo)); set('tiempo', fmtT(x.tiempo)); set('metros', U.fmtMetros(x.metros));
+      set('spm', x.spm ?? '—'); set('vatios', x.vatios ?? '—'); set('ppm', x.ppm ?? '—'); set('cal', x.calorias ?? '—');
+      set('ritmoProm', fmtR(x.ritmoProm)); set('vatiosProm', x.vatiosProm ? x.vatiosProm + ' W' : '—');
+      set('distPalada', x.distPalada ? x.distPalada.toFixed(1) + ' m' : '—'); set('paladas', x.paladas || 0);
+      set('fuerzaPico', x.fuerzaPico ? x.fuerzaPico + ' N' : '—'); set('fuerzaProm', x.fuerzaProm ? x.fuerzaProm + ' N' : '—');
+      set('largo', x.largoPalada ? x.largoPalada.toFixed(2) + ' m' : '—');
+      set('ratio', x.tiempoDrive && x.tiempoRecup ? `1 : ${(x.tiempoRecup / x.tiempoDrive).toFixed(1)}` : '—');
+      set('drag', x.drag ?? '—');
+      set('proy', x.proyectadoMetros ? `${U.fmtMetros(x.proyectadoMetros)} m` : x.proyectadoTiempo ? fmtT(x.proyectadoTiempo) : '—');
+      if (plan.length) {
+        const i = Math.min(plan.length - 1, x.porIntervalos ? x.intervalo : 0);
+        const s = plan[i];
+        set('objetivo', `Serie ${i + 1} de ${plan.length} · objetivo ${s.tipo === 'dist' ? s.valor + ' m' : U.fmtDuracion(s.valor)}`);
+      }
+      if (Date.now() - ultGraf > 900) { ultGraf = Date.now(); $('[data-k="grafico"]', main).innerHTML = graficoRitmo(x.historial); }
+      const ps = x.parciales.filter((p) => p.metros && p.tiempo);
+      $('[data-k="parciales"]', main).innerHTML = ps.length ? `<div class="eyebrow mt mb-s">${x.porIntervalos ? 'Intervalos' : 'Parciales'}</div><div class="table-wrap"><table class="t"><thead><tr><th>#</th><th class="r">Metros</th><th class="r">Tiempo</th><th class="r">/500</th><th class="r">Spm</th><th class="r">Ppm</th></tr></thead><tbody>${ps.map((p) => `<tr><td>${p.n}</td><td class="r num">${U.fmtMetros(p.metros)}</td><td class="r num">${fmtT(p.tiempo)}</td><td class="r num">${fmtR(U.parcialDe(p.metros, p.tiempo))}</td><td class="r num">${p.spm ?? ''}</td><td class="r num">${p.ppm ?? ''}</td></tr>`).join('')}</tbody></table></div>` : '';
+      const fin = $('[data-fin]', main);
+      if (fin) { fin.disabled = !PM5.aSeries().length; fin.classList.toggle('pulse', [10, 11, 12].includes(x.estado)); }
+    };
+    pintar(d);
+    if (soltarVivo) soltarVivo();
+    soltarVivo = PM5.escuchar(pintar);
+    $('[data-desc]', main).onclick = () => { PM5.desconectar(); soltarPantalla(); pintarFlow(host); };
+    $('[data-fin]', main).onclick = () => {
+      const series = PM5.aSeries();
+      if (!series.length) { U.toast('Todavía no hay datos para anotar.', 'error'); return; }
+      PM5.desconectar(); soltarPantalla();
+      f.series = series; f.fuente = 'ergo'; f.fotos = [];
+      if (!f.entrenoId) { f.tipo = 'ergo'; f.titulo = series.length > 1 ? `${series.length} × ${U.fmtMetros(series[0].metros)} m` : `${U.fmtMetros(series[0].metros)} m`; }
+      f.paso = 'revisar';
+      pintarFlow(host);
+    };
+  }
+
   function bindFotos(main, host) {
     U.on(main, 'click', '[data-foto]', (e, b) => {
       if (!Gemini.clave()) { U.toast('Tu entrenador todavía no configuró la IA (Club → Inteligencia artificial).', 'error'); return; }
