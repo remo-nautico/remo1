@@ -134,5 +134,22 @@ const Registro = (() => {
       </tbody></table></div>`;
   }
 
-  return { editorModal, tablaSeries };
+  // Detalle de un trabajo (solo lectura) con botón para editarlo
+  function detalleModal(r, opts = {}) {
+    if (!r) return;
+    const e = U.esc;
+    const dep = opts.conNombre ? Logic.nombreDep(r.deportistaId) : '';
+    const tipo = (Logic.TIPOS[r.tipo] || {}).nombre || '';
+    const kpi = (l, v, c = '') => `<div class="kpi"><div class="lbl">${l}</div><div class="v ${c}" style="font-size:18px">${v}</div></div>`;
+    U.modal({
+      titulo: r.titulo || 'Sesión', sub: [dep, U.fechaLarga(r.fecha), tipo].filter(Boolean).join(' · '), ancho: 560,
+      html: `<div class="grid3 mb">${kpi('Metros', r.metros ?? '—')}${kpi('Tiempo', U.fmtTiempo(r.tiempo))}${kpi('/500', U.fmtTiempo(r.parcial), 'green')}${kpi('Vatios', r.vatios ?? '—')}${kpi('Spm', r.spm ?? '—')}${kpi('Pulso', r.ppm ?? '—')}</div>
+        ${r.series && r.series.length ? tablaSeries(r) : ''}
+        <div class="small muted mt">${[r.energia ? `Energía ${r.energia}/5` : '', r.coste ? `Coste ${r.coste}/10` : ''].filter(Boolean).join(' · ')}${r.comentario ? `<br>“${e(r.comentario)}”` : ''}</div>
+        <div class="row gap end mt"><button class="btn" data-edit>${ICON.edit} Editar</button><button class="btn primary" data-close>Cerrar</button></div>`,
+      onMount: (el, close) => { el.querySelector('[data-edit]').onclick = () => { close(); editorModal({ deportistaId: r.deportistaId, resultado: r, entreno: r.entrenoId ? DB.get('entrenos', r.entrenoId) : null, onGuardado: opts.onGuardado }); }; },
+    });
+  }
+
+  return { editorModal, tablaSeries, detalleModal };
 })();

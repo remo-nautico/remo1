@@ -242,7 +242,8 @@ const Athlete = (() => {
         <div class="pills mt-s">${[['4s', '4 sem'], ['3m', '3 m'], ['temp', 'Temp.']].map(([k, t]) => `<button class="pill ${st.periodo === k ? 'on solid' : ''}" data-per="${k}">${t}</button>`).join('')}</div>
         ${ult ? `<div class="row between top mt"><div><span class="big-num">${met.fmt(met.de(ult))}</span> <span class="small muted">${U.fechaCorta(ult.fecha)}</span></div>
           <div style="text-align:right">${delta !== null ? `<div class="mono small ${peor ? 'red' : 'green'}">${delta > 0 ? '+' : '−'}${st.metrica === 'parcial' ? Math.abs(delta).toFixed(1) + ' s' : met.fmt(Math.abs(delta))} vs ${U.fechaCorta(prev.fecha)}</div>` : ''}${best ? `<div class="xs muted">mejor ${met.fmt(met.de(best))} · ${U.fechaCorta(best.fecha)}</div>` : ''}</div></div>` : ''}
-        <div class="mt">${Charts.linea([{ nombre: 'Yo', color: '#3dd6d0', puntos: rs.map((r) => ({ fecha: r.fecha, y: met.de(r), txt: r.titulo })) }], { invertir: met.menorEsMejor, fmt: met.fmt, area: true, mejor: true, alto: 230, ancho: 380 })}</div>
+        <div class="mt">${Charts.linea([{ nombre: 'Yo', color: '#3dd6d0', puntos: rs.map((r) => ({ fecha: r.fecha, y: met.de(r), txt: r.titulo, id: r.id })) }], { invertir: met.menorEsMejor, fmt: met.fmt, area: true, mejor: true, alto: 230, ancho: 380 })}</div>
+        ${rs.length ? '<div class="xs muted mt-s">Tocá un punto del gráfico para ver el trabajo.</div>' : ''}
       </div>
       <div class="grid3 mt">
         <div class="kpi g"><div class="lbl" style="font-size:9.5px">2000 m</div><div class="v">${m.mejor2000 ? U.fmtTiempo(m.mejor2000) : '—'}</div><div class="s">${m.mejor2000Res ? U.fechaCorta(m.mejor2000Res.fecha) : 'sin test'}</div></div>
@@ -259,17 +260,9 @@ const Athlete = (() => {
     U.on(main, 'click', '[data-met]', (e, b) => { st.metrica = b.dataset.met; vDatos(host); });
     U.on(main, 'click', '[data-per]', (e, b) => { st.periodo = b.dataset.per; vDatos(host); });
     U.on(main, 'click', '[data-res]', (e, b) => detalleResultado(DB.get('resultados', b.dataset.res), () => vDatos(host)));
+    Charts.alTocar(main, (id) => { const r = DB.get('resultados', id); if (r) detalleResultado(r, () => vDatos(host)); });
   }
-  function detalleResultado(r, ok) {
-    U.modal({
-      titulo: r.titulo, sub: U.fechaLarga(r.fecha), ancho: 560,
-      html: `<div class="grid3 mb"><div class="kpi"><div class="lbl">Metros</div><div class="v" style="font-size:18px">${r.metros ?? '—'}</div></div><div class="kpi"><div class="lbl">/500</div><div class="v green" style="font-size:18px">${U.fmtTiempo(r.parcial)}</div></div><div class="kpi"><div class="lbl">Vatios</div><div class="v" style="font-size:18px">${r.vatios ?? '—'}</div></div></div>
-        ${Registro.tablaSeries(r)}
-        <div class="small muted mt">${r.energia ? `Energía ${r.energia}/5 · ` : ''}${r.coste ? `Coste ${r.coste}/10` : ''}${r.comentario ? `<br>“${esc(r.comentario)}”` : ''}</div>
-        <div class="row gap end mt"><button class="btn" data-edit>${ICON.edit} Editar</button><button class="btn primary" data-close>Cerrar</button></div>`,
-      onMount: (el, close) => { $('[data-edit]', el).onclick = () => { close(); Registro.editorModal({ deportistaId: r.deportistaId, resultado: r, entreno: r.entrenoId ? DB.get('entrenos', r.entrenoId) : null, onGuardado: ok }); }; },
-    });
-  }
+  function detalleResultado(r, ok) { Registro.detalleModal(r, { onGuardado: ok }); }
 
   /* ---------------- Ergo: anotar sesión ---------------- */
   function vErgo(host, entrenoId) {

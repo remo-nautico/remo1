@@ -508,8 +508,8 @@
         <div class="kpi"><div class="lbl">Asistencia 30 d</div><div class="v">${pa === null ? '—' : pa + '%'}</div></div>
         <div class="kpi"><div class="lbl">Coste medio 7 d</div><div class="v ${U.promedio(costes) >= 8 ? 'red' : ''}">${costes.length ? U.promedio(costes).toFixed(1) : '—'}</div><div class="s">sobre 10</div></div>
       </div>
-      <div class="card mt"><div class="card-head"><span><b>Evolución · Parcial /500m</b> <span class="muted small">ergómetro, media de cada sesión</span></span></div>
-        ${Charts.linea([{ nombre: d.nombre, color: '#3dd6d0', puntos: ergo.map((r) => ({ fecha: r.fecha, y: r.parcial, txt: `${r.titulo} · ${U.fmtTiempo(r.parcial)}` })) }], { invertir: true, fmt: (v) => U.fmtTiempo(v), area: true, mejor: true })}</div>
+      <div class="card mt"><div class="card-head"><span><b>Evolución · Parcial /500m</b> <span class="muted small">ergómetro, media de cada sesión · tocá un punto para ver el trabajo</span></span></div>
+        ${Charts.linea([{ nombre: d.nombre, color: '#3dd6d0', puntos: ergo.map((r) => ({ fecha: r.fecha, y: r.parcial, txt: `${r.titulo} · ${U.fmtTiempo(r.parcial)}`, id: r.id })) }], { invertir: true, fmt: (v) => U.fmtTiempo(v), area: true, mejor: true })}</div>
       <div class="sect-title"><span class="eyebrow">Sesiones · ${rs.length}</span></div>
       ${rs.length ? `<div class="table-wrap"><table class="t"><thead><tr><th>Fecha</th><th>Sesión</th><th class="r">Metros</th><th class="r">Tiempo</th><th class="r">/500</th><th class="r">W</th><th class="r">Spm</th><th class="r">Ppm</th><th class="r">E · C</th><th></th></tr></thead><tbody>
         ${[...rs].reverse().slice(0, 60).map((r) => `<tr class="click" data-res="${r.id}"><td class="mono small">${U.fechaCorta(r.fecha)}</td><td><b>${esc(r.titulo || '')}</b><div class="xs muted">${(Logic.TIPOS[r.tipo] || {}).nombre || ''}${r.comentario ? ' · “' + esc(r.comentario) + '”' : ''}</div></td>
@@ -517,6 +517,7 @@
       </tbody></table></div>` : '<div class="empty">Todavía no anotó sesiones.</div>'}`;
     const re = () => V.deportista(host, id);
     Charts.interactivo(main);
+    Charts.alTocar(main, (rid) => Registro.detalleModal(DB.get('resultados', rid), { onGuardado: re }));
     U.on(main, 'click', '[data-edit]', () => deportistaModal(d, d.equipoId, re));
     U.on(main, 'click', '[data-anotar]', () => Registro.editorModal({ deportistaId: id, onGuardado: re }));
     U.on(main, 'click', '[data-res]', (e, r) => { const x = DB.get('resultados', r.dataset.res); Registro.editorModal({ deportistaId: id, resultado: x, entreno: x.entrenoId ? DB.get('entrenos', x.entrenoId) : null, onGuardado: re }); });
@@ -677,7 +678,7 @@
       const filas = deps.map((d) => ({ d, r: Logic.resultadoDe(entrenoSel.id, d.id) })).filter((x) => x.r && met.de(x.r) != null).sort((a, b) => (met.menorEsMejor ? met.de(a.r) - met.de(b.r) : met.de(b.r) - met.de(a.r)));
       grafico = filas.length ? `<div class="list">${filas.map((x, i) => { const v = met.de(x.r); const best = met.de(filas[0].r); const ratio = met.menorEsMejor ? best / v : v / best; return `<div class="row gap" style="padding:8px 0"><span class="mono dim" style="width:20px">${i + 1}</span><span style="width:160px" class="ellipsis">${esc(x.d.nombre)}</span><div class="progress"><i style="width:${Math.max(5, Math.pow(ratio, 6) * 100)}%;background:${Charts.PALETA[i % Charts.PALETA.length]}"></i></div><b class="mono" style="width:80px;text-align:right">${met.fmt(v)}</b></div>`; }).join('')}</div>` : '<div class="empty small">Nadie anotó este entreno.</div>';
     } else {
-      const series = deps.map((d, i) => ({ nombre: d.nombre, color: Charts.PALETA[i % Charts.PALETA.length], puntos: rs.filter((r) => r.deportistaId === d.id && met.de(r) != null).map((r) => ({ fecha: r.fecha, y: met.de(r), txt: `${r.titulo} · ${met.fmt(met.de(r))}` })) })).filter((s) => s.puntos.length);
+      const series = deps.map((d, i) => ({ nombre: d.nombre, color: Charts.PALETA[i % Charts.PALETA.length], puntos: rs.filter((r) => r.deportistaId === d.id && met.de(r) != null).map((r) => ({ fecha: r.fecha, y: met.de(r), txt: `${r.titulo} · ${met.fmt(met.de(r))}`, id: r.id })) })).filter((s) => s.puntos.length);
       grafico = Charts.linea(series, { invertir: met.menorEsMejor, fmt: met.fmt, alto: 320 });
     }
     main.innerHTML = cabeceraEquipo(eq, met.nombre, `${st.grClase || 'Todo el ergómetro'} · ${deps.length} deportistas · ${new Set(rs.map((r) => r.entrenoId || r.id)).size} entrenos`, `<button class="btn" data-csv>${ICON.download} Exportar a Excel</button>`) + `
@@ -689,9 +690,10 @@
         <select class="input" data-f="grTrip"><option value="">Tripulación · todas</option>${trips.map((t) => `<option value="${t.id}" ${st.grTrip === t.id ? 'selected' : ''}>${esc(t.nombre)} ${esc(t.clase)}</option>`).join('')}</select>
         ${st.grClase ? `<select class="input" data-f="grEntreno"><option value="">Entreno · ver evolución</option>${entrenosClase.map((e) => `<option value="${e.id}" ${st.grEntreno === e.id ? 'selected' : ''}>${U.fechaMedia(e.fecha)}</option>`).join('')}</select>` : ''}
       </div>
-      <div class="card"><div class="card-head"><div><b>${entrenoSel ? `Ranking · ${U.fechaMedia(entrenoSel.fecha)}` : 'Evolución por deportista'}</b><div class="xs muted">${met.menorEsMejor ? 'menor es mejor · ' : ''}${entrenoSel ? 'media de la sesión' : 'pasá el ratón por un nombre para destacarlo'}</div></div></div>${grafico}</div>`;
+      <div class="card"><div class="card-head"><div><b>${entrenoSel ? `Ranking · ${U.fechaMedia(entrenoSel.fecha)}` : 'Evolución por deportista'}</b><div class="xs muted">${met.menorEsMejor ? 'menor es mejor · ' : ''}${entrenoSel ? 'media de la sesión' : 'tocá un punto para ver el trabajo'}</div></div></div>${grafico}</div>`;
     Charts.interactivo(main);
     const re = () => V.equipo_graficas(host, eq);
+    Charts.alTocar(main, (rid) => Registro.detalleModal(DB.get('resultados', rid), { conNombre: true, onGuardado: re }));
     U.on(main, 'click', '[data-met]', (e, b) => { st.grMetrica = b.dataset.met; re(); });
     U.on(main, 'click', '[data-per]', (e, b) => { st.grPeriodo = b.dataset.per; re(); });
     $$('[data-f]', main).forEach((s) => { s.onchange = () => { st[s.dataset.f] = s.value; if (s.dataset.f === 'grClase') st.grEntreno = ''; re(); }; });

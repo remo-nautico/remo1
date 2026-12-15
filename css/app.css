@@ -558,3 +558,7 @@ select.sel-no { border-color: rgba(255, 107, 94, .7); color: var(--red); }
 @media (min-width: 700px) { .vivo-ritmo b { font-size: 88px; } .vivo-grid b { font-size: 34px; } .vivo-mas { grid-template-columns: repeat(5, 1fr); } }
 .btn.pulse { animation: pulso 1.2s ease-in-out infinite; }
 @keyframes pulso { 50% { box-shadow: 0 0 0 6px rgba(106, 242, 143, .25); } }
+
+/* Gráficos tocables: al tocar se abre el detalle del trabajo */
+.chart.tocable .ch-svg { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ch-sel { fill: none; stroke-width: 2.5; pointer-events: none; }

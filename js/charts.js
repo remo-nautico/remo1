@@ -63,6 +63,10 @@ const Charts = (() => {
           paths += `<circle cx="${fx(p.fecha)}" cy="${fy(p.y)}" r="${series.length > 1 ? 2.2 : 3}" fill="${s.color}" class="ch-pt" data-serie="${si}"><title>${U.esc(s.nombre)} · ${U.fechaCorta(p.fecha)} · ${U.esc(p.txt || fmt(p.y))}</title></circle>`;
         });
       }
+      // Puntos tocables (invisibles): al tocar el gráfico se elige el más cercano
+      ord.forEach((p) => {
+        if (p.id) paths += `<circle cx="${fx(p.fecha).toFixed(1)}" cy="${fy(p.y).toFixed(1)}" r="0" class="ch-hit" data-pid="${U.esc(p.id)}" data-serie="${si}" data-color="${s.color}"/>`;
+      });
     });
     // Marca de "mejor"
     if (opts.mejor && series.length === 1) {
@@ -77,7 +81,8 @@ const Charts = (() => {
     const leyenda = series.length > 1 && opts.leyenda !== false
       ? `<div class="ch-legend">${series.map((s, i) => `<span data-serie="${i}"><i style="background:${s.color}"></i>${U.esc(s.nombre)}</span>`).join('')}</div>`
       : '';
-    return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" class="ch-svg">${grid}${xl}${paths}</svg>${leyenda}</div>`;
+    const tocable = pts.some((p) => p.id);
+    return `<div class="chart${tocable ? ' tocable' : ''}"><svg viewBox="0 0 ${W} ${H}" class="ch-svg">${grid}${xl}${paths}</svg>${leyenda}</div>`;
   }
 
   // Resalta una serie al pasar por la leyenda o la línea
@@ -95,6 +100,36 @@ const Charts = (() => {
     });
   }
 
+  // Tocar el gráfico → el punto más cercano (con id) → fn(id)
+  function alTocar(root, fn) {
+    root.querySelectorAll('.chart.tocable .ch-svg').forEach((svg) => {
+      const hits = [...svg.querySelectorAll('.ch-hit')];
+      if (!hits.length) return;
+      const multi = new Set(hits.map((h) => h.dataset.serie)).size > 1;
+      let marca = null;
+      svg.addEventListener('click', (ev) => {
+        const m = svg.getScreenCTM();
+        if (!m) return;
+        const pt = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m.inverse());
+        const visibles = hits.filter((h) => !h.classList.contains('dim'));
+        let best = null, bd = Infinity;
+        (visibles.length ? visibles : hits).forEach((h) => {
+          const dx = +h.getAttribute('cx') - pt.x, dy = +h.getAttribute('cy') - pt.y;
+          // Con una sola serie manda la fecha (eje X); con varias, la distancia real
+          const d = multi ? Math.hypot(dx, dy) : Math.abs(dx) + Math.abs(dy) * 0.05;
+          if (d < bd) { bd = d; best = h; }
+        });
+        if (!best || (multi && bd > 40)) return;
+        if (marca) marca.remove();
+        marca = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        marca.setAttribute('cx', best.getAttribute('cx')); marca.setAttribute('cy', best.getAttribute('cy'));
+        marca.setAttribute('r', '7'); marca.setAttribute('class', 'ch-sel'); marca.setAttribute('stroke', best.dataset.color || '#fff');
+        svg.appendChild(marca);
+        fn(best.dataset.pid);
+      });
+    });
+  }
+
   // Barras pequeñas (asistencia, metros por día…)
   function barras(datos, { alto = 120, color = '#6af28f', fmt = (v) => v } = {}) {
     const max = Math.max(1, ...datos.map((d) => d.v));
@@ -106,5 +141,5 @@ const Charts = (() => {
   }
 
   const PALETA = ['#ff7eb6', '#3dd6d0', '#ffb547', '#6af28f', '#b48cff', '#4c8dff', '#ff6b5e', '#e6e05a', '#5ad1ff', '#ff9f6b', '#9be37a', '#d78cff'];
-  return { linea, interactivo, barras, PALETA };
+  return { linea, interactivo, alTocar, barras, PALETA };
 })();
