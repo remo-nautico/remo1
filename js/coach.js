@@ -153,12 +153,6 @@ const Coach = (() => {
 
   function pendientes() {
     const out = [];
-    const hoy = U.hoy();
-    Logic.entrenosRango(U.addDias(hoy, -7), hoy).sort((a, b) => b.fecha.localeCompare(a.fecha)).forEach((e) => {
-      if (e.fecha === hoy && Logic.puedeContestar(e)) return;
-      const ra = Logic.resumenAsistencia(e);
-      if (!ra.pasada && ra.total) out.push({ c: 'amber', t: 'Lista sin pasar', s: `${Logic.eqDeEntreno(e)?.nombre || ''} · ${U.DIAS_3[U.diaSemana(e.fecha)].toLowerCase()} ${U.parse(e.fecha).getDate()}`, act: `data-lista="${e.id}"` });
-    });
     const sinEq = DB.where('deportistas', (d) => !Logic.equiposDe(d).length).length;
     if (sinEq) out.push({ c: 'cyan', t: `${sinEq} deportista${sinEq > 1 ? 's' : ''} sin equipo`, s: 'Asignales un equipo', act: 'data-integrantes' });
     const sol = DB.all('solicitudes').length;
