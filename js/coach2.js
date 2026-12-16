@@ -565,7 +565,7 @@
     if (E.dep && !deps.some((d) => d.id === E.dep)) E.dep = '';
     const ids = new Set(E.dep ? [E.dep] : deps.map((d) => d.id));
     const rs = DB.where('resultados', (r) => ids.has(r.deportistaId));
-    const delMedio = Registro.delMedio(rs, E);
+    const delMedio = Registro.delCat(Registro.delMedio(rs, E), E);
     const enAgua = E.medio === 'agua';
     const nomMedio = enAgua ? 'agua' : E.medio === 'ergo' ? 'ergómetro' : 'otros';
     const d30 = U.addDias(U.hoy(), -30);
@@ -577,6 +577,7 @@
     main.innerHTML = (eq ? cabeceraEquipo(eq, titulo, sub, acciones)
       : `<div class="page-head"><div><div class="eyebrow">${esc(DB.club.nombre)}</div><h1>${titulo}</h1><div class="sub">${sub}</div></div><div class="row gap wrap">${acciones}</div></div>`) + `
       ${Registro.toggleMedio(rs, E)}
+      <div class="mt-s">${Registro.chipsCategoria(rs, E)}</div>
       <div class="filtros-ses mt" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
         ${eq ? '' : `<select class="input" data-eeq><option value="">Todos los equipos</option>${Logic.equipos().map((q) => `<option value="${q.id}" ${E.eq === q.id ? 'selected' : ''}>${esc(q.nombre)}</option>`).join('')}<option value="sin" ${E.eq === 'sin' ? 'selected' : ''}>Sin equipo</option></select>`}
         <select class="input" data-edep><option value="">Todos los remeros</option>${deps.map((d) => `<option value="${d.id}" ${E.dep === d.id ? 'selected' : ''}>${esc(d.nombre)}</option>`).join('')}</select>
@@ -591,13 +592,14 @@
       <div class="card" data-sesiones></div>`;
     const re = () => (eq ? V.equipo_entrenamientos(host, eq) : V.entrenamientos(host));
     U.on(main, 'click', '[data-medio]', (e, b) => { E.medio = b.dataset.medio; re(); });
+    U.on(main, 'click', '[data-cat]', (e, b) => { E.cat = b.dataset.cat; re(); });
     const selEq = $('[data-eeq]', main);
     if (selEq) selEq.onchange = (e) => { E.eq = e.target.value; re(); };
     $('[data-edep]', main).onchange = (e) => { E.dep = e.target.value; re(); };
     Registro.montarSesiones($('[data-sesiones]', main), rs, E, (rid) => Registro.detalleModal(DB.get('resultados', rid), { conNombre: true, onGuardado: re }), { conNombre: !E.dep });
     U.on(main, 'click', '[data-csv]', () => {
-      U.descargarCSV(`entrenamientos-${eq ? eq.nombre : 'club'}-${E.medio}`, [['Remero', 'Fecha', 'Sesión', 'Metros', 'Tiempo', 'Parcial /500', 'Vatios', 'Paladas', 'Pulso', 'Comentario'],
-        ...[...delMedio].sort((a, b) => b.fecha.localeCompare(a.fecha)).map((r) => [Logic.nombreDep(r.deportistaId), r.fecha, r.titulo, r.metros || '', r.tiempo ? U.fmtTiempo(r.tiempo) : '', r.parcial ? U.fmtTiempo(r.parcial) : '', enAgua ? '' : r.vatios || '', r.spm || '', r.ppm || '', r.comentario || ''])]);
+      U.descargarCSV(`entrenamientos-${eq ? eq.nombre : 'club'}-${E.medio}`, [['Remero', 'Fecha', 'Sesión', 'Categoría', 'Metros', 'Tiempo', 'Parcial /500', 'Vatios', 'Paladas', 'Pulso', 'Comentario'],
+        ...[...delMedio].sort((a, b) => b.fecha.localeCompare(a.fecha)).map((r) => [Logic.nombreDep(r.deportistaId), r.fecha, r.titulo, Logic.infoCategoria(Logic.categoriaDe(r)).nombre, r.metros || '', r.tiempo ? U.fmtTiempo(r.tiempo) : '', r.parcial ? U.fmtTiempo(r.parcial) : '', enAgua ? '' : r.vatios || '', r.spm || '', r.ppm || '', r.comentario || ''])]);
     });
   }
   V.entrenamientos = (host) => vistaEntrenamientos(host, null);
@@ -615,7 +617,7 @@
     if (st.depSesId !== id) { st.depSes.q = ''; st.depSesId = id; }
     const delMedio = Registro.delMedio(rs, st.depSes);
     const enAgua = st.depSes.medio === 'agua';
-    const conParcial = delMedio.filter((r) => r.parcial);
+    const conParcial = Registro.delCat(delMedio, st.depSes).filter((r) => r.parcial);
     const costes = rs.filter((r) => r.fecha >= U.addDias(U.hoy(), -7) && r.coste).map((r) => r.coste);
     main.innerHTML = `
       <div class="page-head"><div class="row gap-l">
@@ -630,8 +632,9 @@
         <div class="kpi"><div class="lbl">Coste medio 7 d</div><div class="v ${U.promedio(costes) >= 8 ? 'red' : ''}">${costes.length ? U.promedio(costes).toFixed(1) : '—'}</div><div class="s">sobre 10</div></div>
       </div>
       <div class="mt">${Registro.toggleMedio(rs, st.depSes)}</div>
+      <div class="mt-s">${Registro.chipsCategoria(rs, st.depSes)}</div>
       <div class="card mt"><div class="card-head"><span><b>Evolución · Parcial /500m</b> <span class="muted small">${enAgua ? 'agua' : st.depSes.medio === 'ergo' ? 'ergómetro' : 'otros'}, media de cada sesión · tocá un punto para ver el trabajo</span></span></div>
-        ${Charts.linea([{ nombre: d.nombre, color: enAgua ? '#3dd6d0' : '#6af28f', puntos: conParcial.map((r) => ({ fecha: r.fecha, y: r.parcial, txt: `${r.titulo} · ${U.fmtTiempo(r.parcial)}`, id: r.id })) }], { invertir: true, fmt: (v) => U.fmtTiempo(v), area: true, mejor: true })}</div>
+        ${Charts.linea(Registro.seriesCategoria(conParcial, (r) => r.parcial, (r) => `${r.titulo} · ${U.fmtTiempo(r.parcial)}`), { invertir: true, fmt: (v) => U.fmtTiempo(v), area: true, mejor: true, puntos: true })}</div>
       <div class="sect-title"><span class="eyebrow">Entrenamientos · ${enAgua ? 'agua' : st.depSes.medio === 'ergo' ? 'ergómetro' : 'otros'}</span></div>
       <div class="card" data-sesiones></div>`;
     const re = () => V.deportista(host, id);
@@ -640,6 +643,7 @@
     U.on(main, 'click', '[data-edit]', () => deportistaModal(d, d.equipoId, re));
     U.on(main, 'click', '[data-anotar]', () => Registro.editorModal({ deportistaId: id, onGuardado: re }));
     U.on(main, 'click', '[data-medio]', (e, b) => { st.depSes.medio = b.dataset.medio; re(); });
+    U.on(main, 'click', '[data-cat]', (e, b) => { st.depSes.cat = b.dataset.cat; re(); });
     Registro.montarSesiones($('[data-sesiones]', main), rs, st.depSes, (rid) => Registro.detalleModal(DB.get('resultados', rid), { onGuardado: re }));
   };
 
@@ -794,7 +798,7 @@
     const clasesUsadas = [...new Set(DB.where('resultados', (r) => ids.has(r.deportistaId) && Registro.medioDe(r) === medio).map((r) => r.titulo).filter(Boolean))].sort();
     if (st.grClase && !clasesUsadas.includes(st.grClase)) { st.grClase = ''; st.grEntreno = ''; }
     const rsPer = DB.where('resultados', (r) => ids.has(r.deportistaId) && r.fecha >= desde);
-    let rs = Registro.delMedio(rsPer, st.grMed);
+    let rs = Registro.delCat(Registro.delMedio(rsPer, st.grMed), st.grMed);
     if (st.grClase) rs = rs.filter((r) => r.titulo === st.grClase);
     const entrenoSel = st.grEntreno ? DB.get('entrenos', st.grEntreno) : null;
     const entrenosClase = st.grClase ? entsEq.filter((e) => e.titulo === st.grClase).sort((a, b) => b.fecha.localeCompare(a.fecha)) : [];
@@ -809,6 +813,7 @@
     }
     main.innerHTML = cabeceraEquipo(eq, met.nombre, `${st.grClase || (medio === 'agua' ? 'Todo el agua' : medio === 'ergo' ? 'Todo el ergómetro' : 'Otros entrenamientos')} · ${deps.length} deportistas · ${new Set(rs.map((r) => r.entrenoId || r.id)).size} entrenos`, `<button class="btn" data-csv>${ICON.download} Exportar a Excel</button>`) + `
       <div class="mb">${Registro.toggleMedio(rsPer, st.grMed)}</div>
+      <div class="mb">${Registro.chipsCategoria(rsPer, st.grMed)}</div>
       <div class="filters">
         <div class="seg">${metricas.map(([k, m]) => `<button class="${st.grMetrica === k ? 'on' : ''}" data-met="${k}">${m.corto}</button>`).join('')}</div>
         <div class="pills">${[['mes', 'Este mes'], ['3m', '3 meses'], ['todo', 'Todo']].map(([k, t]) => `<button class="pill ${st.grPeriodo === k ? 'on' : ''}" data-per="${k}">${t}</button>`).join('')}</div>
@@ -823,6 +828,7 @@
     Charts.alTocar(main, (rid) => Registro.detalleModal(DB.get('resultados', rid), { conNombre: true, onGuardado: re }));
     U.on(main, 'click', '[data-met]', (e, b) => { st.grMetrica = b.dataset.met; re(); });
     U.on(main, 'click', '[data-medio]', (e, b) => { st.grMed.medio = b.dataset.medio; st.grClase = ''; st.grEntreno = ''; re(); });
+    U.on(main, 'click', '[data-cat]', (e, b) => { st.grMed.cat = b.dataset.cat; re(); });
     U.on(main, 'click', '[data-per]', (e, b) => { st.grPeriodo = b.dataset.per; re(); });
     $$('[data-f]', main).forEach((s) => { s.onchange = () => { st[s.dataset.f] = s.value; if (s.dataset.f === 'grClase') st.grEntreno = ''; re(); }; });
     U.on(main, 'click', '[data-csv]', () => {

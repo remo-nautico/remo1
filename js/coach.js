@@ -329,6 +329,7 @@ const Coach = (() => {
       ${bloquesHTML(base.bloques)}
       <div class="field"><label>Indicaciones</label><textarea name="notas" placeholder="Calentamiento, ritmo, pulso objetivo…">${esc(base.notas || '')}</textarea></div>
       ${anotaHTML(base.anota || [])}
+      <div class="field"><label>Categoría del trabajo</label><select name="categoria">${Registro.selectCategoria(base.categoria)}</select></div>
       <div class="row gap-l wrap mb">
         <label class="check"><input type="checkbox" name="esTest" ${base.esTest ? 'checked' : ''}> Es un test</label>
         <label class="check"><input type="checkbox" name="conComentario" ${base.conComentario ? 'checked' : ''}> Piden comentario</label>
@@ -357,6 +358,7 @@ const Coach = (() => {
           $('[name=tipo]', el).value = p.tipo;
           $('[name=notas]', el).value = p.notas || '';
           $('[name=esTest]', el).checked = !!p.esTest;
+          $('[name=categoria]', el).value = p.categoria || '';
           $('[name=conComentario]', el).checked = !!p.conComentario;
           $$('[name=anota]', el).forEach((c) => { c.checked = (p.anota || []).includes(c.value); });
           $('[data-bloques]', el).innerHTML = (p.bloques || []).map(bloqueFila).join('');
@@ -366,7 +368,7 @@ const Coach = (() => {
           ev.preventDefault();
           const f = U.formData(ev.target);
           const bloques = leerBloques(el);
-          const datos = { fecha: f.fecha, hora: f.hora, horaFin: f.horaFin, plantillaId: f.plantillaId || null, titulo: f.titulo.trim() || U.descBloques(bloques), tipo: f.tipo, bloques, notas: f.notas, anota: f.anota || [], esTest: f.esTest, conComentario: f.conComentario };
+          const datos = { fecha: f.fecha, hora: f.hora, horaFin: f.horaFin, plantillaId: f.plantillaId || null, titulo: f.titulo.trim() || U.descBloques(bloques), tipo: f.tipo, bloques, notas: f.notas, anota: f.anota || [], esTest: f.esTest, conComentario: f.conComentario, categoria: f.categoria || null };
           // Las tripulaciones se arman después; si deja de ser de agua se quitan
           const conBotes = () => (f.tipo === 'agua' ? { ...datos } : { ...datos, botes: [], barcos: [] });
           // Todos (o ninguno) = todo el club
@@ -721,6 +723,7 @@ const Coach = (() => {
         ${bloquesHTML(base.bloques)}
         <div class="field"><label>Indicaciones</label><textarea name="notas" placeholder="Cal. 10' + 4 × 10' + Enf. 8'">${esc(base.notas || '')}</textarea></div>
         ${anotaHTML(base.anota || [])}
+        <div class="field"><label>Categoría del trabajo</label><select name="categoria">${Registro.selectCategoria(base.categoria)}</select></div>
         <div class="row gap-l wrap mb"><label class="check"><input type="checkbox" name="esTest" ${base.esTest ? 'checked' : ''}> Es un test</label><label class="check"><input type="checkbox" name="conComentario" ${base.conComentario ? 'checked' : ''}> Piden comentario</label></div>
         <div class="row gap end"><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn primary">Guardar</button></div>
       </form>`,
@@ -730,7 +733,7 @@ const Coach = (() => {
           ev.preventDefault();
           const f = U.formData(ev.target);
           const bloques = leerBloques(el);
-          DB.put('plantillas', { ...(p || {}), nombre: f.nombre.trim() || U.descBloques(bloques), tipo: f.tipo, bloques, notas: f.notas, anota: f.anota || [], esTest: f.esTest, conComentario: f.conComentario });
+          DB.put('plantillas', { ...(p || {}), nombre: f.nombre.trim() || U.descBloques(bloques), tipo: f.tipo, bloques, notas: f.notas, anota: f.anota || [], esTest: f.esTest, conComentario: f.conComentario, categoria: f.categoria || null });
           close(); U.toast('Plantilla guardada', 'ok'); ok();
         };
       },

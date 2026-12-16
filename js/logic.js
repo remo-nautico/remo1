@@ -93,14 +93,94 @@ const Logic = (() => {
     return { anot: DB.where('resultados', (r) => r.entrenoId === e.id).length, total: deportistasDe().length };
   }
 
+  /* ---------- Categorías de trabajo: Z1, Z2, sprints y pruebas ---------- */
+  const CATEGORIAS = {
+    z1: { nombre: 'Z1', desc: 'Aeróbico suave', color: '#5b9dff' },
+    z2: { nombre: 'Z2', desc: 'Aeróbico medio', color: '#6af28f' },
+    sprint: { nombre: 'Sprints', desc: 'Alta intensidad', color: '#ffb547' },
+    prueba: { nombre: 'Pruebas', desc: 'Tests y pruebas', color: '#ff6b9d' },
+  };
+  const SIN_CAT = { nombre: 'Sin categoría', desc: '', color: '#8a96a6' };
+  const sinAc = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  // "2.000" → 2000 · "1,5" → 1.5
+  const numTxt = (t) => (/^\d{1,2}\.\d{3}$/.test(t) ? Number(t.replace('.', '')) : Number(t.replace(',', '.')));
+  // Intervalos en el título: "4 x 500", "3 y 4 de 2.000", "4, 5 y 6 x 2.000", "8 × 1'"
+  function intervalos(titulo) {
+    const t = sinAc(titulo);
+    const re = /(\d+)\s*(?:,\s*\d+\s*)*(?:y\s*\d+\s*)?(?:x|×|\bde\b)\s*(\d+:\d{2}|\d+(?:[.,]\d+)?)\s*(m\b|mts|km|'|’|min|"|”|seg|s\b)?/g;
+    for (const m of t.matchAll(re)) {
+      const u = m[3] || '';
+      if (m[2].includes(':')) { const [a, b] = m[2].split(':').map(Number); return { n: +m[1], seg: a * 60 + b }; }
+      const v = numTxt(m[2]);
+      if (/'|’|min/.test(u)) return { n: +m[1], seg: v * 60 };
+      if (/"|”|seg|^s$/.test(u)) return { n: +m[1], seg: v };
+      if (u === 'km') return { n: +m[1], metros: v * 1000 };
+      if (!u && v < 50) continue; // "6 x 10" = 10 paladas dentro de otro trabajo
+      return { n: +m[1], metros: v };
+    }
+    return null;
+  }
+  function ritmoDe(r) {
+    const t = sinAc(r.titulo);
+    const m = t.match(/\ba\s*(\d{2})\b|\b(\d{2})\s*(?:rpm|spm|pal)|\br\s?(\d{2})\b/);
+    const v = m ? Number(m[1] || m[2] || m[3]) : r.spm;
+    return v && v >= 14 && v <= 50 ? v : null;
+  }
+  // Categoría automática a partir del entreno, el título y los datos
+  function categoriaAuto(r) {
+    if (r.tipo !== 'ergo' && r.tipo !== 'agua') return null;
+    const e = r.entrenoId ? DB.get('entrenos', r.entrenoId) : null;
+    if (e && e.esTest) return 'prueba';
+    const t = sinAc(r.titulo) + ' ';
+    const base = t.replace(/\([^)]*\)?/g, ' '); // sin las aclaraciones entre paréntesis
+    if (/\bz(?:ona)?\s?1\b|\but\s?2\b|regenerativ|tecnica/.test(t)) return 'z1';
+    if (/\bz(?:ona)?\s?2\b|\but\s?1\b/.test(t)) return 'z2';
+    if (/sprint|\bz\s?[345]\b|\ban\b|\btr\b/.test(t)) return 'sprint';
+    if (/test|evaluaci|prueba|time trial|regata|competenc|campeonato/.test(t) && !/previo|antes del/.test(t)) return 'prueba';
+    const full = /\bfull\b|\bmax|a tope/.test(base);
+    const iv = intervalos(r.titulo);
+    const rate = ritmoDe(r);
+    if (iv) {
+      const corto = (iv.metros && iv.metros <= 500) || (iv.seg && iv.seg <= 120);
+      if (full || corto) return 'sprint';
+      return rate && rate <= 20 ? 'z1' : 'z2';
+    }
+    if (full) return 'prueba';
+    if (/salida|arranque|largadas/.test(t)) return 'sprint';
+    if ((r.metros && r.metros <= 1000) || (r.tiempo && r.tiempo <= 240)) return 'sprint';
+    return rate && rate <= 20 ? 'z1' : 'z2';
+  }
+  // Lo que eligió el deportista/entrenador manda; si no, la del entreno; si no, la automática
+  function categoriaDe(r) {
+    if (r.categoria && CATEGORIAS[r.categoria]) return r.categoria;
+    const e = r.entrenoId ? DB.get('entrenos', r.entrenoId) : null;
+    if (e && e.categoria && CATEGORIAS[e.categoria]) return e.categoria;
+    return categoriaAuto(r);
+  }
+  const infoCategoria = (c) => CATEGORIAS[c] || SIN_CAT;
+
+  // ¿Es una pieza continua de 2000 m en el ergómetro? (con o sin parciales cargados)
+  function es2000(r) {
+    if (!r || r.tipo !== 'ergo') return false;
+    const ss = (r.series || []).filter((s) => s.metros || s.tiempo);
+    const metros = Number(r.metros) || ss.reduce((a, s) => a + (Number(s.metros) || 0), 0);
+    const tiempo = Number(r.tiempo) || ss.reduce((a, s) => a + (Number(s.tiempo) || 0), 0);
+    if (!tiempo || Math.abs(metros - 2000) > 5) return false;
+    // Si el título habla de intervalos o de minutos, no es un 2000 (aunque sume 2000 m).
+    // Varias filas sin intervalos = parciales de una sola pieza.
+    const t = sinAc(r.titulo);
+    return !intervalos(r.titulo) && !/\d\s*['’]|\br\s*\d|c\s*\/|\brec\b|pausa|descanso/.test(t);
+  }
+  const tiempo2000 = (r) => Number(r.tiempo) || (r.series || []).reduce((a, s) => a + (Number(s.tiempo) || 0), 0);
+
   function mejores(depId) {
     const rs = resultadosDep(depId).filter((r) => r.tipo === 'ergo');
     let mejorParcial = null, mejor2000 = null, mejorParcialRes = null, mejor2000Res = null;
     rs.forEach((r) => {
-      r.series.forEach((s) => {
+      (r.series || []).forEach((s) => {
         if (s.parcial && (!mejorParcial || s.parcial < mejorParcial)) { mejorParcial = s.parcial; mejorParcialRes = r; }
       });
-      if (r.series.length === 1 && r.series[0].metros === 2000 && r.series[0].tiempo && (!mejor2000 || r.series[0].tiempo < mejor2000)) { mejor2000 = r.series[0].tiempo; mejor2000Res = r; }
+      if (es2000(r)) { const t = tiempo2000(r); if (!mejor2000 || t < mejor2000) { mejor2000 = t; mejor2000Res = r; } }
     });
     return { mejorParcial, mejorParcialRes, mejor2000, mejor2000Res };
   }
@@ -136,7 +216,7 @@ const Logic = (() => {
     if (met === 'metros') { const m = rs.reduce((a, r) => a + (r.metros || 0), 0); return m || null; }
     if (met === 'sesiones') return rs.length || null;
     if (met === 'parcial') { const ps = rs.filter((r) => r.tipo === 'ergo').flatMap((r) => (r.series || []).map((x) => x.parcial)).filter(Boolean); return ps.length ? Math.min(...ps) : null; }
-    if (met === 't2000') { const ts = rs.filter((r) => r.tipo === 'ergo' && r.series && r.series.length === 1 && r.series[0].metros === 2000 && r.series[0].tiempo).map((r) => r.series[0].tiempo); return ts.length ? Math.min(...ts) : null; }
+    if (met === 't2000') { const ts = rs.filter(es2000).map(tiempo2000); return ts.length ? Math.min(...ts) : null; }
     return null;
   }
   // Filas ordenadas de un ranking: [{ d, v }]
@@ -195,6 +275,6 @@ const Logic = (() => {
   return {
     TIPOS, ANOTA, MODALIDADES, CLASES, PLAZAS, esShell, METRICAS,
     armarResultado, equipo, equipos, equiposDe, enEquipo, nombresEquipos, conEquipos, equiposEntreno, entrenoDeEquipo, eqDeEntreno, deportistasDe, entrenosDia, entrenosRango, resultadoDe, resultadosDep,
-    eventosOrden, eventosDe, topEntreno, anotaronEntreno, RANK_METRICAS, RANK_PERIODOS, tablaRanking, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, nombreBote, mejores, metrosMes, colorEquipo, nombreDep,
+    eventosOrden, eventosDe, topEntreno, anotaronEntreno, RANK_METRICAS, RANK_PERIODOS, tablaRanking, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, nombreBote, mejores, metrosMes, colorEquipo, nombreDep, CATEGORIAS, categoriaDe, categoriaAuto, infoCategoria, es2000,
   };
 })();
