@@ -166,6 +166,21 @@ const DB = (() => {
     return o;
   }
   function putMuchos(col, arr) { return arr.map((o) => put(col, o)); }
+  // Guarda muchos de una vez (en tandas de 500) y avisa el avance
+  async function guardarLote(col, arr, alAvanzar) {
+    if (!cache[col]) throw new Error('Colección desconocida: ' + col);
+    const ahora = new Date().toISOString();
+    const os = arr.map((o) => ({ ...o, actualizado: ahora }));
+    os.forEach((o) => cache[col].set(o.id, o));
+    for (let i = 0; i < os.length; i += 500) {
+      const filas = os.slice(i, i + 500).map(({ id, ...data }) => ({ club_id: session.clubId, coleccion: col, id, data, updated_at: ahora }));
+      const { error } = await cliente().from('registros').upsert(filas);
+      if (error) throw traducirError(error);
+      if (alAvanzar) alAvanzar(Math.min(i + 500, os.length), os.length);
+    }
+    emitir();
+    return os.length;
+  }
 
   function del(col, id) {
     if (!cache[col]) return;
@@ -210,7 +225,7 @@ const DB = (() => {
 
   return {
     init, login, registrar, logout, recargar,
-    all, get, where, put, putMuchos, del,
+    all, get, where, put, putMuchos, guardarLote, del,
     guardarClub, aprobarSolicitud, rechazarSolicitud, quitarMiembro,
     supabaseDisponible,
     onChange: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
