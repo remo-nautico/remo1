@@ -93,13 +93,11 @@ const Wrapped = (() => {
   /* ---------- Las historias ---------- */
   function slides(d) {
     const S = [];
-    const anios = aniosDe(d.dep.id || '');
     S.push({
       bg: 'linear-gradient(160deg,#0f3d2a 0%,#080b10 55%,#0b2730 100%)',
       html: `<div class="wr-top eyebrow">${esc(d.club)}</div>
         <div class="wr-mid"><div class="wr-k">Tu temporada</div><div class="wr-huge">${d.anio}</div>
         <div class="wr-name">${esc(d.nombre)}</div><p class="wr-p">Repasemos tu año de remo, número por número.</p></div>
-        ${anios.length > 1 ? `<div class="wr-anios">${anios.map((a) => `<button class="${a === d.anio ? 'on' : ''}" data-anio="${a}">${a}</button>`).join('')}</div>` : ''}
         <div class="wr-hint">Tocá a la derecha para seguir ›</div>`,
     });
     const regatas = Math.floor(d.metros / 2000);
@@ -349,7 +347,6 @@ const Wrapped = (() => {
       if (b.dataset.wrCerrar !== undefined) cerrar();
       else if (b.dataset.wrOtra !== undefined) ir(0);
       else if (b.dataset.wrCompartir !== undefined) compartir(d, b);
-      else if (b.dataset.anio) { cerrar(); abrir(depId, b.dataset.anio); }
     });
     ir(0);
     return { cerrar, ir: (n) => ir(n), total: S.length };
