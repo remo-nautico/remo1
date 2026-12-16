@@ -12,7 +12,7 @@ const App = (() => {
     const path = location.hash || '';
     if (s.rol === 'entrenador') {
       document.body.classList.remove('ath');
-      if (!path || path === '#/' || !/^#\/(panel|calendario|plantillas|hangar|eventos|tecnico|solicitudes|club|calculadora|rankings|equipo|deportista)/.test(path)) { history.replaceState(null, '', '#/panel'); }
+      if (!path || path === '#/' || !/^#\/(panel|calendario|plantillas|hangar|eventos|tecnico|solicitudes|club|calculadora|rankings|equipo|deportista|remeros)/.test(path)) { history.replaceState(null, '', '#/panel'); }
       Coach.render(root(), location.hash);
     } else {
       document.body.classList.add('ath');
@@ -40,7 +40,7 @@ const App = (() => {
             <div class="eyebrow mb">Gestión de clubes de remo</div>
             <h1>El club entero,<br>en una sola app.</h1>
             <p class="muted" style="max-width:480px;font-size:16px;line-height:1.5">Planificá entrenos, pasá lista, armá tripulaciones y seguí la evolución de cada deportista. Ellos anotan su sesión sacándole una foto a la pantalla del ergo.</p>
-            <div class="feat"><span>Planificación de entrenos</span><span>Estadísticas de rendimiento</span><span>Asistencia y seguimiento</span><span>Tripulaciones y hangar</span><span>Eventos y regatas</span><span>Lectura de pantallas con IA</span><span>Carga y bienestar</span><span>Calculadora de parcial y vatios</span></div>
+            <div class="feat"><span>Planificación de entrenos</span><span>Estadísticas de rendimiento</span><span>Seguimiento de cada remero</span><span>Tripulaciones y hangar</span><span>Eventos y regatas</span><span>Lectura de pantallas con IA</span><span>Carga y bienestar</span><span>Calculadora de parcial y vatios</span></div>
           </div>
           <div class="xs dim">Funciona en el navegador del celular y de la compu.</div>
         </section>

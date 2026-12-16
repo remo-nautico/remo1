@@ -73,58 +73,11 @@ const Logic = (() => {
   const deportistasDe = (equipoId) => DB.where('deportistas', (d) => !equipoId || (Array.isArray(equipoId) ? equipoId.some((q) => enEquipo(d, q)) : enEquipo(d, equipoId))).sort((a, b) => a.nombre.localeCompare(b.nombre));
   const entrenosDia = (fecha, equipoId) => DB.where('entrenos', (e) => e.fecha === fecha && entrenoDeEquipo(e, equipoId)).sort((a, b) => (a.hora || '').localeCompare(b.hora || ''));
   const entrenosRango = (desde, hasta, equipoId) => DB.where('entrenos', (e) => e.fecha >= desde && e.fecha <= hasta && entrenoDeEquipo(e, equipoId));
-  const asist = (entrenoId, depId) => DB.get('asistencia', `${entrenoId}__${depId}`);
   const resultadoDe = (entrenoId, depId) => DB.where('resultados', (r) => r.entrenoId === entrenoId && r.deportistaId === depId)[0] || null;
   const resultadosDep = (depId) => DB.where('resultados', (r) => r.deportistaId === depId).sort((a, b) => a.fecha.localeCompare(b.fecha) || (a.creado || '').localeCompare(b.creado || ''));
   const eventosOrden = () => DB.all('eventos').sort((a, b) => a.fecha.localeCompare(b.fecha));
   const eventosDe = (equipoId) => eventosOrden().filter((e) => !e.equipos || !e.equipos.length || !equipoId || (Array.isArray(equipoId) ? equipoId.some((q) => e.equipos.includes(q)) : e.equipos.includes(equipoId)));
 
-  function setAsist(entrenoId, depId, patch) {
-    const id = `${entrenoId}__${depId}`;
-    const prev = DB.get('asistencia', id) || { id, entrenoId, deportistaId: depId, respuesta: null, presente: null, porEntrenador: false };
-    return DB.put('asistencia', { ...prev, ...patch });
-  }
-
-  /* ---------- Alerta de asistencia ----------
-     El entrenador manda una alerta para un día (y equipo) o la deja
-     automática: todos los días, desde la hora elegida, se pregunta por
-     el entreno del día siguiente. Al deportista le aparece al abrir la app. */
-  const alertaConfig = () => DB.get('alertas', 'config_asistencia') || { id: 'config_asistencia', auto: false, hora: '19:00' };
-  const alertasActivas = () => DB.where('alertas', (a) => a.tipo === 'asistencia' && a.fecha >= U.hoy()).sort((a, b) => a.fecha.localeCompare(b.fecha));
-  function fechasAlerta(equipoId) {
-    const hoy = U.hoy();
-    const out = new Set(alertasActivas().filter((a) => !a.equipoId || eqOk(a.equipoId, equipoId)).map((a) => a.fecha));
-    const c = alertaConfig();
-    if (c.auto) {
-      const ahora = new Date();
-      const [h, m] = (c.hora || '19:00').split(':').map(Number);
-      out.add(hoy); // si ayer no contestó, se le vuelve a preguntar hasta que empiece
-      if (ahora.getHours() * 60 + ahora.getMinutes() >= h * 60 + m) out.add(U.addDias(hoy, 1));
-    }
-    return [...out].sort();
-  }
-  // Entrenos por los que se le está preguntando a este deportista y que todavía no contestó
-  function pendientesAlerta(dep) {
-    if (!dep) return [];
-    return fechasAlerta().flatMap((f) => entrenosDia(f))
-      .filter((e) => puedeContestar(e) && !((asist(e.id, dep.id) || {}).respuesta));
-  }
-
-  /* Asistencia = mandó el trabajo. Si anotó resultados del entreno, vino.
-     Si el entreno pide anotar, ya pasó, dijo que iba y no mandó nada: faltó.
-     Lo que marque el entrenador a mano se respeta (salvo que haya resultado). */
-  function vino(e, depId) {
-    if (resultadoDe(e.id, depId)) return true;
-    const a = asist(e.id, depId);
-    if (a && a.presente !== null && a.presente !== undefined) return a.presente;
-    if (e.anota && e.anota.length && e.fecha < U.hoy() && a && a.respuesta === 'voy') return false;
-    return null;
-  }
-  // % de entrenos en los que mandó el trabajo, entre los que cuentan
-  function pctAsistencia(depId, desde, hasta = U.hoy()) {
-    const vs = entrenosRango(desde, hasta).map((e) => vino(e, depId)).filter((v) => v !== null);
-    return vs.length ? Math.round((vs.filter(Boolean).length / vs.length) * 100) : null;
-  }
   // Mejores del entreno: por parcial /500 si hay, si no por metros
   function topEntreno(e, n = 3) {
     const rs = DB.where('resultados', (r) => r.entrenoId === e.id);
@@ -135,30 +88,9 @@ const Logic = (() => {
       .map((r) => ({ d: DB.get('deportistas', r.deportistaId) || { id: r.deportistaId, nombre: '—' }, r, v: porParcial ? `${U.fmtTiempo(r.parcial)} /500` : `${U.fmtMetros(r.metros)} m` }));
     return { lista, porParcial, total: rs.length };
   }
-  function resumenAsistencia(entreno) {
-    const deps = deportistasDe(); // todo el club puede ir a cualquier entreno
-    let van = 0, noVan = 0, sin = 0, vinieron = 0, faltaron = 0, pasada = false, anot = 0;
-    const faltan = [];
-    deps.forEach((d) => {
-      const a = asist(entreno.id, d.id);
-      if (a && a.respuesta === 'voy') van++; else if (a && a.respuesta === 'no') noVan++; else sin++;
-      const v = vino(entreno, d.id);
-      if (v === true) vinieron++;
-      if (v === false) { faltaron++; faltan.push(d.nombre.split(' ')[0]); }
-      if (v !== null) pasada = true;
-      if (resultadoDe(entreno.id, d.id)) anot++;
-    });
-    return { total: deps.length, van, noVan, sin, vinieron, faltaron, pasada, anot, faltan };
-  }
-
-  // Si la hora de inicio ya pasó, el deportista ya no puede contestar
-  function puedeContestar(entreno) {
-    const ahora = new Date();
-    const hoy = U.hoy();
-    if (entreno.fecha > hoy) return true;
-    if (entreno.fecha < hoy) return false;
-    const [h, m] = (entreno.hora || '23:59').split(':').map(Number);
-    return ahora.getHours() * 60 + ahora.getMinutes() < h * 60 + m;
+  // Cuántos del club anotaron el trabajo de un entreno
+  function anotaronEntreno(e) {
+    return { anot: DB.where('resultados', (r) => r.entrenoId === e.id).length, total: deportistasDe().length };
   }
 
   function mejores(depId) {
@@ -192,7 +124,6 @@ const Logic = (() => {
     sesiones: { t: 'Sesiones', menor: false, fmt: (v) => `${v}` },
     parcial: { t: 'Mejor /500', menor: true, fmt: (v) => U.fmtTiempo(v) },
     t2000: { t: '2000 m', menor: true, fmt: (v) => U.fmtTiempo(v) },
-    asistencia: { t: 'Asistencia', menor: false, fmt: (v) => `${v}%` },
   };
   const RANK_PERIODOS = { semana: 'Esta semana', mes: 'Este mes', temp: 'Temporada' };
   function desdePeriodo(p) {
@@ -206,21 +137,19 @@ const Logic = (() => {
     if (met === 'sesiones') return rs.length || null;
     if (met === 'parcial') { const ps = rs.filter((r) => r.tipo === 'ergo').flatMap((r) => (r.series || []).map((x) => x.parcial)).filter(Boolean); return ps.length ? Math.min(...ps) : null; }
     if (met === 't2000') { const ts = rs.filter((r) => r.tipo === 'ergo' && r.series && r.series.length === 1 && r.series[0].metros === 2000 && r.series[0].tiempo).map((r) => r.series[0].tiempo); return ts.length ? Math.min(...ts) : null; }
-    if (met === 'asistencia') {
-      return pctAsistencia(depId, desde, hoy);
-    }
     return null;
   }
   // Filas ordenadas de un ranking: [{ d, v }]
   function tablaRanking(rk) {
     const met = RANK_METRICAS[rk.metrica] || RANK_METRICAS.metros;
+    if (!RANK_METRICAS[rk.metrica]) rk = { ...rk, metrica: 'metros' };
     const desde = desdePeriodo(rk.periodo);
     const deps = rk.equipoId ? deportistasDe(rk.equipoId) : DB.all('deportistas').filter((d) => equiposDe(d).length);
     return deps.map((d) => ({ d, v: valorRanking(d.id, rk.metrica, desde) })).filter((x) => x.v !== null)
       .sort((a, b) => (met.menor ? a.v - b.v : b.v - a.v));
   }
   const rankingsConfig = () => DB.get('rankings', 'config') || { id: 'config', compararEntrenos: true };
-  const rankingsLista = () => DB.where('rankings', (r) => r.id !== 'config').sort((a, b) => (a.orden || 0) - (b.orden || 0) || (a.nombre || '').localeCompare(b.nombre || ''));
+  const rankingsLista = () => DB.where('rankings', (r) => r.id !== 'config' && r.metrica !== 'asistencia').sort((a, b) => (a.orden || 0) - (b.orden || 0) || (a.nombre || '').localeCompare(b.nombre || ''));
   const descRanking = (rk) => `${(RANK_METRICAS[rk.metrica] || {}).t || ''} · ${(RANK_PERIODOS[rk.periodo] || '').toLowerCase()} · ${rk.equipoId ? (equipo(rk.equipoId)?.nombre || '') : 'todo el club'}`;
 
   /* ---------- Botes de un entreno de agua ---------- */
@@ -251,7 +180,6 @@ const Logic = (() => {
   }
   // Texto corto de una tripulación del entreno: "B · Tramuntana" o "Improvisada 4x (sin bote)"
   const nombreBote = (x) => (x.barco ? `${x.barco.nombre}` : `${x.nombre} ${x.clase} (sin bote)`);
-  const dijoQueNo = (e, depId) => { const a = asist(e.id, depId); return !!(a && a.respuesta === 'no'); };
   // Dónde va un deportista en ese entreno
   function miBote(e, depId) {
     for (const x of botesArmados(e)) {
@@ -266,7 +194,7 @@ const Logic = (() => {
 
   return {
     TIPOS, ANOTA, MODALIDADES, CLASES, PLAZAS, esShell, METRICAS,
-    armarResultado, equipo, equipos, equiposDe, enEquipo, nombresEquipos, conEquipos, equiposEntreno, entrenoDeEquipo, eqDeEntreno, deportistasDe, entrenosDia, entrenosRango, asist, setAsist, resultadoDe, resultadosDep,
-    eventosOrden, eventosDe, vino, pctAsistencia, topEntreno, resumenAsistencia, puedeContestar, alertaConfig, alertasActivas, pendientesAlerta, RANK_METRICAS, RANK_PERIODOS, tablaRanking, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, nombreBote, dijoQueNo, mejores, metrosMes, colorEquipo, nombreDep,
+    armarResultado, equipo, equipos, equiposDe, enEquipo, nombresEquipos, conEquipos, equiposEntreno, entrenoDeEquipo, eqDeEntreno, deportistasDe, entrenosDia, entrenosRango, resultadoDe, resultadosDep,
+    eventosOrden, eventosDe, topEntreno, anotaronEntreno, RANK_METRICAS, RANK_PERIODOS, tablaRanking, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, nombreBote, mejores, metrosMes, colorEquipo, nombreDep,
   };
 })();
