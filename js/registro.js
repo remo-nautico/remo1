@@ -45,6 +45,7 @@ const Registro = (() => {
               ${entrenosDep.map((x) => `<option value="${x.id}" ${(r.entrenoId || (e && e.id)) === x.id ? 'selected' : ''}>${U.fechaCorta(x.fecha)} · ${esc(x.titulo)}</option>`).join('')}
             </select></div>
           <div class="field full"><label>Descripción</label><input name="titulo" value="${esc(r.titulo || (e && e.titulo) || opts.titulo || '')}" placeholder="Ej: 8 × 500 m r 2'"></div>
+          <label class="check full mb-s"><input type="checkbox" name="incompleto" ${r.incompleto ? 'checked' : ''}> No lo terminé <span class="xs muted">(queda anotado pero no cuenta para marcas ni rankings)</span></label>
           <div class="field full"><label>Categoría</label><select name="categoria">${selectCategoria(r.categoria, r.id ? Logic.categoriaDe({ ...r, categoria: null }) : null)}</select></div>
         </div>
         <div class="lbl mb-s">Series</div>
@@ -106,6 +107,7 @@ const Registro = (() => {
             entrenoId: f.entrenoId || null,
             fecha: f.fecha, tipo: f.tipo, titulo: f.titulo || U.descBloques([]) || 'Sesión',
             categoria: f.categoria || null,
+            incompleto: !!f.incompleto,
             series: ss,
             energia: f.energia ? Number(f.energia) : null,
             coste: f.coste ? Number(f.coste) : null,
@@ -141,11 +143,16 @@ const Registro = (() => {
     const kpi = (l, v, c = '') => `<div class="kpi"><div class="lbl">${l}</div><div class="v ${c}" style="font-size:18px">${v}</div></div>`;
     U.modal({
       titulo: r.titulo || 'Sesión', sub: [dep, U.fechaLarga(r.fecha), tipo].filter(Boolean).join(' · '), ancho: 560,
-      html: `<div class="row gap wrap mb-s">${tagCategoria(r, true)}<label class="row gap-s xs muted" style="margin-left:auto;max-width:100%;min-width:0">Categoría <select class="input sm" data-cat-rapida style="width:auto;max-width:100%;min-width:0;flex:1;padding:4px 8px">${selectCategoria(r.categoria, Logic.categoriaDe({ ...r, categoria: null }))}</select></label></div><div class="grid3 mb">${kpi('Metros', r.metros ?? '—')}${kpi('Tiempo', U.fmtTiempo(r.tiempo))}${kpi('/500', U.fmtTiempo(r.parcial), 'green')}${kpi('Vatios', r.vatios ?? '—')}${kpi('Spm', r.spm ?? '—')}${kpi('Pulso', r.ppm ?? '—')}</div>
+      html: `<div class="row gap wrap mb-s">${tagCategoria(r, true)}${r.incompleto ? '<span class="tag red">No terminado</span>' : ''}<label class="row gap-s xs muted" style="margin-left:auto;max-width:100%;min-width:0">Categoría <select class="input sm" data-cat-rapida style="width:auto;max-width:100%;min-width:0;flex:1;padding:4px 8px">${selectCategoria(r.categoria, Logic.categoriaDe({ ...r, categoria: null }))}</select></label></div><div class="grid3 mb">${kpi('Metros', r.metros ?? '—')}${kpi('Tiempo', U.fmtTiempo(r.tiempo))}${kpi('/500', U.fmtTiempo(r.parcial), 'green')}${kpi('Vatios', r.vatios ?? '—')}${kpi('Spm', r.spm ?? '—')}${kpi('Pulso', r.ppm ?? '—')}</div>
         ${r.series && r.series.length ? tablaSeries(r) : ''}
         <div class="small muted mt">${[r.energia ? `Energía ${r.energia}/5` : '', r.coste ? `Coste ${r.coste}/10` : ''].filter(Boolean).join(' · ')}${r.comentario ? `<br>“${e(r.comentario)}”` : ''}</div>
-        <div class="row gap end mt"><button class="btn" data-edit>${ICON.edit} Editar</button><button class="btn primary" data-close>Cerrar</button></div>`,
+        <div class="row gap end mt wrap"><button class="btn ${r.incompleto ? '' : 'ghost'}" data-incompleto>${r.incompleto ? `${ICON.check} Marcar como terminado` : `${ICON.x} No terminado`}</button><span class="grow"></span><button class="btn" data-edit>${ICON.edit} Editar</button><button class="btn primary" data-close>Cerrar</button></div>`,
       onMount: (el, close) => {
+        el.querySelector('[data-incompleto]').onclick = () => {
+          const nuevo = DB.put('resultados', { ...r, incompleto: !r.incompleto });
+          close(); U.toast(nuevo.incompleto ? 'Marcado como no terminado' : 'Marcado como terminado', 'ok');
+          if (opts.onGuardado) opts.onGuardado(nuevo); else App.route();
+        };
         el.querySelector('[data-cat-rapida]').onchange = (ev) => {
           const nuevo = DB.put('resultados', { ...r, categoria: ev.target.value || null });
           close(); U.toast('Categoría guardada', 'ok');
@@ -160,7 +167,7 @@ const Registro = (() => {
   const MEDIOS = [['ergo', 'Ergómetro'], ['agua', 'Agua'], ['otro', 'Otros']];
   const medioDe = (r) => (r.tipo === 'ergo' || r.tipo === 'agua' ? r.tipo : 'otro');
   function estadoSesiones(e) {
-    return Object.assign(e, { medio: e.medio || 'ergo', q: e.q || '', per: e.per || 'todo', orden: e.orden || 'nuevo', cat: e.cat || '' });
+    return Object.assign(e, { medio: e.medio || 'ergo', q: e.q || '', per: e.per || 'todo', orden: e.orden || 'nuevo', cat: e.cat || '', inc: e.inc || false });
   }
   /* ---------- Categorías (Z1, Z2, sprints, pruebas) ---------- */
   const CAT_ORDEN = ['z1', 'z2', 'sprint', 'prueba'];
@@ -182,13 +189,14 @@ const Registro = (() => {
     const n = (c) => l.filter((r) => catDe(r) === c).length;
     const ops = [['', 'Todas', null, l.length], ...CAT_ORDEN.map((c) => [c, Logic.CATEGORIAS[c].nombre, Logic.CATEGORIAS[c].color, n(c)])];
     if (n('sin') || estado.cat === 'sin') ops.push(['sin', 'Sin categoría', Logic.infoCategoria(null).color, n('sin')]);
-    return `<div class="pills sueltas cat-pills">${ops.map(([k, t, col, num]) => `<button type="button" class="pill ${estado.cat === k ? 'on' : ''}" data-cat="${k}">${col ? `<span class="dot round" style="background:${col}"></span>` : ''}${t} <span class="mono xs muted">${num}</span></button>`).join('')}</div>`;
+    const nInc = l.filter((r) => r.incompleto).length;
+    return `<div class="pills sueltas cat-pills">${ops.map(([k, t, col, num]) => `<button type="button" class="pill ${estado.cat === k ? 'on' : ''}" data-cat="${k}">${col ? `<span class="dot round" style="background:${col}"></span>` : ''}${t} <span class="mono xs muted">${num}</span></button>`).join('')}${nInc || estado.inc ? `<button type="button" class="pill ${estado.inc ? 'on' : ''}" data-inc title="Ver solo los trabajos no terminados"><span class="dot round" style="background:var(--red)"></span>No terminados <span class="mono xs muted">${nInc}</span></button>` : ''}</div>`;
   }
-  const delCat = (rs, estado) => (estado.cat ? rs.filter((r) => catDe(r) === estado.cat) : rs);
+  const delCat = (rs, estado) => (estado.cat ? rs.filter((r) => catDe(r) === estado.cat) : rs).filter((r) => !estado.inc || r.incompleto);
   // Series del gráfico separadas por categoría (cada una con su color)
   function seriesCategoria(rs, de, txt) {
     const g = {};
-    rs.forEach((r) => { const y = de(r); if (y == null) return; const c = catDe(r); (g[c] = g[c] || []).push({ fecha: r.fecha, y, txt: txt(r), id: r.id }); });
+    rs.forEach((r) => { if (r.incompleto) return; const y = de(r); if (y == null) return; const c = catDe(r); (g[c] = g[c] || []).push({ fecha: r.fecha, y, txt: txt(r), id: r.id }); });
     return [...CAT_ORDEN, 'sin'].filter((c) => g[c]).map((c) => { const i = Logic.infoCategoria(c); return { nombre: i.nombre, color: i.color, puntos: g[c] }; });
   }
   // Botón que alterna Ergómetro / Agua (y Otros si hay)
@@ -215,10 +223,10 @@ const Registro = (() => {
     return [...l].sort(ord);
   }
   function filaSesion(r, todos, conAnio, opts = {}) {
-    const ant = todos.filter((x) => x.titulo === r.titulo && x.deportistaId === r.deportistaId && x.id !== r.id && x.parcial && (x.fecha < r.fecha || (x.fecha === r.fecha && (x.creado || '') < (r.creado || '')))).sort((a, b) => a.fecha.localeCompare(b.fecha)).slice(-1)[0];
+    const ant = r.incompleto ? null : todos.filter((x) => !x.incompleto && x.titulo === r.titulo && x.deportistaId === r.deportistaId && x.id !== r.id && x.parcial && (x.fecha < r.fecha || (x.fecha === r.fecha && (x.creado || '') < (r.creado || '')))).sort((a, b) => a.fecha.localeCompare(b.fecha)).slice(-1)[0];
     const d = ant && r.parcial ? r.parcial - ant.parcial : null;
     const f = U.parse(r.fecha);
-    return `<div class="sess-row" data-res="${r.id}"><span class="i" style="width:auto;min-width:22px;text-align:center">${f.getDate()}${conAnio ? `<div class="xs dim">${U.MESES_CORTO[f.getMonth()]}${String(f.getFullYear()).slice(2)}</div>` : ''}</span><div class="grow" style="min-width:0">${opts.conNombre ? `<div class="xs cyan ellipsis">${esc(Logic.nombreDep(r.deportistaId))}</div>` : ''}<b>${tagCategoria(r)}${esc(r.titulo || 'Sesión')}</b><div class="xs muted ellipsis">${[r.metros ? Math.round(r.metros).toLocaleString('es-AR') + ' m' : '', r.tiempo ? U.fmtTiempo(r.tiempo) : '', r.spm ? r.spm + ' spm' : '', r.comentario ? '“' + esc(r.comentario) + '”' : ''].filter(Boolean).join(' · ')}${r.fuente === 'foto' ? ' · 📷' : r.fuente === 'ergo' ? ' · 📶' : ''}</div></div>
+    return `<div class="sess-row" data-res="${r.id}"><span class="i" style="width:auto;min-width:22px;text-align:center">${f.getDate()}${conAnio ? `<div class="xs dim">${U.MESES_CORTO[f.getMonth()]}${String(f.getFullYear()).slice(2)}</div>` : ''}</span><div class="grow" style="min-width:0">${opts.conNombre ? `<div class="xs cyan ellipsis">${esc(Logic.nombreDep(r.deportistaId))}</div>` : ''}<b>${tagCategoria(r)}${r.incompleto ? '<span class="cat-tag" style="--c:var(--red)">No terminado</span>' : ''}${esc(r.titulo || 'Sesión')}</b><div class="xs muted ellipsis">${[r.metros ? Math.round(r.metros).toLocaleString('es-AR') + ' m' : '', r.tiempo ? U.fmtTiempo(r.tiempo) : '', r.spm ? r.spm + ' spm' : '', r.comentario ? '“' + esc(r.comentario) + '”' : ''].filter(Boolean).join(' · ')}${r.fuente === 'foto' ? ' · 📷' : r.fuente === 'ergo' ? ' · 📶' : ''}</div></div>
       <div style="text-align:right"><div class="mono">${U.fmtTiempo(r.parcial)}</div>${d !== null ? `<div class="xs mono ${d > 0 ? 'red' : 'green'}">${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(1)}</div>` : ''}</div></div>`;
   }
   function listaHTML(rs, estado, todos, opts = {}) {
