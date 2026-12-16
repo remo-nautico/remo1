@@ -314,11 +314,33 @@
           <div class="field"><label>Clave de API de Gemini</label><input name="gemini_key" type="password" autocomplete="off" value="${esc(key)}" placeholder="AIza…"></div>
           <div class="row gap"><button class="btn primary">Guardar clave</button>${key ? '<span class="tag green">Configurada</span>' : '<span class="tag amber">Sin configurar</span>'}</div></form></div>
       </div>
+      <div class="card mt"><div class="eyebrow mb">Zonas de entrenamiento · paladas por minuto</div>
+        <p class="small muted" style="margin-top:0">Con estos rangos la app clasifica sola cada trabajo según las paladas (spm) del título, como "a 20", o el promedio anotado. Los "full", tests y evaluaciones van a <b>Pruebas</b>. Igual podés elegir la categoría de cada trabajo: al programarlo, en una plantilla o desde el detalle de cada resultado.</p>
+        <form data-f="zonas"><div class="zonas-grid">${['z1', 'z2', 'sprint'].map((k) => { const c = Logic.CATEGORIAS[k], z = Logic.zonasConfig()[k]; return `<div class="zona-fila"><span class="cat-tag" style="--c:${c.color}">${c.nombre}</span><span class="small muted grow">${c.desc}</span>
+          <input class="input mono" type="number" inputmode="numeric" min="10" max="60" name="${k}_min" value="${z.min}" aria-label="${c.nombre} desde"><span class="muted">a</span><input class="input mono" type="number" inputmode="numeric" min="10" max="60" name="${k}_max" value="${z.max}" aria-label="${c.nombre} hasta"><span class="xs muted">spm</span></div>`; }).join('')}</div>
+        <div class="row gap mt"><button class="btn primary">Guardar zonas</button><button type="button" class="btn ghost" data-zonas-def>Volver a los valores de fábrica</button></div></form></div>
       <div class="sect-title"><div><span class="eyebrow">Equipos</span> <span class="muted small">${eqs.length}</span></div><button class="btn sm" data-eq-nuevo>${ICON.plus} Nuevo equipo</button></div>
       <div class="card flush list">${eqs.map((q) => `<div class="list-item"><span class="dot round" style="background:${q.color};width:12px;height:12px"></span><div class="grow"><b>${esc(q.nombre)}</b><div class="xs muted">${Logic.deportistasDe(q.id).length} deportistas</div></div><button class="btn sm" data-eq="${q.id}">Editar</button></div>`).join('') || '<div class="list-item muted">Todavía no hay equipos.</div>'}</div>`;
     const guardar = async (patch, msg) => { try { await DB.guardarClub(patch); U.toast(msg, 'ok'); Coach.rerender(); } catch (err) { U.toast(err.message, 'error'); } };
     $('[data-f=club]', main).onsubmit = (e) => { e.preventDefault(); guardar({ nombre: U.formData(e.target).nombre.trim() }, 'Club actualizado'); };
     $('[data-f=ia]', main).onsubmit = (e) => { e.preventDefault(); guardar({ gemini_key: U.formData(e.target).gemini_key.trim() }, 'Clave guardada'); };
+    $('[data-f=zonas]', main).onsubmit = (e) => {
+      e.preventDefault();
+      const f = U.formData(e.target);
+      const rangos = {};
+      for (const k of ['z1', 'z2', 'sprint']) {
+        const min = Number(f[k + '_min']), max = Number(f[k + '_max']);
+        if (!min || !max || min > max) { U.toast(`Revisá el rango de ${Logic.CATEGORIAS[k].nombre}: "desde" tiene que ser menor o igual que "hasta".`, 'error'); return; }
+        rangos[k] = { min, max };
+      }
+      const orden = ['z1', 'z2', 'sprint'];
+      for (let i = 1; i < orden.length; i++) {
+        if (rangos[orden[i]].min <= rangos[orden[i - 1]].max) { U.toast(`Los rangos de ${Logic.CATEGORIAS[orden[i - 1]].nombre} y ${Logic.CATEGORIAS[orden[i]].nombre} se pisan.`, 'error'); return; }
+      }
+      DB.put('ajustes', { id: 'zonas', rangos });
+      U.toast('Zonas guardadas', 'ok'); V.club(host);
+    };
+    U.on(main, 'click', '[data-zonas-def]', () => { DB.put('ajustes', { id: 'zonas', rangos: Logic.ZONAS_DEF }); U.toast('Zonas de fábrica', 'ok'); V.club(host); });
     U.on(main, 'click', '[data-copiar]', () => { navigator.clipboard?.writeText(DB.club.codigo || ''); U.toast('Código copiado'); });
     U.on(main, 'click', '[data-eq-nuevo]', () => equipoModal(null));
     U.on(main, 'click', '[data-eq]', (e, b) => equipoModal(DB.get('equipos', b.dataset.eq)));
