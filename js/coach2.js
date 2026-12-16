@@ -315,10 +315,11 @@
           <div class="row gap"><button class="btn primary">Guardar clave</button>${key ? '<span class="tag green">Configurada</span>' : '<span class="tag amber">Sin configurar</span>'}</div></form></div>
       </div>
       <div class="card mt"><div class="eyebrow mb">Zonas de entrenamiento · paladas por minuto</div>
-        <p class="small muted" style="margin-top:0">Con estos rangos la app clasifica sola cada trabajo según las paladas (spm) del título, como "a 20", o el promedio anotado. Los "full", tests y evaluaciones van a <b>Pruebas</b>. Igual podés elegir la categoría de cada trabajo: al programarlo, en una plantilla o desde el detalle de cada resultado.</p>
+        <p class="small muted" style="margin-top:0">Con estos rangos la app clasifica sola cada trabajo según las paladas (spm) del título, como "a 20", o el promedio anotado. Los tests de 2000 m van a <b>Pruebas</b>. Al guardar, se actualiza la zona de <b>todos los trabajos del club</b>. Igual podés elegir la categoría de cada trabajo: al programarlo, en una plantilla o desde el detalle de cada resultado.</p>
         <form data-f="zonas"><div class="zonas-grid">${['z1', 'z2', 'sprint'].map((k) => { const c = Logic.CATEGORIAS[k], z = Logic.zonasConfig()[k]; return `<div class="zona-fila"><span class="cat-tag" style="--c:${c.color}">${c.nombre}</span><span class="small muted grow">${c.desc}</span>
           <input class="input mono" type="number" inputmode="numeric" min="10" max="60" name="${k}_min" value="${z.min}" aria-label="${c.nombre} desde"><span class="muted">a</span><input class="input mono" type="number" inputmode="numeric" min="10" max="60" name="${k}_max" value="${z.max}" aria-label="${c.nombre} hasta"><span class="xs muted">spm</span></div>`; }).join('')}</div>
-        <div class="row gap mt"><button class="btn primary">Guardar zonas</button><button type="button" class="btn ghost" data-zonas-def>Volver a los valores de fábrica</button></div></form></div>
+        <div class="row gap mt"><button class="btn primary">Guardar zonas</button><button type="button" class="btn ghost" data-zonas-def>Volver a los valores de fábrica</button></div></form>
+        <div class="xs muted mt-s" data-zonas-estado></div></div>
       <div class="card mt"><div class="eyebrow mb">Recalcular datos</div>
         <p class="small muted" style="margin-top:0">Vuelve a calcular <b>todos los trabajos del club</b>: los totales (metros, tiempo, /500, vatios, paladas y pulso) desde sus series, y la zona de cada uno (Z1, Z2, Sprints, Pruebas) con los rangos de paladas de arriba. Antes de guardar te muestra qué va a cambiar.</p>
         <div class="row gap wrap"><button type="button" class="btn primary" data-recalcular>${ICON.calc} Recalcular todo</button></div>
@@ -341,17 +342,48 @@
       for (let i = 1; i < orden.length; i++) {
         if (rangos[orden[i]].min <= rangos[orden[i - 1]].max) { U.toast(`Los rangos de ${Logic.CATEGORIAS[orden[i - 1]].nombre} y ${Logic.CATEGORIAS[orden[i]].nombre} se pisan.`, 'error'); return; }
       }
-      DB.put('ajustes', { id: 'zonas', rangos });
-      U.toast('Zonas guardadas', 'ok'); V.club(host);
+      aplicarZonas(rangos, e.target.querySelector('button.primary'));
     };
-    U.on(main, 'click', '[data-zonas-def]', () => { DB.put('ajustes', { id: 'zonas', rangos: Logic.ZONAS_DEF }); U.toast('Zonas de fábrica', 'ok'); V.club(host); });
+    U.on(main, 'click', '[data-zonas-def]', (e, boton) => {
+      const form = $('[data-f=zonas]', main);
+      for (const k of ['z1', 'z2', 'sprint']) { form[k + '_min'].value = Logic.ZONAS_DEF[k].min; form[k + '_max'].value = Logic.ZONAS_DEF[k].max; }
+      aplicarZonas(Logic.ZONAS_DEF, boton);
+    });
     const estadoRec = $('[data-recalc-estado]', main);
+    const estadoZonas = $('[data-zonas-estado]', main);
     const conteoZonas = () => {
       const c = { z1: 0, z2: 0, sprint: 0, prueba: 0, sin: 0 };
       DB.all('resultados').forEach((r) => { c[Logic.categoriaDe(r) || 'sin']++; });
       return c;
     };
     const nombreZona = (k) => (k === 'sin' ? 'Sin categoría (gimnasio, etc.)' : Logic.CATEGORIAS[k].nombre);
+    // Zonas antes → después, con lo que sumó o restó cada una
+    const tablaZonas = (antes, despues) => `<div class="small mt-s" style="max-width:420px">${Object.keys(antes).filter((k) => antes[k] || despues[k]).map((k) => {
+      const d = despues[k] - antes[k];
+      return `<div class="row between" style="padding:3px 0"><span>${nombreZona(k)}</span><span class="mono">${antes[k]} → <b>${despues[k]}</b>${d ? ` <span class="${d > 0 ? 'green' : 'red'}">(${d > 0 ? '+' : ''}${d})</span>` : ''}</span></div>`;
+    }).join('')}</div>`;
+    // Guarda los rangos nuevos y actualiza la zona de todos los trabajos del club.
+    // Las zonas elegidas a mano (resultados, entrenos y plantillas) vuelven a automática para que tomen los rangos nuevos.
+    const aplicarZonas = async (rangos, boton) => {
+      if (boton) boton.disabled = true;
+      const antes = conteoZonas();
+      const porZona = new Map(DB.all('resultados').map((r) => [r.id, Logic.categoriaDe(r)]));
+      const manuales = Logic.conCategoriaManual();
+      const ents = DB.where('entrenos', (x) => x.categoria);
+      const pls = DB.where('plantillas', (x) => x.categoria);
+      try {
+        DB.put('ajustes', { id: 'zonas', rangos });
+        if (manuales.length) await DB.guardarLote('resultados', manuales.map((r) => ({ ...r, categoria: null })), (n, t) => { estadoZonas.textContent = `Actualizando trabajos ${n} de ${t}…`; });
+        if (ents.length) await DB.guardarLote('entrenos', ents.map((x) => ({ ...x, categoria: null })));
+        if (pls.length) await DB.guardarLote('plantillas', pls.map((x) => ({ ...x, categoria: null })));
+        const despues = conteoZonas();
+        const cambiaron = DB.all('resultados').filter((r) => porZona.get(r.id) !== Logic.categoriaDe(r)).length;
+        const aMano = manuales.length + ents.length + pls.length;
+        estadoZonas.innerHTML = `<div class="small mt-s"><b>Zonas actualizadas.</b> ${cambiaron ? `${cambiaron} de ${porZona.size} trabajos cambiaron de zona.` : `Ningún trabajo cambió de zona (${porZona.size} revisados).`}${aMano ? ` Volvieron a automática ${((l) => (l.length > 1 ? l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1] : l[0]))([[manuales.length, 'trabajo'], [ents.length, 'entreno'], [pls.length, 'plantilla']].filter(([n]) => n).map(([n, t]) => `${n} ${t}${n === 1 ? '' : 's'}`))} con la zona elegida a mano.` : ''}</div>${tablaZonas(antes, despues)}`;
+        U.toast('Zonas guardadas y actualizadas', 'ok');
+      } catch (err) { estadoZonas.textContent = ''; U.toast('No se pudo guardar: ' + err.message, 'error'); }
+      if (boton) boton.disabled = false;
+    };
     U.on(main, 'click', '[data-recalcular]', (e, boton) => {
       const total = DB.all('resultados').length;
       const cambios = Logic.recalcularTodos();
@@ -364,7 +396,7 @@
         html: `<form>
           <div class="list mb">
             <div class="list-item"><div class="grow"><b>Totales</b><div class="xs muted">${cambios.length ? `${cambios.length} trabajos tienen totales distintos a lo que dan sus series y se van a corregir.` : 'Todos los totales están bien.'}</div></div><span class="tag ${cambios.length ? 'amber' : 'green'}">${cambios.length || 'OK'}</span></div>
-            <div class="list-item"><div class="grow"><b>Zonas</b><div class="xs muted">Se clasifican con: Z1 ${z.z1.min}–${z.z1.max} · Z2 ${z.z2.min}–${z.z2.max} · Sprints ${z.sprint.min}–${z.sprint.max} spm. Los "full", tests y evaluaciones van a Pruebas.</div></div></div>
+            <div class="list-item"><div class="grow"><b>Zonas</b><div class="xs muted">Se clasifican con: Z1 ${z.z1.min}–${z.z1.max} · Z2 ${z.z2.min}–${z.z2.max} · Sprints ${z.sprint.min}–${z.sprint.max} spm. Los tests de 2000 m van a Pruebas.</div></div></div>
           </div>
           ${manuales.length ? `<label class="check mb"><input type="checkbox" name="manuales" checked> Volver a automática los <b>${manuales.length}</b> trabajos con la zona elegida a mano</label>` : ''}
           ${ents.length || pls.length ? `<label class="check mb"><input type="checkbox" name="fijas" checked> Quitar la zona fija de ${[ents.length ? `<b>${ents.length}</b> entrenos programados` : '', pls.length ? `<b>${pls.length}</b> plantillas` : ''].filter(Boolean).join(' y ')}</label>` : ''}
@@ -387,12 +419,7 @@
                 if (ents.length) await DB.guardarLote('entrenos', ents.map((x) => ({ ...x, categoria: null })));
                 if (pls.length) await DB.guardarLote('plantillas', pls.map((x) => ({ ...x, categoria: null })));
               }
-              const despues = conteoZonas();
-              const filas = Object.keys(antes).filter((k) => antes[k] || despues[k]).map((k) => {
-                const d = despues[k] - antes[k];
-                return `<div class="row between" style="padding:3px 0"><span>${nombreZona(k)}</span><span class="mono">${antes[k]} → <b>${despues[k]}</b>${d ? ` <span class="${d > 0 ? 'green' : 'red'}">(${d > 0 ? '+' : ''}${d})</span>` : ''}</span></div>`;
-              }).join('');
-              estadoRec.innerHTML = `<div class="small mt-s"><b>Listo.</b> ${cambios.length ? `Se corrigieron los totales de ${cambios.length} trabajos.` : 'Los totales ya estaban bien.'}</div><div class="small mt-s" style="max-width:420px">${filas}</div>`;
+              estadoRec.innerHTML = `<div class="small mt-s"><b>Listo.</b> ${cambios.length ? `Se corrigieron los totales de ${cambios.length} trabajos.` : 'Los totales ya estaban bien.'}</div>${tablaZonas(antes, conteoZonas())}`;
               U.toast('Recalculado', 'ok');
             } catch (err) { estadoRec.textContent = ''; U.toast('No se pudo guardar: ' + err.message, 'error'); }
             boton.disabled = false;
