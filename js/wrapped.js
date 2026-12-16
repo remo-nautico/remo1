@@ -15,10 +15,6 @@ const Wrapped = (() => {
   // Año que se muestra por defecto: el actual si tiene datos, si no el último con datos
   const anioPorDefecto = (depId) => { const as = aniosDe(depId); const hoy = U.hoy().slice(0, 4); return as.includes(hoy) ? hoy : as[0] || null; };
 
-  function metrosAnio(depId, anio) {
-    return Logic.resultadosDep(depId).filter((r) => r.fecha.startsWith(anio)).reduce((a, r) => a + (Number(r.metros) || 0), 0);
-  }
-
   /* ---------- Los números del año ---------- */
   function datos(depId, anio) {
     const todos = Logic.resultadosDep(depId).filter((r) => r.fecha.startsWith(anio));
@@ -70,10 +66,6 @@ const Wrapped = (() => {
     remo.forEach((r) => { const k = String(r.titulo || '').trim(); if (k) { titulos[k] = titulos[k] || { titulo: k, n: 0 }; titulos[k].n++; } });
     const favorito = Object.values(titulos).sort((a, b) => b.n - a.n)[0] || null;
 
-    // Puesto en el club por metros del año
-    const tabla = DB.all('deportistas').map((d) => ({ id: d.id, m: metrosAnio(d.id, anio) })).filter((x) => x.m > 0).sort((a, b) => b.m - a.m);
-    const puesto = tabla.findIndex((x) => x.id === depId) + 1;
-
     return {
       anio, dep, nombre: dep.nombre || '', club: (DB.club && DB.club.nombre) || '',
       sesiones: todos.length, dias: fechas.length, metros, metrosAgua, metrosErgo, seg, paladas,
@@ -81,7 +73,6 @@ const Wrapped = (() => {
       mejor2000, primero2000, n2000: de2000.length, ant2000,
       mejorParcial, mejorParcialRes, mejorAgua, masLarga,
       favorito: favorito && favorito.n >= 2 ? favorito : null,
-      puesto, enTabla: tabla.length,
     };
   }
 
@@ -186,16 +177,6 @@ const Wrapped = (() => {
           ${d.favorito ? `<div class="wr-sep"></div><div class="wr-k">El trabajo que más repetiste</div><div class="wr-mid2">${esc(d.favorito.titulo)}</div><p class="wr-p"><b>${d.favorito.n} veces</b> este año.</p>` : ''}</div>`,
       });
     }
-    if (d.puesto && d.enTabla >= 3) {
-      const top = Math.max(1, Math.round((d.puesto / d.enTabla) * 100));
-      S.push({
-        bg: 'linear-gradient(170deg,#3a2a0e 0%,#080b10 60%)',
-        html: `<div class="wr-mid"><div class="wr-k">En el club</div>
-          <div class="wr-huge amber">#<span data-n="${d.puesto}">0</span></div>
-          <p class="wr-p">en metros entre <b>${d.enTabla} remeros</b> de ${esc(d.club || 'tu club')}.</p>
-          ${d.puesto <= 3 ? '<p class="wr-p">¡Estás en el podio! 🥇🥈🥉</p>' : top <= 25 ? `<p class="wr-p">Estás en el <b>${top}%</b> que más remó.</p>` : '<p class="wr-p">Cada metro cuenta. ¡A por más el año que viene!</p>'}</div>`,
-      });
-    }
     S.push({ final: true, bg: 'linear-gradient(160deg,#0f3d2a 0%,#080b10 50%,#2a1d3f 100%)', html: resumenHTML(d) });
     return S;
   }
@@ -212,7 +193,7 @@ const Wrapped = (() => {
           ${fila('Horas', nf(Math.round(d.seg / 3600)))}
           ${fila('Racha', `${d.rachaMax} d`)}
           ${d.mejor2000 ? fila('Mejor 2000', U.fmtTiempo(d.mejor2000.t)) : ''}
-          ${d.puesto && d.enTabla >= 3 ? fila('Puesto', `#${d.puesto}`) : ''}
+          ${d.mejor2000 ? fila('Días', nf(d.dias)) : ''}
         </div>
         ${pf ? `<div class="wr-perfil" style="--c:${pf.c}">${pf.nombre}</div>` : ''}
       </div>
@@ -239,7 +220,7 @@ const Wrapped = (() => {
     txt(nombre === d.nombre ? nombre : nombre + '…', 90, 680, `600 72px ${F}`, '#e9eef4');
     const stats = [['Kilómetros', km(d.metros)], ['Sesiones', nf(d.sesiones)], ['Horas', nf(Math.round(d.seg / 3600))], ['Racha', `${d.rachaMax} días`]];
     if (d.mejor2000) stats.push(['Mejor 2000 m', U.fmtTiempo(d.mejor2000.t)]);
-    if (d.puesto && d.enTabla >= 3) stats.push(['Puesto en el club', `#${d.puesto} de ${d.enTabla}`]);
+    if (d.mejor2000) stats.push(['Días entrenados', nf(d.dias)]);
     stats.forEach(([k, v], i) => {
       const col = i % 2, fil = Math.floor(i / 2), x = 90 + col * 470, y = 860 + fil * 250;
       g.fillStyle = 'rgba(255,255,255,0.05)'; g.strokeStyle = 'rgba(255,255,255,0.10)'; g.lineWidth = 2;
