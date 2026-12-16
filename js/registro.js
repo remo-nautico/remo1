@@ -106,7 +106,7 @@ const Registro = (() => {
             deportistaId: opts.deportistaId,
             entrenoId: f.entrenoId || null,
             fecha: f.fecha, tipo: f.tipo, titulo: f.titulo || U.descBloques([]) || 'Sesión',
-            categoria: f.categoria || null,
+            categoria: f.categoria === 'prueba' && !Logic.esPieza2000({ tipo: f.tipo, titulo: f.titulo, series: ss }) ? null : f.categoria || null,
             incompleto: !!f.incompleto,
             series: ss,
             energia: f.energia ? Number(f.energia) : null,
@@ -117,7 +117,7 @@ const Registro = (() => {
             anotadoPor: DB.session.rol === 'entrenador' ? DB.session.nombre : undefined,
           }));
           close();
-          U.toast('Resultado guardado', 'ok');
+          U.toast(f.categoria === 'prueba' && !res.categoria ? 'Guardado. Prueba es solo para un 2000 m: quedó en automática' : 'Resultado guardado', 'ok');
           if (opts.onGuardado) opts.onGuardado(res);
         };
       },
@@ -143,7 +143,7 @@ const Registro = (() => {
     const kpi = (l, v, c = '') => `<div class="kpi"><div class="lbl">${l}</div><div class="v ${c}" style="font-size:18px">${v}</div></div>`;
     U.modal({
       titulo: r.titulo || 'Sesión', sub: [dep, U.fechaLarga(r.fecha), tipo].filter(Boolean).join(' · '), ancho: 560,
-      html: `<div class="row gap wrap mb-s">${tagCategoria(r, true)}${r.incompleto ? '<span class="tag red">No terminado</span>' : ''}<label class="row gap-s xs muted" style="margin-left:auto;max-width:100%;min-width:0">Categoría <select class="input sm" data-cat-rapida style="width:auto;max-width:100%;min-width:0;flex:1;padding:4px 8px">${selectCategoria(r.categoria, Logic.categoriaDe({ ...r, categoria: null }))}</select></label></div><div class="grid3 mb">${kpi('Metros', r.metros ?? '—')}${kpi('Tiempo', U.fmtTiempo(r.tiempo))}${kpi('/500', U.fmtTiempo(r.parcial), 'green')}${kpi('Vatios', r.vatios ?? '—')}${kpi('Spm', r.spm ?? '—')}${kpi('Pulso', r.ppm ?? '—')}</div>
+      html: `<div class="row gap wrap mb-s">${tagCategoria(r, true)}${r.incompleto ? '<span class="tag red">No terminado</span>' : ''}<label class="row gap-s xs muted" style="margin-left:auto;max-width:100%;min-width:0">Categoría <select class="input sm" data-cat-rapida style="width:auto;max-width:100%;min-width:0;flex:1;padding:4px 8px">${selectCategoria(r.categoria, Logic.categoriaDe({ ...r, categoria: null }), Logic.esPieza2000(r))}</select></label></div><div class="grid3 mb">${kpi('Metros', r.metros ?? '—')}${kpi('Tiempo', U.fmtTiempo(r.tiempo))}${kpi('/500', U.fmtTiempo(r.parcial), 'green')}${kpi('Vatios', r.vatios ?? '—')}${kpi('Spm', r.spm ?? '—')}${kpi('Pulso', r.ppm ?? '—')}</div>
         ${r.series && r.series.length ? tablaSeries(r) : ''}
         <div class="small muted mt">${[r.energia ? `Energía ${r.energia}/5` : '', r.coste ? `Coste ${r.coste}/10` : ''].filter(Boolean).join(' · ')}${r.comentario ? `<br>“${e(r.comentario)}”` : ''}</div>
         <div class="row gap end mt wrap"><button class="btn ${r.incompleto ? '' : 'ghost'}" data-incompleto>${r.incompleto ? `${ICON.check} Marcar como terminado` : `${ICON.x} No terminado`}</button><span class="grow"></span><button class="btn" data-edit>${ICON.edit} Editar</button><button class="btn primary" data-close>Cerrar</button></div>`,
@@ -172,9 +172,10 @@ const Registro = (() => {
   /* ---------- Categorías (Z1, Z2, sprints, pruebas) ---------- */
   const CAT_ORDEN = ['z1', 'z2', 'sprint', 'prueba'];
   const catDe = (r) => Logic.categoriaDe(r) || 'sin';
-  function selectCategoria(sel, auto) {
+  // conPrueba = false → la opción Prueba aparece deshabilitada (solo vale para un 2000 m)
+  function selectCategoria(sel, auto, conPrueba = true) {
     const ai = auto ? Logic.infoCategoria(auto).nombre : '';
-    return `<option value="">Automática${ai ? ` (${ai})` : ''}</option>` + CAT_ORDEN.map((c) => `<option value="${c}" ${sel === c ? 'selected' : ''}>${Logic.CATEGORIAS[c].nombre} · ${Logic.CATEGORIAS[c].desc}${Logic.rangoTxt(c) ? ` (${Logic.rangoTxt(c)})` : ''}</option>`).join('');
+    return `<option value="">Automática${ai ? ` (${ai})` : ''}</option>` + CAT_ORDEN.map((c) => `<option value="${c}" ${sel === c && (c !== 'prueba' || conPrueba) ? 'selected' : ''} ${c === 'prueba' && !conPrueba ? 'disabled' : ''}>${Logic.CATEGORIAS[c].nombre} · ${Logic.CATEGORIAS[c].desc}${Logic.rangoTxt(c) ? ` (${Logic.rangoTxt(c)})` : ''}</option>`).join('');
   }
   function tagCategoria(r, largo) {
     const c = Logic.categoriaDe(r);
