@@ -160,18 +160,40 @@ const Logic = (() => {
   const infoCategoria = (c) => CATEGORIAS[c] || SIN_CAT;
 
   // ¿Es una pieza continua de 2000 m en el ergómetro? (con o sin parciales cargados)
-  function es2000(r) {
-    if (!r || r.tipo !== 'ergo') return false;
-    const ss = (r.series || []).filter((s) => s.metros || s.tiempo);
-    const metros = Number(r.metros) || ss.reduce((a, s) => a + (Number(s.metros) || 0), 0);
-    const tiempo = Number(r.tiempo) || ss.reduce((a, s) => a + (Number(s.tiempo) || 0), 0);
-    if (!tiempo || Math.abs(metros - 2000) > 5) return false;
-    // Si el título habla de intervalos o de minutos, no es un 2000 (aunque sume 2000 m).
-    // Varias filas sin intervalos = parciales de una sola pieza.
+  // Tiempo de una pieza continua de 2000 m en el ergómetro, o null si no lo es.
+  // Acepta: una sola fila de 2000; parciales de 500 (o lo que sea) que suman 2000;
+  // parciales con metros acumulados (500, 1000, 1500, 2000); una fila de total + sus parciales;
+  // y filas que solo traen el /500 (el tiempo se calcula).
+  function tiempo2000(r) {
+    if (!r || r.tipo !== 'ergo') return null;
     const t = sinAc(r.titulo);
-    return !intervalos(r.titulo) && !/\d\s*['’]|\br\s*\d|c\s*\/|\brec\b|pausa|descanso/.test(t);
+    // Si el título habla de intervalos, descansos o minutos, no es un 2000 (aunque sume 2000 m)
+    if (intervalos(r.titulo) || /\d\s*['’]|\br\s*\d|c\s*\/|\brec\b|pausa|descanso/.test(t)) return null;
+    const cerca = (m) => Math.abs(m - 2000) <= 5;
+    const ss = (r.series || []).map((s) => {
+      const m = Number(s.metros) || 0, p = Number(s.parcial) || 0;
+      return { m, t: Number(s.tiempo) || (m && p ? (p * m) / 500 : 0) };
+    }).filter((s) => s.m || s.t);
+    if (ss.length) {
+      const sm = ss.reduce((a, s) => a + s.m, 0), st = ss.reduce((a, s) => a + s.t, 0);
+      if (cerca(sm) && st && ss.every((s) => s.t)) return st;
+      // Metros acumulados: 500, 1000, 1500, 2000
+      const crece = ss.every((s, i) => !i || s.m > ss[i - 1].m);
+      if (ss.length > 1 && crece && cerca(ss[ss.length - 1].m)) {
+        const tCrece = ss.every((s, i) => !i || s.t > ss[i - 1].t);
+        const tt = tCrece ? ss[ss.length - 1].t : st;
+        if (tt) return tt;
+      }
+      // Una fila con el total de 2000 (y el resto, sus parciales)
+      const tot = ss.find((s) => cerca(s.m) && s.t);
+      if (tot && (ss.length === 1 || cerca(sm - tot.m))) return tot.t;
+    }
+    const m = Number(r.metros) || 0;
+    const tt = Number(r.tiempo) || (m && r.parcial ? (Number(r.parcial) * m) / 500 : 0);
+    if (cerca(m) && tt && (!ss.length || cerca(ss.reduce((a, s) => a + s.m, 0)))) return tt;
+    return null;
   }
-  const tiempo2000 = (r) => Number(r.tiempo) || (r.series || []).reduce((a, s) => a + (Number(s.tiempo) || 0), 0);
+  const es2000 = (r) => tiempo2000(r) != null;
 
   function mejores(depId) {
     const rs = resultadosDep(depId).filter((r) => r.tipo === 'ergo');
@@ -180,7 +202,7 @@ const Logic = (() => {
       (r.series || []).forEach((s) => {
         if (s.parcial && (!mejorParcial || s.parcial < mejorParcial)) { mejorParcial = s.parcial; mejorParcialRes = r; }
       });
-      if (es2000(r)) { const t = tiempo2000(r); if (!mejor2000 || t < mejor2000) { mejor2000 = t; mejor2000Res = r; } }
+      const t2 = tiempo2000(r); if (t2 && (!mejor2000 || t2 < mejor2000)) { mejor2000 = +t2.toFixed(1); mejor2000Res = r; }
     });
     return { mejorParcial, mejorParcialRes, mejor2000, mejor2000Res };
   }
@@ -216,7 +238,7 @@ const Logic = (() => {
     if (met === 'metros') { const m = rs.reduce((a, r) => a + (r.metros || 0), 0); return m || null; }
     if (met === 'sesiones') return rs.length || null;
     if (met === 'parcial') { const ps = rs.filter((r) => r.tipo === 'ergo').flatMap((r) => (r.series || []).map((x) => x.parcial)).filter(Boolean); return ps.length ? Math.min(...ps) : null; }
-    if (met === 't2000') { const ts = rs.filter(es2000).map(tiempo2000); return ts.length ? Math.min(...ts) : null; }
+    if (met === 't2000') { const ts = rs.map(tiempo2000).filter(Boolean); return ts.length ? Math.min(...ts) : null; }
     return null;
   }
   // Filas ordenadas de un ranking: [{ d, v }]
@@ -275,6 +297,6 @@ const Logic = (() => {
   return {
     TIPOS, ANOTA, MODALIDADES, CLASES, PLAZAS, esShell, METRICAS,
     armarResultado, equipo, equipos, equiposDe, enEquipo, nombresEquipos, conEquipos, equiposEntreno, entrenoDeEquipo, eqDeEntreno, deportistasDe, entrenosDia, entrenosRango, resultadoDe, resultadosDep,
-    eventosOrden, eventosDe, topEntreno, anotaronEntreno, RANK_METRICAS, RANK_PERIODOS, tablaRanking, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, nombreBote, mejores, metrosMes, colorEquipo, nombreDep, CATEGORIAS, categoriaDe, categoriaAuto, infoCategoria, es2000,
+    eventosOrden, eventosDe, topEntreno, anotaronEntreno, RANK_METRICAS, RANK_PERIODOS, tablaRanking, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, nombreBote, mejores, metrosMes, colorEquipo, nombreDep, CATEGORIAS, categoriaDe, categoriaAuto, infoCategoria, es2000, tiempo2000,
   };
 })();
