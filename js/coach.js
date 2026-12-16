@@ -34,6 +34,7 @@ const Coach = (() => {
         ${navItem('#/calendario', ICON.grid, 'Calendario', path)}
         ${navItem('#/plantillas', ICON.layers, 'Crear plantillas', path)}
         ${navItem('#/remeros', ICON.users, 'Remeros del club', path)}
+        ${navItem('#/entrenamientos', ICON.ergo, 'Entrenamientos', path)}
         ${navItem('#/hangar', ICON.boat, 'Hangar', path)}
         ${navItem('#/eventos', ICON.flag, 'Eventos', path)}
         ${navItem('#/rankings', ICON.chart, 'Rankings', path)}
@@ -46,7 +47,7 @@ const Coach = (() => {
         ${eqs.map((e) => {
           const open = actualEq === e.id || st.abiertos.has(e.id);
           const n = Logic.deportistasDe(e.id).length;
-          const sub = [['deportistas', 'Deportistas'], ['tripulaciones', 'Tripulaciones'], ['graficas', 'Gráficas'], ['tests', 'Tests']];
+          const sub = [['deportistas', 'Deportistas'], ['entrenamientos', 'Entrenamientos'], ['tripulaciones', 'Tripulaciones'], ['graficas', 'Gráficas'], ['tests', 'Tests']];
           return `
             <button class="nav-a" data-team="${e.id}" style="${actualEq === e.id ? 'color:var(--text)' : ''}">
               <span class="dot round" style="background:${e.color}"></span>

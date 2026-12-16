@@ -163,12 +163,12 @@ const Registro = (() => {
   }
   const delMedio = (rs, estado) => rs.filter((r) => medioDe(r) === estadoSesiones(estado).medio);
   const sinAcentos = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  function filtrar(rs, estado) {
+  function filtrar(rs, estado, opts = {}) {
     const hoy = U.hoy();
     const desde = estado.per === '1m' ? U.addDias(hoy, -31) : estado.per === '3m' ? U.addDias(hoy, -92) : estado.per === 'anio' ? hoy.slice(0, 4) + '-01-01' : '0000';
     const palabras = sinAcentos(estado.q).split(/\s+/).filter(Boolean);
     let l = delMedio(rs, estado).filter((r) => r.fecha >= desde);
-    if (palabras.length) l = l.filter((r) => { const t = sinAcentos(`${r.titulo} ${r.comentario || ''} ${U.fechaLarga(r.fecha)} ${U.fechaCorta(r.fecha)} ${r.metros || ''}`); return palabras.every((p) => t.includes(p)); });
+    if (palabras.length) l = l.filter((r) => { const t = sinAcentos(`${opts.conNombre ? Logic.nombreDep(r.deportistaId) + ' ' : ''}${r.titulo} ${r.comentario || ''} ${U.fechaLarga(r.fecha)} ${U.fechaCorta(r.fecha)} ${r.metros || ''}`); return palabras.every((p) => t.includes(p)); });
     const ord = {
       nuevo: (a, b) => b.fecha.localeCompare(a.fecha) || (b.creado || '').localeCompare(a.creado || ''),
       viejo: (a, b) => a.fecha.localeCompare(b.fecha) || (a.creado || '').localeCompare(b.creado || ''),
@@ -177,37 +177,37 @@ const Registro = (() => {
     }[estado.orden] || ((a, b) => b.fecha.localeCompare(a.fecha));
     return [...l].sort(ord);
   }
-  function filaSesion(r, todos, conAnio) {
-    const ant = todos.filter((x) => x.titulo === r.titulo && x.id !== r.id && x.parcial && (x.fecha < r.fecha || (x.fecha === r.fecha && (x.creado || '') < (r.creado || '')))).sort((a, b) => a.fecha.localeCompare(b.fecha)).slice(-1)[0];
+  function filaSesion(r, todos, conAnio, opts = {}) {
+    const ant = todos.filter((x) => x.titulo === r.titulo && x.deportistaId === r.deportistaId && x.id !== r.id && x.parcial && (x.fecha < r.fecha || (x.fecha === r.fecha && (x.creado || '') < (r.creado || '')))).sort((a, b) => a.fecha.localeCompare(b.fecha)).slice(-1)[0];
     const d = ant && r.parcial ? r.parcial - ant.parcial : null;
     const f = U.parse(r.fecha);
-    return `<div class="sess-row" data-res="${r.id}"><span class="i" style="width:auto;min-width:22px;text-align:center">${f.getDate()}${conAnio ? `<div class="xs dim">${U.MESES_CORTO[f.getMonth()]}${String(f.getFullYear()).slice(2)}</div>` : ''}</span><div class="grow" style="min-width:0"><b>${esc(r.titulo || 'Sesión')}</b><div class="xs muted ellipsis">${[r.metros ? Math.round(r.metros).toLocaleString('es-AR') + ' m' : '', r.tiempo ? U.fmtTiempo(r.tiempo) : '', r.spm ? r.spm + ' spm' : '', r.comentario ? '“' + esc(r.comentario) + '”' : ''].filter(Boolean).join(' · ')}${r.fuente === 'foto' ? ' · 📷' : r.fuente === 'ergo' ? ' · 📶' : ''}</div></div>
+    return `<div class="sess-row" data-res="${r.id}"><span class="i" style="width:auto;min-width:22px;text-align:center">${f.getDate()}${conAnio ? `<div class="xs dim">${U.MESES_CORTO[f.getMonth()]}${String(f.getFullYear()).slice(2)}</div>` : ''}</span><div class="grow" style="min-width:0">${opts.conNombre ? `<div class="xs cyan ellipsis">${esc(Logic.nombreDep(r.deportistaId))}</div>` : ''}<b>${esc(r.titulo || 'Sesión')}</b><div class="xs muted ellipsis">${[r.metros ? Math.round(r.metros).toLocaleString('es-AR') + ' m' : '', r.tiempo ? U.fmtTiempo(r.tiempo) : '', r.spm ? r.spm + ' spm' : '', r.comentario ? '“' + esc(r.comentario) + '”' : ''].filter(Boolean).join(' · ')}${r.fuente === 'foto' ? ' · 📷' : r.fuente === 'ergo' ? ' · 📶' : ''}</div></div>
       <div style="text-align:right"><div class="mono">${U.fmtTiempo(r.parcial)}</div>${d !== null ? `<div class="xs mono ${d > 0 ? 'red' : 'green'}">${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(1)}</div>` : ''}</div></div>`;
   }
-  function listaHTML(rs, estado, todos) {
-    const l = filtrar(rs, estado);
+  function listaHTML(rs, estado, todos, opts = {}) {
+    const l = filtrar(rs, estado, opts);
     const nMedio = delMedio(rs, estado).length;
     if (!l.length) return `<div class="empty small">${nMedio ? 'Ningún entrenamiento coincide con la búsqueda o el filtro.' : estado.medio === 'agua' ? 'Todavía no hay entrenamientos en el agua.' : estado.medio === 'ergo' ? 'Todavía no hay entrenamientos en el ergómetro.' : 'No hay otros entrenamientos.'}</div>`;
     const cab = `<div class="xs muted mb-s">${l.length === nMedio ? `${l.length} entrenamientos` : `${l.length} de ${nMedio} entrenamientos`} · ${U.fmtKm(l.reduce((a, r) => a + (r.metros || 0), 0))}</div>`;
-    if (estado.orden !== 'nuevo' && estado.orden !== 'viejo') return cab + l.map((r) => filaSesion(r, todos, true)).join('');
+    if (estado.orden !== 'nuevo' && estado.orden !== 'viejo') return cab + l.map((r) => filaSesion(r, todos, true, opts)).join('');
     const grupos = [];
     l.forEach((r) => { const k = r.fecha.slice(0, 7); const g = grupos[grupos.length - 1]; if (g && g.k === k) g.rs.push(r); else grupos.push({ k, rs: [r] }); });
     return cab + grupos.map((g) => {
       const [y, m] = g.k.split('-').map(Number);
       const mts = g.rs.reduce((a, r) => a + (r.metros || 0), 0);
-      return `<div class="row between mt mb-s"><span class="eyebrow">${U.mesTitulo(y, m - 1)}</span><span class="xs muted">${g.rs.length} ${g.rs.length === 1 ? 'sesión' : 'sesiones'}${mts ? ' · ' + U.fmtKm(mts) : ''}</span></div>` + g.rs.map((r) => filaSesion(r, todos, false)).join('');
+      return `<div class="row between mt mb-s"><span class="eyebrow">${U.mesTitulo(y, m - 1)}</span><span class="xs muted">${g.rs.length} ${g.rs.length === 1 ? 'sesión' : 'sesiones'}${mts ? ' · ' + U.fmtKm(mts) : ''}</span></div>` + g.rs.map((r) => filaSesion(r, todos, false, opts)).join('');
     }).join('');
   }
   // Pinta buscador + filtros + lista en "el" (la lista se actualiza sin repintar la página)
-  function montarSesiones(el, rs, estado, onAbrir) {
+  function montarSesiones(el, rs, estado, onAbrir, opts = {}) {
     estadoSesiones(estado);
     el.innerHTML = `<div class="filtros-ses">
-        <div class="buscador">${ICON.search}<input class="input" type="search" data-ses-q placeholder="Buscar: 2000, 45', viento, test…" value="${esc(estado.q)}"></div>
+        <div class="buscador">${ICON.search}<input class="input" type="search" data-ses-q placeholder="${opts.conNombre ? 'Buscar: remero, 2000, 45\', test…' : 'Buscar: 2000, 45\', viento, test…'}" value="${esc(estado.q)}"></div>
         <select class="input" data-ses-per>${[['todo', 'Todo'], ['1m', 'Último mes'], ['3m', 'Últimos 3 meses'], ['anio', 'Este año']].map(([k, t]) => `<option value="${k}" ${estado.per === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
         <select class="input" data-ses-orden>${[['nuevo', 'Más nuevos'], ['viejo', 'Más viejos'], ['parcial', 'Mejor /500'], ['metros', 'Más metros']].map(([k, t]) => `<option value="${k}" ${estado.orden === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
       </div><div class="mt-s" data-lista-ses></div>`;
     const lista = el.querySelector('[data-lista-ses]');
-    const pintar = () => { lista.innerHTML = listaHTML(rs, estado, rs); };
+    const pintar = () => { lista.innerHTML = listaHTML(rs, estado, rs, opts); };
     pintar();
     el.querySelector('[data-ses-q]').addEventListener('input', (e) => { estado.q = e.target.value; pintar(); });
     el.querySelector('[data-ses-per]').onchange = (e) => { estado.per = e.target.value; pintar(); };

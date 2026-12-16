@@ -549,6 +549,60 @@
     });
   };
 
+  /* ============================================================
+     Entrenamientos: todo lo que anotaron los remeros (club o equipo),
+     separado en ergómetro y agua, con buscador y filtros
+     ============================================================ */
+  function vistaEntrenamientos(host, eq) {
+    const main = vista(host);
+    st.ent = st.ent || { medio: 'ergo', eq: '', dep: '' };
+    const E = st.ent;
+    const eqId = eq ? eq.id : E.eq;
+    if (st.entCtx !== (eq ? eq.id : 'club')) { E.dep = ''; E.q = ''; st.entCtx = eq ? eq.id : 'club'; }
+    let deps = DB.all('deportistas');
+    if (eqId) deps = deps.filter((d) => (eqId === 'sin' ? !Logic.equiposDe(d).length : Logic.enEquipo(d, eqId)));
+    deps.sort((a, b) => a.nombre.localeCompare(b.nombre));
+    if (E.dep && !deps.some((d) => d.id === E.dep)) E.dep = '';
+    const ids = new Set(E.dep ? [E.dep] : deps.map((d) => d.id));
+    const rs = DB.where('resultados', (r) => ids.has(r.deportistaId));
+    const delMedio = Registro.delMedio(rs, E);
+    const enAgua = E.medio === 'agua';
+    const nomMedio = enAgua ? 'agua' : E.medio === 'ergo' ? 'ergómetro' : 'otros';
+    const d30 = U.addDias(U.hoy(), -30);
+    const ult = delMedio.filter((r) => r.fecha >= d30);
+    const mejor = ult.filter((r) => r.parcial).sort((a, b) => a.parcial - b.parcial)[0];
+    const titulo = 'Entrenamientos';
+    const sub = `${deps.length} remeros · ${rs.length} entrenamientos anotados`;
+    const acciones = `<button class="btn" data-csv>${ICON.download} Excel</button>`;
+    main.innerHTML = (eq ? cabeceraEquipo(eq, titulo, sub, acciones)
+      : `<div class="page-head"><div><div class="eyebrow">${esc(DB.club.nombre)}</div><h1>${titulo}</h1><div class="sub">${sub}</div></div><div class="row gap wrap">${acciones}</div></div>`) + `
+      ${Registro.toggleMedio(rs, E)}
+      <div class="filtros-ses mt" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+        ${eq ? '' : `<select class="input" data-eeq><option value="">Todos los equipos</option>${Logic.equipos().map((q) => `<option value="${q.id}" ${E.eq === q.id ? 'selected' : ''}>${esc(q.nombre)}</option>`).join('')}<option value="sin" ${E.eq === 'sin' ? 'selected' : ''}>Sin equipo</option></select>`}
+        <select class="input" data-edep><option value="">Todos los remeros</option>${deps.map((d) => `<option value="${d.id}" ${E.dep === d.id ? 'selected' : ''}>${esc(d.nombre)}</option>`).join('')}</select>
+      </div>
+      <div class="grid3 mt" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+        <div class="kpi"><div class="lbl">Sesiones 30 d</div><div class="v">${ult.length}</div><div class="s">${nomMedio}</div></div>
+        <div class="kpi p"><div class="lbl">Metros 30 d</div><div class="v">${U.fmtKm(ult.reduce((a, r) => a + (r.metros || 0), 0))}</div><div class="s">${nomMedio}</div></div>
+        <div class="kpi"><div class="lbl">Remeros que anotaron</div><div class="v">${new Set(ult.map((r) => r.deportistaId)).size}<span class="small muted"> / ${E.dep ? 1 : deps.length}</span></div><div class="s">últimos 30 días</div></div>
+        <div class="kpi ${enAgua ? 'c' : 'g'}"><div class="lbl">Mejor /500 30 d</div><div class="v">${mejor ? U.fmtTiempo(mejor.parcial) : '—'}</div><div class="s ellipsis">${mejor ? esc(Logic.nombreDep(mejor.deportistaId)) : ''}</div></div>
+      </div>
+      <div class="sect-title"><span class="eyebrow">Entrenamientos · ${nomMedio}</span></div>
+      <div class="card" data-sesiones></div>`;
+    const re = () => (eq ? V.equipo_entrenamientos(host, eq) : V.entrenamientos(host));
+    U.on(main, 'click', '[data-medio]', (e, b) => { E.medio = b.dataset.medio; re(); });
+    const selEq = $('[data-eeq]', main);
+    if (selEq) selEq.onchange = (e) => { E.eq = e.target.value; re(); };
+    $('[data-edep]', main).onchange = (e) => { E.dep = e.target.value; re(); };
+    Registro.montarSesiones($('[data-sesiones]', main), rs, E, (rid) => Registro.detalleModal(DB.get('resultados', rid), { conNombre: true, onGuardado: re }), { conNombre: !E.dep });
+    U.on(main, 'click', '[data-csv]', () => {
+      U.descargarCSV(`entrenamientos-${eq ? eq.nombre : 'club'}-${E.medio}`, [['Remero', 'Fecha', 'Sesión', 'Metros', 'Tiempo', 'Parcial /500', 'Vatios', 'Paladas', 'Pulso', 'Comentario'],
+        ...[...delMedio].sort((a, b) => b.fecha.localeCompare(a.fecha)).map((r) => [Logic.nombreDep(r.deportistaId), r.fecha, r.titulo, r.metros || '', r.tiempo ? U.fmtTiempo(r.tiempo) : '', r.parcial ? U.fmtTiempo(r.parcial) : '', enAgua ? '' : r.vatios || '', r.spm || '', r.ppm || '', r.comentario || ''])]);
+    });
+  }
+  V.entrenamientos = (host) => vistaEntrenamientos(host, null);
+  V.equipo_entrenamientos = (host, eq) => vistaEntrenamientos(host, eq);
+
   /* ---------- Ficha de deportista ---------- */
   V.deportista = (host, id) => {
     const main = vista(host);
@@ -724,6 +778,10 @@
      ============================================================ */
   V.equipo_graficas = (host, eq) => {
     const main = vista(host);
+    st.grMed = st.grMed || { medio: 'ergo' };
+    const medio = st.grMed.medio;
+    const metricas = Object.entries(Logic.METRICAS).filter(([k]) => medio === 'ergo' || !k.startsWith('vatios'));
+    if (!metricas.some(([k]) => k === st.grMetrica)) st.grMetrica = 'parcial';
     const met = Logic.METRICAS[st.grMetrica];
     let deps = Logic.deportistasDe(eq.id);
     if (st.grSexo) deps = deps.filter((d) => d.sexo === st.grSexo);
@@ -732,9 +790,11 @@
     const hoy = U.hoy();
     const desde = st.grPeriodo === 'mes' ? hoy.slice(0, 7) + '-01' : st.grPeriodo === '3m' ? U.addDias(hoy, -91) : '0000';
     const entsEq = DB.where('entrenos', (e) => Logic.entrenoDeEquipo(e, eq.id) && e.fecha <= hoy);
-    const clasesUsadas = [...new Set(entsEq.filter((e) => e.anota && e.anota.length).map((e) => e.titulo))].sort();
     const ids = new Set(deps.map((d) => d.id));
-    let rs = DB.where('resultados', (r) => ids.has(r.deportistaId) && r.fecha >= desde && r.tipo === 'ergo');
+    const clasesUsadas = [...new Set(DB.where('resultados', (r) => ids.has(r.deportistaId) && Registro.medioDe(r) === medio).map((r) => r.titulo).filter(Boolean))].sort();
+    if (st.grClase && !clasesUsadas.includes(st.grClase)) { st.grClase = ''; st.grEntreno = ''; }
+    const rsPer = DB.where('resultados', (r) => ids.has(r.deportistaId) && r.fecha >= desde);
+    let rs = Registro.delMedio(rsPer, st.grMed);
     if (st.grClase) rs = rs.filter((r) => r.titulo === st.grClase);
     const entrenoSel = st.grEntreno ? DB.get('entrenos', st.grEntreno) : null;
     const entrenosClase = st.grClase ? entsEq.filter((e) => e.titulo === st.grClase).sort((a, b) => b.fecha.localeCompare(a.fecha)) : [];
@@ -747,9 +807,10 @@
       const series = deps.map((d, i) => ({ nombre: d.nombre, color: Charts.PALETA[i % Charts.PALETA.length], puntos: rs.filter((r) => r.deportistaId === d.id && met.de(r) != null).map((r) => ({ fecha: r.fecha, y: met.de(r), txt: `${r.titulo} · ${met.fmt(met.de(r))}`, id: r.id })) })).filter((s) => s.puntos.length);
       grafico = Charts.linea(series, { invertir: met.menorEsMejor, fmt: met.fmt, alto: 320 });
     }
-    main.innerHTML = cabeceraEquipo(eq, met.nombre, `${st.grClase || 'Todo el ergómetro'} · ${deps.length} deportistas · ${new Set(rs.map((r) => r.entrenoId || r.id)).size} entrenos`, `<button class="btn" data-csv>${ICON.download} Exportar a Excel</button>`) + `
+    main.innerHTML = cabeceraEquipo(eq, met.nombre, `${st.grClase || (medio === 'agua' ? 'Todo el agua' : medio === 'ergo' ? 'Todo el ergómetro' : 'Otros entrenamientos')} · ${deps.length} deportistas · ${new Set(rs.map((r) => r.entrenoId || r.id)).size} entrenos`, `<button class="btn" data-csv>${ICON.download} Exportar a Excel</button>`) + `
+      <div class="mb">${Registro.toggleMedio(rsPer, st.grMed)}</div>
       <div class="filters">
-        <div class="seg">${Object.entries(Logic.METRICAS).map(([k, m]) => `<button class="${st.grMetrica === k ? 'on' : ''}" data-met="${k}">${m.corto}</button>`).join('')}</div>
+        <div class="seg">${metricas.map(([k, m]) => `<button class="${st.grMetrica === k ? 'on' : ''}" data-met="${k}">${m.corto}</button>`).join('')}</div>
         <div class="pills">${[['mes', 'Este mes'], ['3m', '3 meses'], ['todo', 'Todo']].map(([k, t]) => `<button class="pill ${st.grPeriodo === k ? 'on' : ''}" data-per="${k}">${t}</button>`).join('')}</div>
         <select class="input" data-f="grClase"><option value="">Clase · todas</option>${clasesUsadas.map((c) => `<option ${st.grClase === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
         <select class="input" data-f="grSexo"><option value="">Sexo · todos</option><option value="F" ${st.grSexo === 'F' ? 'selected' : ''}>Femenino</option><option value="M" ${st.grSexo === 'M' ? 'selected' : ''}>Masculino</option></select>
@@ -761,6 +822,7 @@
     const re = () => V.equipo_graficas(host, eq);
     Charts.alTocar(main, (rid) => Registro.detalleModal(DB.get('resultados', rid), { conNombre: true, onGuardado: re }));
     U.on(main, 'click', '[data-met]', (e, b) => { st.grMetrica = b.dataset.met; re(); });
+    U.on(main, 'click', '[data-medio]', (e, b) => { st.grMed.medio = b.dataset.medio; st.grClase = ''; st.grEntreno = ''; re(); });
     U.on(main, 'click', '[data-per]', (e, b) => { st.grPeriodo = b.dataset.per; re(); });
     $$('[data-f]', main).forEach((s) => { s.onchange = () => { st[s.dataset.f] = s.value; if (s.dataset.f === 'grClase') st.grEntreno = ''; re(); }; });
     U.on(main, 'click', '[data-csv]', () => {
