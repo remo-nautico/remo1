@@ -45,6 +45,7 @@ const Registro = (() => {
               ${entrenosDep.map((x) => `<option value="${x.id}" ${(r.entrenoId || (e && e.id)) === x.id ? 'selected' : ''}>${U.fechaCorta(x.fecha)} · ${esc(x.titulo)}</option>`).join('')}
             </select></div>
           <div class="field full"><label>Descripción</label><input name="titulo" value="${esc(r.titulo || (e && e.titulo) || opts.titulo || '')}" placeholder="Ej: 8 × 500 m r 2'"></div>
+          <div class="field full"><label>Categoría</label><select name="categoria">${selectCategoria(r.categoria, r.id ? Logic.categoriaDe({ ...r, categoria: null }) : null)}</select></div>
         </div>
         <div class="lbl mb-s">Series</div>
         <div class="table-wrap"><table class="t series-t">
@@ -104,6 +105,7 @@ const Registro = (() => {
             deportistaId: opts.deportistaId,
             entrenoId: f.entrenoId || null,
             fecha: f.fecha, tipo: f.tipo, titulo: f.titulo || U.descBloques([]) || 'Sesión',
+            categoria: f.categoria || null,
             series: ss,
             energia: f.energia ? Number(f.energia) : null,
             coste: f.coste ? Number(f.coste) : null,
@@ -139,7 +141,7 @@ const Registro = (() => {
     const kpi = (l, v, c = '') => `<div class="kpi"><div class="lbl">${l}</div><div class="v ${c}" style="font-size:18px">${v}</div></div>`;
     U.modal({
       titulo: r.titulo || 'Sesión', sub: [dep, U.fechaLarga(r.fecha), tipo].filter(Boolean).join(' · '), ancho: 560,
-      html: `<div class="grid3 mb">${kpi('Metros', r.metros ?? '—')}${kpi('Tiempo', U.fmtTiempo(r.tiempo))}${kpi('/500', U.fmtTiempo(r.parcial), 'green')}${kpi('Vatios', r.vatios ?? '—')}${kpi('Spm', r.spm ?? '—')}${kpi('Pulso', r.ppm ?? '—')}</div>
+      html: `${tagCategoria(r, true)}<div class="grid3 mb${Logic.categoriaDe(r) ? ' mt-s' : ''}">${kpi('Metros', r.metros ?? '—')}${kpi('Tiempo', U.fmtTiempo(r.tiempo))}${kpi('/500', U.fmtTiempo(r.parcial), 'green')}${kpi('Vatios', r.vatios ?? '—')}${kpi('Spm', r.spm ?? '—')}${kpi('Pulso', r.ppm ?? '—')}</div>
         ${r.series && r.series.length ? tablaSeries(r) : ''}
         <div class="small muted mt">${[r.energia ? `Energía ${r.energia}/5` : '', r.coste ? `Coste ${r.coste}/10` : ''].filter(Boolean).join(' · ')}${r.comentario ? `<br>“${e(r.comentario)}”` : ''}</div>
         <div class="row gap end mt"><button class="btn" data-edit>${ICON.edit} Editar</button><button class="btn primary" data-close>Cerrar</button></div>`,
@@ -152,7 +154,36 @@ const Registro = (() => {
   const MEDIOS = [['ergo', 'Ergómetro'], ['agua', 'Agua'], ['otro', 'Otros']];
   const medioDe = (r) => (r.tipo === 'ergo' || r.tipo === 'agua' ? r.tipo : 'otro');
   function estadoSesiones(e) {
-    return Object.assign(e, { medio: e.medio || 'ergo', q: e.q || '', per: e.per || 'todo', orden: e.orden || 'nuevo' });
+    return Object.assign(e, { medio: e.medio || 'ergo', q: e.q || '', per: e.per || 'todo', orden: e.orden || 'nuevo', cat: e.cat || '' });
+  }
+  /* ---------- Categorías (Z1, Z2, sprints, pruebas) ---------- */
+  const CAT_ORDEN = ['z1', 'z2', 'sprint', 'prueba'];
+  const catDe = (r) => Logic.categoriaDe(r) || 'sin';
+  function selectCategoria(sel, auto) {
+    const ai = auto ? Logic.infoCategoria(auto).nombre : '';
+    return `<option value="">Automática${ai ? ` (${ai})` : ''}</option>` + CAT_ORDEN.map((c) => `<option value="${c}" ${sel === c ? 'selected' : ''}>${Logic.CATEGORIAS[c].nombre} · ${Logic.CATEGORIAS[c].desc}</option>`).join('');
+  }
+  function tagCategoria(r, largo) {
+    const c = Logic.categoriaDe(r);
+    if (!c) return '';
+    const i = Logic.infoCategoria(c);
+    return `<span class="cat-tag" style="--c:${i.color}">${i.nombre}${largo ? ` · ${i.desc}` : ''}</span>`;
+  }
+  // Botones para filtrar por categoría (con su color y cuántos hay en el medio elegido)
+  function chipsCategoria(rs, estado) {
+    estadoSesiones(estado);
+    const l = delMedio(rs, estado);
+    const n = (c) => l.filter((r) => catDe(r) === c).length;
+    const ops = [['', 'Todas', null, l.length], ...CAT_ORDEN.map((c) => [c, Logic.CATEGORIAS[c].nombre, Logic.CATEGORIAS[c].color, n(c)])];
+    if (n('sin') || estado.cat === 'sin') ops.push(['sin', 'Sin categoría', Logic.infoCategoria(null).color, n('sin')]);
+    return `<div class="pills sueltas cat-pills">${ops.map(([k, t, col, num]) => `<button type="button" class="pill ${estado.cat === k ? 'on' : ''}" data-cat="${k}">${col ? `<span class="dot round" style="background:${col}"></span>` : ''}${t} <span class="mono xs muted">${num}</span></button>`).join('')}</div>`;
+  }
+  const delCat = (rs, estado) => (estado.cat ? rs.filter((r) => catDe(r) === estado.cat) : rs);
+  // Series del gráfico separadas por categoría (cada una con su color)
+  function seriesCategoria(rs, de, txt) {
+    const g = {};
+    rs.forEach((r) => { const y = de(r); if (y == null) return; const c = catDe(r); (g[c] = g[c] || []).push({ fecha: r.fecha, y, txt: txt(r), id: r.id }); });
+    return [...CAT_ORDEN, 'sin'].filter((c) => g[c]).map((c) => { const i = Logic.infoCategoria(c); return { nombre: i.nombre, color: i.color, puntos: g[c] }; });
   }
   // Botón que alterna Ergómetro / Agua (y Otros si hay)
   function toggleMedio(rs, estado) {
@@ -167,7 +198,7 @@ const Registro = (() => {
     const hoy = U.hoy();
     const desde = estado.per === '1m' ? U.addDias(hoy, -31) : estado.per === '3m' ? U.addDias(hoy, -92) : estado.per === 'anio' ? hoy.slice(0, 4) + '-01-01' : '0000';
     const palabras = sinAcentos(estado.q).split(/\s+/).filter(Boolean);
-    let l = delMedio(rs, estado).filter((r) => r.fecha >= desde);
+    let l = delCat(delMedio(rs, estado), estado).filter((r) => r.fecha >= desde);
     if (palabras.length) l = l.filter((r) => { const t = sinAcentos(`${opts.conNombre ? Logic.nombreDep(r.deportistaId) + ' ' : ''}${r.titulo} ${r.comentario || ''} ${U.fechaLarga(r.fecha)} ${U.fechaCorta(r.fecha)} ${r.metros || ''}`); return palabras.every((p) => t.includes(p)); });
     const ord = {
       nuevo: (a, b) => b.fecha.localeCompare(a.fecha) || (b.creado || '').localeCompare(a.creado || ''),
@@ -181,12 +212,12 @@ const Registro = (() => {
     const ant = todos.filter((x) => x.titulo === r.titulo && x.deportistaId === r.deportistaId && x.id !== r.id && x.parcial && (x.fecha < r.fecha || (x.fecha === r.fecha && (x.creado || '') < (r.creado || '')))).sort((a, b) => a.fecha.localeCompare(b.fecha)).slice(-1)[0];
     const d = ant && r.parcial ? r.parcial - ant.parcial : null;
     const f = U.parse(r.fecha);
-    return `<div class="sess-row" data-res="${r.id}"><span class="i" style="width:auto;min-width:22px;text-align:center">${f.getDate()}${conAnio ? `<div class="xs dim">${U.MESES_CORTO[f.getMonth()]}${String(f.getFullYear()).slice(2)}</div>` : ''}</span><div class="grow" style="min-width:0">${opts.conNombre ? `<div class="xs cyan ellipsis">${esc(Logic.nombreDep(r.deportistaId))}</div>` : ''}<b>${esc(r.titulo || 'Sesión')}</b><div class="xs muted ellipsis">${[r.metros ? Math.round(r.metros).toLocaleString('es-AR') + ' m' : '', r.tiempo ? U.fmtTiempo(r.tiempo) : '', r.spm ? r.spm + ' spm' : '', r.comentario ? '“' + esc(r.comentario) + '”' : ''].filter(Boolean).join(' · ')}${r.fuente === 'foto' ? ' · 📷' : r.fuente === 'ergo' ? ' · 📶' : ''}</div></div>
+    return `<div class="sess-row" data-res="${r.id}"><span class="i" style="width:auto;min-width:22px;text-align:center">${f.getDate()}${conAnio ? `<div class="xs dim">${U.MESES_CORTO[f.getMonth()]}${String(f.getFullYear()).slice(2)}</div>` : ''}</span><div class="grow" style="min-width:0">${opts.conNombre ? `<div class="xs cyan ellipsis">${esc(Logic.nombreDep(r.deportistaId))}</div>` : ''}<b>${tagCategoria(r)}${esc(r.titulo || 'Sesión')}</b><div class="xs muted ellipsis">${[r.metros ? Math.round(r.metros).toLocaleString('es-AR') + ' m' : '', r.tiempo ? U.fmtTiempo(r.tiempo) : '', r.spm ? r.spm + ' spm' : '', r.comentario ? '“' + esc(r.comentario) + '”' : ''].filter(Boolean).join(' · ')}${r.fuente === 'foto' ? ' · 📷' : r.fuente === 'ergo' ? ' · 📶' : ''}</div></div>
       <div style="text-align:right"><div class="mono">${U.fmtTiempo(r.parcial)}</div>${d !== null ? `<div class="xs mono ${d > 0 ? 'red' : 'green'}">${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(1)}</div>` : ''}</div></div>`;
   }
   function listaHTML(rs, estado, todos, opts = {}) {
     const l = filtrar(rs, estado, opts);
-    const nMedio = delMedio(rs, estado).length;
+    const nMedio = delCat(delMedio(rs, estado), estado).length;
     if (!l.length) return `<div class="empty small">${nMedio ? 'Ningún entrenamiento coincide con la búsqueda o el filtro.' : estado.medio === 'agua' ? 'Todavía no hay entrenamientos en el agua.' : estado.medio === 'ergo' ? 'Todavía no hay entrenamientos en el ergómetro.' : 'No hay otros entrenamientos.'}</div>`;
     const cab = `<div class="xs muted mb-s">${l.length === nMedio ? `${l.length} entrenamientos` : `${l.length} de ${nMedio} entrenamientos`} · ${U.fmtKm(l.reduce((a, r) => a + (r.metros || 0), 0))}</div>`;
     if (estado.orden !== 'nuevo' && estado.orden !== 'viejo') return cab + l.map((r) => filaSesion(r, todos, true, opts)).join('');
@@ -215,5 +246,5 @@ const Registro = (() => {
     lista.addEventListener('click', (e) => { const r = e.target.closest('[data-res]'); if (r) onAbrir(r.dataset.res); });
   }
 
-  return { editorModal, tablaSeries, detalleModal, toggleMedio, delMedio, medioDe, montarSesiones };
+  return { editorModal, tablaSeries, detalleModal, toggleMedio, delMedio, medioDe, montarSesiones, chipsCategoria, delCat, seriesCategoria, selectCategoria, tagCategoria };
 })();

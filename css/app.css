@@ -576,3 +576,7 @@ select.sel-no { border-color: rgba(255, 107, 94, .7); color: var(--red); }
 /* Remeros del club: tabla en compu, lista en celular */
 .rem-lista { display: none; }
 @media (max-width: 760px) { .rem-tabla { display: none; } .rem-lista { display: block; } }
+
+/* Categorías de trabajo (Z1, Z2, sprints, pruebas) */
+.cat-tag { display: inline-block; font: 600 10px/1.5 var(--mono); letter-spacing: .03em; color: var(--c); border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); background: color-mix(in srgb, var(--c) 12%, transparent); border-radius: 5px; padding: 0 5px; margin-right: 6px; vertical-align: 2px; white-space: nowrap; }
+.cat-pills .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; }

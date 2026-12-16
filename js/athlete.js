@@ -147,7 +147,8 @@ const Athlete = (() => {
     if (!metricas.some(([k]) => k === st.metrica)) st.metrica = 'parcial';
     const met = Logic.METRICAS[st.metrica];
     const desde = st.periodo === '4s' ? U.addDias(hoy, -28) : st.periodo === '3m' ? U.addDias(hoy, -91) : '0000';
-    const rs = delMedio.filter((r) => r.fecha >= desde && met.de(r) != null);
+    const delCat = Registro.delCat(delMedio, st.ses);
+    const rs = delCat.filter((r) => r.fecha >= desde && met.de(r) != null);
     const ult = rs[rs.length - 1], prev = rs[rs.length - 2];
     const best = rs.reduce((a, r) => (!a || (met.menorEsMejor ? met.de(r) < met.de(a) : met.de(r) > met.de(a)) ? r : a), null);
     const delta = ult && prev ? met.de(ult) - met.de(prev) : null;
@@ -159,13 +160,14 @@ const Athlete = (() => {
     main.innerHTML = `
       <div class="eyebrow">${esc(me.nombre)} · ${esc(Logic.nombresEquipos(me))}</div><h1>Mis datos</h1>
       <div class="mb">${Registro.toggleMedio(todos, st.ses)}</div>
+      <div class="mb">${Registro.chipsCategoria(todos, st.ses)}</div>
       <div class="row gap-s wrap mb">${metricas.map(([k, t]) => `<button class="pill ${st.metrica === k ? 'on' : ''}" style="border:1px solid var(--line2)" data-met="${k}">${t}</button>`).join('')}</div>
       <div class="card">
         <div class="row between"><b class="small">Evolución · ${met.corto}${st.metrica === 'parcial' ? ' /500m' : ''} <span class="muted">· ${enAgua ? 'agua' : st.ses.medio === 'ergo' ? 'ergómetro' : 'otros'}</span></b></div>
         <div class="pills mt-s">${[['4s', '4 sem'], ['3m', '3 m'], ['temp', 'Temp.']].map(([k, t]) => `<button class="pill ${st.periodo === k ? 'on solid' : ''}" data-per="${k}">${t}</button>`).join('')}</div>
         ${ult ? `<div class="row between top mt"><div><span class="big-num">${met.fmt(met.de(ult))}</span> <span class="small muted">${U.fechaCorta(ult.fecha)}</span></div>
           <div style="text-align:right">${delta !== null ? `<div class="mono small ${peor ? 'red' : 'green'}">${delta > 0 ? '+' : '−'}${st.metrica === 'parcial' ? Math.abs(delta).toFixed(1) + ' s' : met.fmt(Math.abs(delta))} vs ${U.fechaCorta(prev.fecha)}</div>` : ''}${best ? `<div class="xs muted">mejor ${met.fmt(met.de(best))} · ${U.fechaCorta(best.fecha)}</div>` : ''}</div></div>` : ''}
-        <div class="mt">${Charts.linea([{ nombre: 'Yo', color: enAgua ? '#3dd6d0' : '#6af28f', puntos: rs.map((r) => ({ fecha: r.fecha, y: met.de(r), txt: r.titulo, id: r.id })) }], { invertir: met.menorEsMejor, fmt: met.fmt, area: true, mejor: true, alto: 230, ancho: 380 })}</div>
+        <div class="mt">${Charts.linea(Registro.seriesCategoria(rs, met.de, (r) => r.titulo), { invertir: met.menorEsMejor, fmt: met.fmt, area: true, mejor: true, puntos: true, alto: 230, ancho: 380 })}</div>
         ${rs.length ? '<div class="xs muted mt-s">Tocá un punto del gráfico para ver el trabajo.</div>' : ''}
       </div>
       <div class="grid3 mt">
@@ -180,6 +182,7 @@ const Athlete = (() => {
       <div class="xs muted mt">El número de color compara el /500 con la vez anterior que hiciste el mismo trabajo.</div>`;
     U.on(main, 'click', '[data-medio]', (e, b) => { st.ses.medio = b.dataset.medio; vDatos(host); });
     U.on(main, 'click', '[data-met]', (e, b) => { st.metrica = b.dataset.met; vDatos(host); });
+    U.on(main, 'click', '[data-cat]', (e, b) => { st.ses.cat = b.dataset.cat; vDatos(host); });
     U.on(main, 'click', '[data-per]', (e, b) => { st.periodo = b.dataset.per; vDatos(host); });
     Registro.montarSesiones($('[data-sesiones]', main), todos, st.ses, (id) => detalleResultado(DB.get('resultados', id), () => vDatos(host)));
     Charts.alTocar(main, (id) => { const r = DB.get('resultados', id); if (r) detalleResultado(r, () => vDatos(host)); });

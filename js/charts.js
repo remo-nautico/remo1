@@ -58,7 +58,7 @@ const Charts = (() => {
         paths += `<path d="${d} L${fx(ord[ord.length - 1].fecha)},${base} L${fx(ord[0].fecha)},${base} Z" fill="url(#grd${si})"/>`;
       }
       paths += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${series.length > 1 ? 1.6 : 2.2}" class="ch-line" data-serie="${si}" stroke-linejoin="round"/>`;
-      if (series.length === 1 || ord.length < 25) {
+      if (series.length === 1 || ord.length < 25 || opts.puntos) {
         ord.forEach((p) => {
           paths += `<circle cx="${fx(p.fecha)}" cy="${fy(p.y)}" r="${series.length > 1 ? 2.2 : 3}" fill="${s.color}" class="ch-pt" data-serie="${si}"><title>${U.esc(s.nombre)} · ${U.fechaCorta(p.fecha)} · ${U.esc(p.txt || fmt(p.y))}</title></circle>`;
         });
