@@ -319,6 +319,10 @@
         <form data-f="zonas"><div class="zonas-grid">${['z1', 'z2', 'sprint'].map((k) => { const c = Logic.CATEGORIAS[k], z = Logic.zonasConfig()[k]; return `<div class="zona-fila"><span class="cat-tag" style="--c:${c.color}">${c.nombre}</span><span class="small muted grow">${c.desc}</span>
           <input class="input mono" type="number" inputmode="numeric" min="10" max="60" name="${k}_min" value="${z.min}" aria-label="${c.nombre} desde"><span class="muted">a</span><input class="input mono" type="number" inputmode="numeric" min="10" max="60" name="${k}_max" value="${z.max}" aria-label="${c.nombre} hasta"><span class="xs muted">spm</span></div>`; }).join('')}</div>
         <div class="row gap mt"><button class="btn primary">Guardar zonas</button><button type="button" class="btn ghost" data-zonas-def>Volver a los valores de fábrica</button></div></form></div>
+      <div class="card mt"><div class="eyebrow mb">Recalcular datos</div>
+        <p class="small muted" style="margin-top:0">Vuelve a calcular desde cero los totales de <b>todos los trabajos del club</b> (metros, tiempo, /500, vatios, paladas y pulso) a partir de sus series. Sirve si algún total quedó mal, por ejemplo una foto que sumó dos veces la fila del total. Solo se guardan los que cambian.</p>
+        <div class="row gap wrap"><button type="button" class="btn primary" data-recalcular>${ICON.calc} Recalcular totales</button><button type="button" class="btn" data-cat-auto>Volver todas las categorías a automática</button></div>
+        <div class="xs muted mt-s" data-recalc-estado></div></div>
       <div class="sect-title"><div><span class="eyebrow">Equipos</span> <span class="muted small">${eqs.length}</span></div><button class="btn sm" data-eq-nuevo>${ICON.plus} Nuevo equipo</button></div>
       <div class="card flush list">${eqs.map((q) => `<div class="list-item"><span class="dot round" style="background:${q.color};width:12px;height:12px"></span><div class="grow"><b>${esc(q.nombre)}</b><div class="xs muted">${Logic.deportistasDe(q.id).length} deportistas</div></div><button class="btn sm" data-eq="${q.id}">Editar</button></div>`).join('') || '<div class="list-item muted">Todavía no hay equipos.</div>'}</div>`;
     const guardar = async (patch, msg) => { try { await DB.guardarClub(patch); U.toast(msg, 'ok'); Coach.rerender(); } catch (err) { U.toast(err.message, 'error'); } };
@@ -341,6 +345,28 @@
       U.toast('Zonas guardadas', 'ok'); V.club(host);
     };
     U.on(main, 'click', '[data-zonas-def]', () => { DB.put('ajustes', { id: 'zonas', rangos: Logic.ZONAS_DEF }); U.toast('Zonas de fábrica', 'ok'); V.club(host); });
+    const estadoRec = $('[data-recalc-estado]', main);
+    const enLote = async (lista, boton, hecho) => {
+      boton.disabled = true;
+      try {
+        await DB.guardarLote('resultados', lista, (n, t) => { estadoRec.textContent = `Guardando ${n} de ${t}…`; });
+        estadoRec.textContent = hecho; U.toast(hecho, 'ok');
+      } catch (err) { estadoRec.textContent = ''; U.toast('No se pudo guardar: ' + err.message, 'error'); }
+      boton.disabled = false;
+    };
+    U.on(main, 'click', '[data-recalcular]', async (e, b) => {
+      const total = DB.all('resultados').length;
+      const cambios = Logic.recalcularTodos();
+      if (!cambios.length) { estadoRec.textContent = `Revisé ${total} trabajos: todos los totales están bien.`; U.toast('Todos los totales están bien', 'ok'); return; }
+      if (!(await U.confirmar(`Revisé ${total} trabajos y ${cambios.length} tienen totales distintos a lo que dan sus series. ¿Los corrijo?`, { ok: `Corregir ${cambios.length}` }))) return;
+      enLote(cambios, b, `Listo: se corrigieron ${cambios.length} de ${total} trabajos.`);
+    });
+    U.on(main, 'click', '[data-cat-auto]', async (e, b) => {
+      const manual = Logic.conCategoriaManual();
+      if (!manual.length) { estadoRec.textContent = 'Ningún trabajo tiene la categoría elegida a mano: ya están todas en automática.'; return; }
+      if (!(await U.confirmar(`${manual.length} trabajos tienen la categoría elegida a mano. ¿Los vuelvo a automática? (Se clasifican con las zonas de arriba.)`, { ok: 'Volver a automática', peligro: true }))) return;
+      enLote(manual.map((r) => ({ ...r, categoria: null })), b, `Listo: ${manual.length} trabajos volvieron a categoría automática.`);
+    });
     U.on(main, 'click', '[data-copiar]', () => { navigator.clipboard?.writeText(DB.club.codigo || ''); U.toast('Código copiado'); });
     U.on(main, 'click', '[data-eq-nuevo]', () => equipoModal(null));
     U.on(main, 'click', '[data-eq]', (e, b) => equipoModal(DB.get('equipos', b.dataset.eq)));

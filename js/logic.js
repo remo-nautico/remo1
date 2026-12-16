@@ -17,37 +17,65 @@ const Logic = (() => {
   const PLAZAS = { '1x': 1, '2x': 2, '2-': 2, '4x': 4, '4-': 4, '4+': 5, '8+': 9 };
 
   // Completa un resultado a partir de sus series: totales, parcial medio, vatios, etc.
+  // Arma los totales de un resultado a partir de sus series (se usa al guardar y al recalcular)
   function armarResultado(r) {
-    const series = (r.series || []).map((s) => {
-      const metros = s.metros != null && s.metros !== '' ? Number(s.metros) : null;
-      const tiempo = s.tiempo != null && s.tiempo !== '' ? Number(s.tiempo) : null;
-      const parcial = metros && tiempo ? U.parcialDe(metros, tiempo) : (s.parcial ? Number(s.parcial) : null);
+    const conVatios = r.tipo === 'ergo' || !r.tipo;
+    let series = (r.series || []).map((s) => {
+      let metros = s.metros != null && s.metros !== '' ? Number(s.metros) : null;
+      let tiempo = s.tiempo != null && s.tiempo !== '' ? Number(s.tiempo) : null;
+      let parcial = metros && tiempo ? U.parcialDe(metros, tiempo) : (s.parcial ? Number(s.parcial) : null);
+      // Completar lo que falta con el /500: metros + /500 → tiempo · tiempo + /500 → metros
+      if (parcial && metros && !tiempo) tiempo = +((parcial * metros) / 500).toFixed(1);
+      if (parcial && tiempo && !metros) metros = Math.round((tiempo * 500) / parcial);
       return {
-        metros, tiempo, parcial: parcial ? +parcial.toFixed(1) : null,
+        metros: metros || null, tiempo: tiempo || null, parcial: parcial ? +parcial.toFixed(1) : null,
         spm: s.spm ? Number(s.spm) : null, ppm: s.ppm ? Number(s.ppm) : null,
-        vatios: parcial ? U.vatiosDeParcial(parcial) : (s.vatios ? Number(s.vatios) : null),
+        vatios: conVatios ? (parcial ? U.vatiosDeParcial(parcial) : (s.vatios ? Number(s.vatios) : null)) : null,
       };
-    });
+    }).filter((s) => s.metros || s.tiempo || s.parcial || s.spm || s.ppm);
+    // Si una fila es el total de las demás (pasa con las fotos), se saca para no contar doble
+    if (series.length >= 3) {
+      const igual = (a, b) => a && b && Math.abs(a - b) <= Math.max(2, b * 0.01);
+      const esTotal = (k) => { const resto = series.filter((_, i) => i !== k); return igual(series[k].metros, resto.reduce((a, x) => a + (x.metros || 0), 0)) && igual(series[k].tiempo, resto.reduce((a, x) => a + (x.tiempo || 0), 0)); };
+      if (esTotal(0)) series = series.slice(1);
+      else if (esTotal(series.length - 1)) series = series.slice(0, -1);
+    }
     const conMT = series.filter((s) => s.metros && s.tiempo);
-    const metros = r.metros != null && r.metros !== '' && !series.length ? Number(r.metros) : series.reduce((a, s) => a + (s.metros || 0), 0) || (r.metros ? Number(r.metros) : null);
-    const tiempo = series.length ? series.reduce((a, s) => a + (s.tiempo || 0), 0) || null : (r.tiempo ? Number(r.tiempo) : null);
+    const sumM = series.reduce((a, s) => a + (s.metros || 0), 0);
+    const sumT = series.reduce((a, s) => a + (s.tiempo || 0), 0);
+    const metros = series.length ? sumM || (r.metros ? Number(r.metros) : null) : (r.metros != null && r.metros !== '' ? Number(r.metros) : null);
+    const tiempo = series.length ? sumT || (!sumM && r.tiempo ? Number(r.tiempo) : null) : (r.tiempo ? Number(r.tiempo) : null);
     let parcial = null;
     if (conMT.length) parcial = U.parcialDe(conMT.reduce((a, s) => a + s.metros, 0), conMT.reduce((a, s) => a + s.tiempo, 0));
     else if (metros && tiempo) parcial = U.parcialDe(metros, tiempo);
-    else if (r.parcial) parcial = Number(r.parcial);
+    else { const ps = series.map((s) => s.parcial).filter(Boolean); parcial = ps.length ? U.promedio(ps) : (r.parcial ? Number(r.parcial) : null); }
     const spm = U.promedio(series.map((s) => s.spm)) ?? (r.spm ? Number(r.spm) : null);
     const ppm = U.promedio(series.map((s) => s.ppm)) ?? (r.ppm ? Number(r.ppm) : null);
     return {
       ...r,
       series,
       metros: metros || null,
-      tiempo: tiempo || null,
+      tiempo: tiempo ? +Number(tiempo).toFixed(1) : null,
       parcial: parcial ? +parcial.toFixed(1) : null,
-      vatios: parcial ? U.vatiosDeParcial(parcial) : null,
+      vatios: conVatios && parcial ? U.vatiosDeParcial(parcial) : null,
       spm: spm ? Math.round(spm) : null,
       ppm: ppm ? Math.round(ppm) : null,
     };
   }
+
+  // Vuelve a calcular los totales de todos los resultados. Devuelve los que cambiaron.
+  // (los redondeos de una décima no cuentan como cambio)
+  function recalcularTodos() {
+    const cerca = (a, b, tol) => (a == null && b == null) || (a != null && b != null && Math.abs(Number(a) - Number(b)) <= tol);
+    const igual = (x, y) => cerca(x.metros, y.metros, 1) && cerca(x.tiempo, y.tiempo, 0.6) && cerca(x.parcial, y.parcial, 0.25) && cerca(x.vatios, y.vatios, 3) && cerca(x.spm, y.spm, 1) && cerca(x.ppm, y.ppm, 1);
+    return DB.all('resultados').map((r) => [r, armarResultado(r)]).filter(([a, b]) => {
+      const sa = a.series || [], sb = b.series || [];
+      return !igual(a, b) || sa.length !== sb.length || sa.some((x, i) => !igual(x, sb[i]));
+    }).map(([, b]) => b);
+  }
+  // Cuántos resultados tienen la categoría elegida a mano
+  const conCategoriaManual = () => DB.where('resultados', (r) => r.categoria);
+
 
   /* ---------- Consultas frecuentes ---------- */
   const equipo = (id) => DB.get('equipos', id);
@@ -310,7 +338,7 @@ const Logic = (() => {
 
   return {
     TIPOS, ANOTA, MODALIDADES, CLASES, PLAZAS, esShell, METRICAS,
-    armarResultado, equipo, equipos, equiposDe, enEquipo, nombresEquipos, conEquipos, equiposEntreno, entrenoDeEquipo, eqDeEntreno, deportistasDe, entrenosDia, entrenosRango, resultadoDe, resultadosDep,
+    armarResultado, recalcularTodos, conCategoriaManual, equipo, equipos, equiposDe, enEquipo, nombresEquipos, conEquipos, equiposEntreno, entrenoDeEquipo, eqDeEntreno, deportistasDe, entrenosDia, entrenosRango, resultadoDe, resultadosDep,
     eventosOrden, eventosDe, topEntreno, anotaronEntreno, RANK_METRICAS, RANK_PERIODOS, tablaRanking, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, nombreBote, mejores, metrosMes, colorEquipo, nombreDep, CATEGORIAS, categoriaDe, categoriaAuto, infoCategoria, es2000, tiempo2000, ZONAS_DEF, zonasConfig, zonaPorRitmo, rangoTxt,
   };
 })();
