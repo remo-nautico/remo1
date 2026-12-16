@@ -57,7 +57,7 @@ const DB = (() => {
     // Registros: se piden por páginas de 1000
     let desde = 0;
     for (;;) {
-      const { data, error } = await c.from('registros').select('coleccion,id,data').eq('club_id', mem.club_id).range(desde, desde + 999);
+      const { data, error } = await c.from('registros').select('coleccion,id,data').eq('club_id', mem.club_id).order('coleccion').order('id').range(desde, desde + 999);
       if (error) throw traducirError(error);
       data.forEach((r) => { if (cache[r.coleccion]) cache[r.coleccion].set(r.id, { ...r.data, id: r.id }); });
       if (data.length < 1000) break;

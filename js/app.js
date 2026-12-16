@@ -101,7 +101,20 @@ const App = (() => {
     $('[data-out]', root()).onclick = logout;
   }
 
+  // Versión de la app: tiene que coincidir con version.json y con los ?v= de index.html.
+  // Si en el servidor hay una más nueva, se recarga con la URL cambiada para saltear el caché.
+  const VERSION = '26';
+  function buscarVersionNueva() {
+    fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((v) => {
+      if (!v || !v.v || v.v === VERSION || sessionStorage.getItem('remo-v') === v.v) return;
+      if (document.querySelector('.modal-bg')) return; // no cortar algo que está cargando
+      sessionStorage.setItem('remo-v', v.v);
+      location.replace(location.pathname + '?v=' + encodeURIComponent(v.v) + location.hash);
+    }).catch(() => {});
+  }
+
   async function iniciar() {
+    buscarVersionNueva();
     root().innerHTML = '<div style="min-height:100vh;display:grid;place-items:center"><span class="spinner" style="width:28px;height:28px"></span></div>';
     try { await DB.init(); }
     catch (e) { U.toast(e.message, 'error'); }
@@ -110,6 +123,7 @@ const App = (() => {
     // Al volver a la app, recargar datos de Supabase (lo que anotaron otros)
     let ultima = Date.now();
     document.addEventListener('visibilitychange', async () => {
+      if (document.visibilityState === 'visible') buscarVersionNueva();
       if (document.visibilityState !== 'visible' || !DB.session || DB.session.modo !== 'supabase') return;
       if (Date.now() - ultima < 30000 || document.querySelector('.modal-bg')) return;
       ultima = Date.now();
