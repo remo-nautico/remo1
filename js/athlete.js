@@ -5,7 +5,7 @@
    ============================================================ */
 const Athlete = (() => {
   const { esc, $, $$ } = U;
-  const st = { semana: U.lunes(U.hoy()), dia: U.hoy(), metrica: 'parcial', periodo: 'temp', tbModo: 'entreno', tbEnt: '', tbRk: '' };
+  const st = { semana: U.lunes(U.hoy()), dia: U.hoy(), metrica: 'parcial', periodo: 'temp', tbModo: 'entreno', tbEnt: '', tbRk: '', listaTipo: '' };
   let flow = null; // estado del registro en curso
 
   const yo = () => DB.get('deportistas', DB.session.userId) || { id: DB.session.userId, nombre: DB.session.nombre, equipoId: null };
@@ -233,7 +233,12 @@ const Athlete = (() => {
     const delta = ult && prev ? met.de(ult) - met.de(prev) : null;
     const peor = delta !== null && (met.menorEsMejor ? delta > 0 : delta < 0);
     const m = Logic.mejores(me.id);
-    const ultimas = [...todos].reverse().slice(0, 6);
+    // Todos mis entrenamientos, del más nuevo al más viejo, agrupados por mes
+    const tiposUsados = [...new Set(todos.map((r) => r.tipo).filter(Boolean))];
+    if (st.listaTipo && !tiposUsados.includes(st.listaTipo)) st.listaTipo = '';
+    const lista = [...todos].reverse().filter((r) => !st.listaTipo || r.tipo === st.listaTipo);
+    const porMes = [];
+    lista.forEach((r) => { const k = r.fecha.slice(0, 7); const g = porMes[porMes.length - 1]; if (g && g.k === k) g.rs.push(r); else porMes.push({ k, rs: [r] }); });
     main.innerHTML = `
       <div class="eyebrow">${esc(me.nombre)} · ${esc(Logic.nombresEquipos(me))}</div><h1>Mis datos</h1>
       <div class="row gap-s wrap mb">${[['parcial', 'Parcial /500m'], ['vatios', 'Vatios'], ['ppm', 'Pulso'], ['metros', 'Metros']].map(([k, t]) => `<button class="pill ${st.metrica === k ? 'on' : ''}" style="border:1px solid var(--line2)" data-met="${k}">${t}</button>`).join('')}</div>
@@ -250,15 +255,22 @@ const Athlete = (() => {
         <div class="kpi c"><div class="lbl" style="font-size:9.5px">Mejor /500</div><div class="v">${m.mejorParcial ? U.fmtTiempo(m.mejorParcial) : '—'}</div><div class="s">${m.mejorParcialRes ? 'sesión ' + U.fechaCorta(m.mejorParcialRes.fecha) : ''}</div></div>
         <div class="kpi p"><div class="lbl" style="font-size:9.5px">Metros mes</div><div class="v">${U.fmtKm(Logic.metrosMes(me.id))}</div><div class="s">${U.MESES[new Date().getMonth()]}</div></div>
       </div>
-      <div class="row between mt-l"><h2>Últimas ${ultimas.length} sesiones</h2><span class="xs muted">Δ vs. sesión anterior</span></div>
-      <div class="mt-s">${ultimas.map((r, i) => {
-        const ant = todos.filter((x) => x.titulo === r.titulo && x.fecha < r.fecha && x.parcial).slice(-1)[0];
-        const d = ant && r.parcial ? r.parcial - ant.parcial : null;
-        return `<div class="sess-row" data-res="${r.id}"><span class="i">${i + 1}</span><div class="grow"><b>${esc(r.titulo)}</b><div class="xs muted">${U.fechaCorta(r.fecha)} · ${U.fmtMetros(r.metros)} m${r.fuente === 'foto' ? ' · 📷' : ''}</div></div>
+      <div class="row between mt-l"><h2>Mis entrenamientos</h2><span class="tag">${lista.length}</span></div><div class="xs muted">Todos tus trabajos. El número de color compara el /500 con la vez anterior que hiciste el mismo trabajo.</div>
+      ${tiposUsados.length > 1 ? `<div class="pills mt-s">${[['', 'Todos'], ...tiposUsados.map((t) => [t, (Logic.TIPOS[t] || {}).nombre || t])].map(([k, t]) => `<button class="pill ${st.listaTipo === k ? 'on solid' : ''}" data-lt="${k}">${esc(t)}</button>`).join('')}</div>` : ''}
+      <div class="mt-s">${porMes.map((g) => {
+        const [y, m] = g.k.split('-').map(Number);
+        const mts = g.rs.reduce((a, r) => a + (r.metros || 0), 0);
+        return `<div class="row between mt mb-s"><span class="eyebrow">${U.mesTitulo(y, m - 1)}</span><span class="xs muted">${g.rs.length} ${g.rs.length === 1 ? 'sesión' : 'sesiones'}${mts ? ' · ' + U.fmtKm(mts) : ''}</span></div>` + g.rs.map((r) => {
+          const ant = todos.filter((x) => x.titulo === r.titulo && x.id !== r.id && (x.fecha < r.fecha || (x.fecha === r.fecha && (x.creado || '') < (r.creado || ''))) && x.parcial).slice(-1)[0];
+          const d = ant && r.parcial ? r.parcial - ant.parcial : null;
+          const tp = Logic.TIPOS[r.tipo];
+          return `<div class="sess-row" data-res="${r.id}"><span class="i" style="width:auto;min-width:22px">${U.parse(r.fecha).getDate()}</span><div class="grow"><b>${esc(r.titulo || 'Sesión')}</b><div class="xs muted">${tp ? tp.nombre + ' · ' : ''}${r.metros ? Math.round(r.metros).toLocaleString('es-AR') + ' m' : ''}${r.tiempo ? ' · ' + U.fmtTiempo(r.tiempo) : ''}${r.fuente === 'foto' ? ' · 📷' : r.fuente === 'ergo' ? ' · 📶' : ''}</div></div>
           <div style="text-align:right"><div class="mono">${U.fmtTiempo(r.parcial)}</div>${d !== null ? `<div class="xs mono ${d > 0 ? 'red' : 'green'}">${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(1)}</div>` : ''}</div></div>`;
-      }).join('') || '<div class="empty small">Todavía no anotaste sesiones. Tocá <b>Ergo</b> abajo.</div>'}</div>`;
+        }).join('');
+      }).join('') || `<div class="empty small">${st.listaTipo ? 'No hay entrenamientos de este tipo.' : 'Todavía no anotaste sesiones. Tocá <b>Ergo</b> abajo.'}</div>`}</div>`;
     U.on(main, 'click', '[data-met]', (e, b) => { st.metrica = b.dataset.met; vDatos(host); });
     U.on(main, 'click', '[data-per]', (e, b) => { st.periodo = b.dataset.per; vDatos(host); });
+    U.on(main, 'click', '[data-lt]', (e, b) => { st.listaTipo = b.dataset.lt; vDatos(host); });
     U.on(main, 'click', '[data-res]', (e, b) => detalleResultado(DB.get('resultados', b.dataset.res), () => vDatos(host)));
     Charts.alTocar(main, (id) => { const r = DB.get('resultados', id); if (r) detalleResultado(r, () => vDatos(host)); });
   }
