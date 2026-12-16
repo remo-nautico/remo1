@@ -110,7 +110,7 @@ const Logic = (() => {
   function topEntreno(e, n = 3) {
     const rs = DB.where('resultados', (r) => r.entrenoId === e.id);
     const porParcial = rs.some((r) => r.parcial);
-    const lista = rs.filter((r) => (porParcial ? r.parcial : r.metros))
+    const lista = rs.filter((r) => !r.incompleto && (porParcial ? r.parcial : r.metros))
       .sort((a, b) => (porParcial ? a.parcial - b.parcial : b.metros - a.metros))
       .slice(0, n)
       .map((r) => ({ d: DB.get('deportistas', r.deportistaId) || { id: r.deportistaId, nombre: '—' }, r, v: porParcial ? `${U.fmtTiempo(r.parcial)} /500` : `${U.fmtMetros(r.metros)} m` }));
@@ -207,7 +207,7 @@ const Logic = (() => {
   // parciales con metros acumulados (500, 1000, 1500, 2000); una fila de total + sus parciales;
   // y filas que solo traen el /500 (el tiempo se calcula).
   function tiempo2000(r) {
-    if (!r || r.tipo !== 'ergo') return null;
+    if (!r || r.tipo !== 'ergo' || r.incompleto) return null;
     const t = sinAc(r.titulo);
     // Si el título habla de intervalos, descansos o minutos, no es un 2000 (aunque sume 2000 m)
     if (intervalos(r.titulo) || /\d\s*['’]|\br\s*\d|c\s*\/|\brec\b|pausa|descanso/.test(t)) return null;
@@ -238,7 +238,8 @@ const Logic = (() => {
   const es2000 = (r) => tiempo2000(r) != null;
 
   function mejores(depId) {
-    const rs = resultadosDep(depId).filter((r) => r.tipo === 'ergo');
+    // Los trabajos no terminados no cuentan para las marcas
+    const rs = resultadosDep(depId).filter((r) => r.tipo === 'ergo' && !r.incompleto);
     let mejorParcial = null, mejor2000 = null, mejorParcialRes = null, mejor2000Res = null;
     rs.forEach((r) => {
       (r.series || []).forEach((s) => {
@@ -279,7 +280,7 @@ const Logic = (() => {
     const rs = resultadosDep(depId).filter((r) => r.fecha >= desde && r.fecha <= hoy);
     if (met === 'metros') { const m = rs.reduce((a, r) => a + (r.metros || 0), 0); return m || null; }
     if (met === 'sesiones') return rs.length || null;
-    if (met === 'parcial') { const ps = rs.filter((r) => r.tipo === 'ergo').flatMap((r) => (r.series || []).map((x) => x.parcial)).filter(Boolean); return ps.length ? Math.min(...ps) : null; }
+    if (met === 'parcial') { const ps = rs.filter((r) => r.tipo === 'ergo' && !r.incompleto).flatMap((r) => (r.series || []).map((x) => x.parcial)).filter(Boolean); return ps.length ? Math.min(...ps) : null; }
     if (met === 't2000') { const ts = rs.map(tiempo2000).filter(Boolean); return ts.length ? Math.min(...ts) : null; }
     return null;
   }

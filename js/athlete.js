@@ -183,6 +183,7 @@ const Athlete = (() => {
     U.on(main, 'click', '[data-medio]', (e, b) => { st.ses.medio = b.dataset.medio; vDatos(host); });
     U.on(main, 'click', '[data-met]', (e, b) => { st.metrica = b.dataset.met; vDatos(host); });
     U.on(main, 'click', '[data-cat]', (e, b) => { st.ses.cat = b.dataset.cat; vDatos(host); });
+    U.on(main, 'click', '[data-inc]', () => { st.ses.inc = !st.ses.inc; vDatos(host); });
     U.on(main, 'click', '[data-per]', (e, b) => { st.periodo = b.dataset.per; vDatos(host); });
     Registro.montarSesiones($('[data-sesiones]', main), todos, st.ses, (id) => detalleResultado(DB.get('resultados', id), () => vDatos(host)));
     Charts.alTocar(main, (id) => { const r = DB.get('resultados', id); if (r) detalleResultado(r, () => vDatos(host)); });
