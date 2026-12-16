@@ -159,6 +159,7 @@ const Athlete = (() => {
     const metrosMes = delMedio.filter((r) => r.fecha.startsWith(mesAct)).reduce((a, r) => a + (r.metros || 0), 0);
     main.innerHTML = `
       <div class="eyebrow">${esc(me.nombre)} · ${esc(Logic.nombresEquipos(me))}</div><h1>Mis datos</h1>
+      ${Wrapped.bannerHTML(me.id) ? `<div class="mb">${Wrapped.bannerHTML(me.id)}</div>` : ''}
       <div class="mb">${Registro.toggleMedio(todos, st.ses)}</div>
       <div class="mb">${Registro.chipsCategoria(todos, st.ses)}</div>
       <div class="row gap-s wrap mb">${metricas.map(([k, t]) => `<button class="pill ${st.metrica === k ? 'on' : ''}" style="border:1px solid var(--line2)" data-met="${k}">${t}</button>`).join('')}</div>
@@ -693,6 +694,7 @@ const Athlete = (() => {
     main.innerHTML = `
       <div class="row gap-l mt"><span class="avatar lg" style="width:60px;height:60px;font-size:20px">${U.iniciales(me.nombre)}</span><div><h2>${esc(me.nombre)}</h2><div class="small muted">${esc(Logic.nombresEquipos(me) || 'Sin equipo')} · ${esc(DB.club.nombre)}</div></div></div>
       <div class="grid3 mt"><div class="kpi"><div class="lbl" style="font-size:9.5px">Mejor /500</div><div class="v">${(() => { const m = Logic.mejores(me.id); return m.mejorParcial ? U.fmtTiempo(m.mejorParcial) : '—'; })()}</div></div><div class="kpi"><div class="lbl" style="font-size:9.5px">Sesiones</div><div class="v">${Logic.resultadosDep(me.id).length}</div></div><div class="kpi"><div class="lbl" style="font-size:9.5px">Metros total</div><div class="v">${U.fmtKm(total)}</div></div></div>
+      ${Wrapped.bannerHTML(me.id) ? `<div class="mt">${Wrapped.bannerHTML(me.id)}</div>` : ''}
       <div class="card flush list mt">
         <a class="list-item click" href="#/perfil/barcos" style="color:var(--text)">${ICON.boat}<span class="grow">Barcos del club</span><span class="dim">${ICON.right}</span></a>
         <div class="list-item click" data-inc>${ICON.alert}<span class="grow">Reportar una incidencia</span><span class="dim">${ICON.right}</span></div>

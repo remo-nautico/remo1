@@ -586,3 +586,67 @@ select.sel-no { border-color: rgba(255, 107, 94, .7); color: var(--red); }
 .zona-fila { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .zona-fila .cat-tag { min-width: 58px; text-align: center; }
 .zona-fila input { width: 72px; text-align: center; }
+
+/* ---------- Tu temporada (resumen del año en historias) ---------- */
+.wr-banner { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 14px 16px; border-radius: var(--r); border: 1px solid rgba(106, 242, 143, .35); background: linear-gradient(120deg, rgba(106, 242, 143, .16), rgba(180, 140, 255, .14) 60%, rgba(61, 214, 208, .12)); color: var(--text); }
+.wr-banner b { display: block; font-size: 16px; }
+.wr-banner .xs { display: block; margin-top: 2px; }
+.wr-banner-i { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--green); color: #06210f; flex-shrink: 0; }
+.wr-banner-i svg { width: 22px; height: 22px; }
+.wr { position: fixed; inset: 0; z-index: 200; background: rgba(0, 0, 0, .85); display: flex; align-items: center; justify-content: center; }
+.wr-box { position: relative; width: 100%; height: 100%; max-width: 440px; max-height: 900px; overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: manipulation; transition: background .4s; }
+@media (min-width: 600px) { .wr-box { height: min(92vh, 860px); border-radius: 22px; border: 1px solid var(--line2); } }
+.wr-prog { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; gap: 4px; z-index: 3; padding-top: env(safe-area-inset-top); }
+.wr-prog i { flex: 1; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, .22); overflow: hidden; }
+.wr-prog b { display: block; height: 100%; width: 0; background: #fff; }
+.wr-x { position: absolute; top: calc(24px + env(safe-area-inset-top)); right: 10px; z-index: 4; background: rgba(0, 0, 0, .3); border: 0; border-radius: 50%; width: 38px; height: 38px; display: grid; place-items: center; color: #fff; }
+.wr-x svg { width: 20px; height: 20px; }
+.wr-stage { position: absolute; inset: 0; }
+.wr-slide { position: absolute; inset: 0; display: flex; flex-direction: column; padding: calc(70px + env(safe-area-inset-top)) 28px calc(28px + env(safe-area-inset-bottom)); animation: wrIn .45s ease-out; }
+@keyframes wrIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.wr-top { margin-bottom: auto; }
+.wr-mid { margin: auto 0; display: flex; flex-direction: column; gap: 10px; }
+.wr-k { font-family: var(--mono); font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.wr-huge { font-size: clamp(56px, 19vw, 92px); font-weight: 700; line-height: .95; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.wr-huge small { font-size: .32em; font-weight: 500; letter-spacing: 0; color: var(--text); }
+.wr-big { font-size: clamp(38px, 12vw, 56px); font-weight: 700; line-height: 1; letter-spacing: -.02em; }
+.wr-mid2 { font-size: 24px; font-weight: 600; line-height: 1.15; }
+.wr-name { font-size: 28px; font-weight: 600; }
+.wr-p { margin: 0; font-size: 17px; line-height: 1.4; color: #cfd6de; }
+.wr-p b { color: var(--text); }
+.wr-hint { margin-top: auto; text-align: right; font-size: 13px; color: var(--muted); }
+.wr-anios { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+.wr-anios button { border: 1px solid var(--line2); background: rgba(0, 0, 0, .25); border-radius: 99px; padding: 6px 14px; font-family: var(--mono); font-size: 13px; }
+.wr-anios button.on { background: var(--green); color: #06210f; border-color: var(--green); }
+.wr-split { display: flex; height: 14px; border-radius: 8px; overflow: hidden; gap: 2px; margin-top: 10px; }
+.wr-split .a { background: var(--cyan); }
+.wr-split .e { background: var(--purple); }
+.wr-leg { display: flex; gap: 18px; font-size: 14px; color: #cfd6de; }
+.wr-leg i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+.wr-leg i.a { background: var(--cyan); }
+.wr-leg i.e { background: var(--purple); }
+.wr-bars12 { display: flex; align-items: flex-end; gap: 6px; height: 160px; margin-top: 16px; }
+.wr-bars12 > div { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; }
+.wr-bars12 i { width: 100%; border-radius: 4px 4px 2px 2px; background: rgba(255, 255, 255, .18); animation: wrUp .8s ease-out; transform-origin: bottom; }
+.wr-bars12 i.on { background: var(--amber); }
+.wr-bars12 span { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+@keyframes wrUp { from { transform: scaleY(0); } to { transform: none; } }
+.wr-zonas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; margin-top: 8px; }
+.wr-zonas > div { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.wr-zonas i { width: 10px; height: 10px; border-radius: 3px; }
+.wr-zonas span { flex: 1; }
+.wr-zonas small { color: var(--muted); font-family: var(--mono); font-size: 11px; }
+.wr-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 14px 0; border-bottom: 1px solid rgba(255, 255, 255, .1); }
+.wr-row span { color: var(--muted); font-size: 14px; }
+.wr-row b { font-size: 38px; grid-row: span 2; align-self: center; }
+.wr-row small { font-size: 12px; color: var(--muted); }
+.wr-sep { height: 1px; background: rgba(255, 255, 255, .12); margin: 14px 0 6px; }
+.wr-card { border: 1px solid rgba(255, 255, 255, .14); background: rgba(8, 11, 16, .55); border-radius: 18px; padding: 22px; }
+.wr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.wr-grid > div { background: rgba(255, 255, 255, .05); border-radius: 12px; padding: 10px 12px; }
+.wr-grid span { display: block; font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.wr-grid b { font-family: var(--mono); font-size: 22px; }
+.wr-perfil { margin-top: 14px; font-size: 22px; font-weight: 700; color: var(--c); }
+.wr-acc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.wr-acc .btn { flex: 1; justify-content: center; }
+@media (prefers-reduced-motion: reduce) { .wr-slide, .wr-bars12 i { animation: none; } }
