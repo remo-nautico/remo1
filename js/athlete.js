@@ -5,7 +5,7 @@
    ============================================================ */
 const Athlete = (() => {
   const { esc, $, $$ } = U;
-  const st = { semana: U.lunes(U.hoy()), dia: U.hoy(), metrica: 'parcial', periodo: 'temp', tbModo: 'entreno', tbEnt: '', tbRk: '', listaTipo: '' };
+  const st = { semana: U.lunes(U.hoy()), dia: U.hoy(), metrica: 'parcial', periodo: 'temp', tbModo: 'entreno', tbEnt: '', tbRk: '', ses: { medio: 'ergo' } };
   let flow = null; // estado del registro en curso
 
   const yo = () => DB.get('deportistas', DB.session.userId) || { id: DB.session.userId, nombre: DB.session.nombre, equipoId: null };
@@ -33,57 +33,6 @@ const Athlete = (() => {
     window.scrollTo(0, 0);
     const me = yo();
     ({ semana: vSemana, datos: vDatos, ergo: vErgo, tabla: vTabla, perfil: vPerfil })[tab](host, a);
-    revisarAlerta();
-  }
-
-  /* ---------------- Alerta de asistencia ---------------- */
-  const LS_POSPUESTA = 'remo-alerta-pospuesta';
-  let relojAlerta = null;
-  function revisarAlerta() {
-    if (!relojAlerta) relojAlerta = setInterval(() => { if (DB.session && DB.session.rol === 'deportista' && document.visibilityState === 'visible') revisarAlerta(); }, 5 * 60 * 1000);
-    if (document.querySelector('.modal-bg') || (flow && location.hash.startsWith('#/ergo'))) return;
-    const me = yo();
-    const pend = Logic.pendientesAlerta(me);
-    if (!pend.length) return;
-    // "Más tarde" la pospone una hora, salvo que el entrenador mande una alerta nueva
-    const pos = Number(localStorage.getItem(LS_POSPUESTA) || 0);
-    const fechas = new Set(pend.map((e) => e.fecha));
-    const nueva = Logic.alertasActivas().some((a) => fechas.has(a.fecha) && true && Date.parse(a.creado || 0) > pos);
-    if (Date.now() - pos < 60 * 60 * 1000 && !nueva) return;
-    alertaModal(pend, me);
-  }
-  function alertaModal(pend, me) {
-    const hoy = U.hoy(), man = U.addDias(hoy, 1);
-    const dia = (f) => (f === hoy ? 'Hoy' : f === man ? 'Mañana' : `${U.DIAS[U.diaSemana(f)]} ${U.parse(f).getDate()}`);
-    const soloManana = pend.every((e) => e.fecha === man);
-    const tarjeta = (e) => `<div class="card tight mb-s" data-al="${e.id}">
-        <div><b>${dia(e.fecha)} · ${esc(e.hora || '')}</b><div class="small muted">${esc(e.titulo)}</div></div>
-        <div data-preg><div class="att-btns" style="margin:12px 0 0"><button type="button" data-r="voy">${ICON.check} Voy</button><button type="button" data-r="no">✕ No voy</button></div>
-        <div class="hidden mt-s" data-motivo><input class="input" placeholder="¿Por qué no venís? (opcional)"><button type="button" class="btn primary block mt-s" data-r="no2">Avisar que no voy</button></div></div>
-      </div>`;
-    let respondidos = 0;
-    U.modal({
-      titulo: soloManana ? '¿Venís mañana?' : '¿Venís a entrenar?', sub: 'Alerta de asistencia', ancho: 440,
-      html: `<div class="small muted mb">Tu entrenador quiere saber quién va para organizar el entreno.</div>${pend.map(tarjeta).join('')}<button type="button" class="btn block mt-s" data-luego>Más tarde</button>`,
-      onMount: (el, close) => {
-        const listo = (card, txt, cls) => {
-          $('[data-preg]', card).innerHTML = `<div class="mt-s ${cls}"><b>${txt}</b></div>`;
-          if (++respondidos === pend.length) setTimeout(() => { close(); U.toast('¡Gracias por avisar!', 'ok'); }, 700);
-        };
-        U.on(el, 'click', '[data-r]', (ev, b) => {
-          const card = b.closest('[data-al]');
-          const e = pend.find((x) => x.id === card.dataset.al);
-          if (b.dataset.r === 'voy') { Logic.setAsist(e.id, me.id, { respuesta: 'voy', motivo: '', porEntrenador: false }); listo(card, `${ICON.check} Vas · ¡te esperamos!`, 'green'); }
-          else if (b.dataset.r === 'no') { $('[data-motivo]', card).classList.remove('hidden'); $('input', card).focus(); }
-          else { Logic.setAsist(e.id, me.id, { respuesta: 'no', motivo: $('input', card).value.trim(), porEntrenador: false }); listo(card, '✕ Avisaste que no vas', 'red'); }
-        });
-        $('[data-luego]', el).onclick = close;
-      },
-      onClose: () => {
-        if (respondidos < pend.length) localStorage.setItem(LS_POSPUESTA, String(Date.now()));
-        if (location.hash.startsWith('#/semana')) App.route();
-      },
-    });
   }
 
   /* ---------------- Semana ---------------- */
@@ -103,21 +52,6 @@ const Athlete = (() => {
     const proxEv = Logic.eventosDe().filter((x) => (x.fechaFin || x.fecha) >= hoy).slice(0, 2);
     const esEstaSemana = sem.includes(hoy);
 
-    let asistHTML = '';
-    if (e) {
-      const a = Logic.asist(e.id, me.id);
-      const puede = Logic.puedeContestar(e);
-      const diaTxt = st.dia === hoy ? 'hoy' : U.DIAS[U.diaSemana(st.dia)].toLowerCase();
-      if (puede) {
-        asistHTML = `<div class="card att-card"><div class="eyebrow">Asistencia</div><h2>¿Venís ${diaTxt}?</h2><div class="small muted">${U.DIAS[U.diaSemana(e.fecha)]} ${U.parse(e.fecha).getDate()} · ${esc(e.hora)}${e.horaFin ? '–' + esc(e.horaFin) : ''}</div>
-          <div class="att-btns"><button class="${a && a.respuesta === 'voy' ? 'si' : ''}" data-resp="voy">${ICON.check} Voy</button><button class="${a && a.respuesta === 'no' ? 'no' : ''}" data-resp="no">✕ No voy</button></div>
-          ${a && a.respuesta === 'no' && a.motivo ? `<div class="small muted mb-s">Motivo: ${esc(a.motivo)}</div>` : ''}
-          <div class="xs muted">Contestá hasta las ${esc(e.hora)}, que es cuando empieza, para que el entrenador cuente con vos.</div></div>`;
-      } else {
-        const p = Logic.vino(e, me.id);
-        asistHTML = `<div class="card tight row gap"><span class="${p === true ? 'green' : p === false ? 'red' : 'muted'}">${p === true ? ICON.check : p === false ? ICON.x : ICON.clock}</span><div class="grow small">${p === true ? 'Mandaste el trabajo de este entreno' : p === false ? 'No mandaste el trabajo de este entreno' : a && a.respuesta === 'voy' ? 'Dijiste que ibas · lista sin pasar' : 'El plazo para contestar ya pasó'}</div></div>`;
-      }
-    }
     const res = e ? Logic.resultadoDe(e.id, me.id) : null;
     main.innerHTML = `
       <div class="hero-week">
@@ -132,7 +66,6 @@ const Athlete = (() => {
       }).join('')}</div>
       <div class="row gap-l xs muted mt-s"><span>— Entreno</span><span class="amber">— Test</span><span class="red">■ Competición</span></div>
       <div class="col gap mt">
-        ${asistHTML}
         ${e ? `<div class="work-card" data-detalle="${e.id}" style="cursor:pointer">
           <div class="row between"><span class="eyebrow">${st.dia === hoy ? 'Hoy' : U.DIAS[U.diaSemana(st.dia)]} · ${U.DIAS[U.diaSemana(e.fecha)]} ${U.parse(e.fecha).getDate()} · ${esc(Logic.eqDeEntreno(e).nombre)}</span><span class="tag">${(Logic.TIPOS[e.tipo] || {}).corto || ''}</span></div>
           <div class="row between"><div class="t">${esc(e.titulo)}</div>${e.bloques && e.bloques.length ? `<span class="mono small muted">${U.fmtMetros(U.metrosEstimados(e.bloques))} m</span>` : ''}</div>
@@ -150,17 +83,8 @@ const Athlete = (() => {
     U.on(main, 'click', '[data-dia]', (ev, b) => { st.dia = b.dataset.dia; vSemana(host); });
     U.on(main, 'click', '[data-go]', (ev, b) => { location.hash = b.dataset.go; });
     U.on(main, 'click', '[data-detalle]', (ev, b) => { if (ev.target.closest('[data-go], button')) return; detalleEntreno(b.dataset.detalle, () => vSemana(host)); });
-    U.on(main, 'click', '[data-resp]', (ev, b) => {
-      const r = b.dataset.resp;
-      if (r === 'no') {
-        U.modal({
-          titulo: '¿Por qué no venís?', sub: 'Opcional', ancho: 420,
-          html: `<form><div class="field"><input name="motivo" placeholder="Examen, médico, viaje…"></div><div class="row gap end"><button class="btn primary">Enviar</button></div></form>`,
-          onMount: (el, close) => { $('form', el).onsubmit = (x) => { x.preventDefault(); Logic.setAsist(e.id, me.id, { respuesta: 'no', motivo: U.formData(x.target).motivo, porEntrenador: false }); close(); U.toast('Avisado. ¡Gracias!'); vSemana(host); }; },
-        });
-      } else { Logic.setAsist(e.id, me.id, { respuesta: 'voy', motivo: '', porEntrenador: false }); U.toast('¡Te esperamos!', 'ok'); vSemana(host); }
-    });
   }
+
   /* ---------- Panel con la info completa de un entreno ---------- */
   function detalleEntreno(id, refrescar = () => {}) {
     const e = DB.get('entrenos', id);
@@ -169,20 +93,12 @@ const Athlete = (() => {
     const hoy = U.hoy();
     const tipo = Logic.TIPOS[e.tipo] || Logic.TIPOS.otro;
     const eq = Logic.eqDeEntreno(e);
-    const a = Logic.asist(e.id, me.id);
-    const ra = Logic.resumenAsistencia(e);
     const res = Logic.resultadoDe(e.id, me.id);
     const mb = Logic.miBote(e, me.id);
     const botes = e.tipo === 'agua' ? Logic.botesArmados(e) : [];
     const bloques = e.bloques || [];
     const durMin = bloques.reduce((t, b) => t + (b.tipo === 'tiempo' ? b.reps * b.valor : 0) + (b.reps > 1 ? (b.reps - 1) * (b.descanso || 0) : 0), 0);
     const seccion = (t, html) => `<div class="eyebrow mt mb-s">${t}</div>${html}`;
-    const v = Logic.vino(e, me.id);
-    const estado = v === true ? '<span class="tag green">Mandaste el trabajo</span>'
-      : v === false ? '<span class="tag red">No mandaste el trabajo</span>'
-      : a && a.respuesta === 'voy' ? '<span class="tag green">Dijiste que vas</span>'
-      : a && a.respuesta === 'no' ? `<span class="tag red">Dijiste que no vas</span>${a.motivo ? ` <span class="xs muted">${esc(a.motivo)}</span>` : ''}`
-      : '<span class="tag">Sin contestar</span>';
     const html = `
       <div class="row gap wrap mb">
         <span class="tag" style="color:${tipo.color};border-color:${tipo.color}">${esc(tipo.nombre)}</span>
@@ -195,7 +111,6 @@ const Athlete = (() => {
         <div class="row gap wrap xs muted mt-s" style="border-top:1px solid var(--line);padding-top:8px"><span>Total ~<b class="mono">${U.fmtMetros(U.metrosEstimados(bloques))} m</b></span>${durMin && bloques.every((x) => x.tipo === 'tiempo') ? `<span>Duración con pausas ~<b class="mono">${esc(U.fmtDuracion(durMin))}</b></span>` : ''}</div></div>`) : ''}
       ${e.notas ? seccion('Notas del entrenador', `<div class="card tight small" style="white-space:pre-wrap">${esc(e.notas)}</div>`) : ''}
       ${e.anota && e.anota.length ? seccion('Qué anotás', `<div class="row gap-s wrap">${e.anota.map((k) => `<span class="tag">${esc(Logic.ANOTA[k] || k)}</span>`).join('')}${e.conComentario ? '<span class="tag">comentario</span>' : ''}</div>`) : ''}
-      ${seccion('Asistencia', `<div class="row gap wrap">${estado}<span class="xs muted">${ra.pasada ? `Vinieron ${ra.vinieron}` : `Van ${ra.van}`} de ${ra.total}</span></div>`)}
       ${e.tipo === 'agua' ? seccion('Botes', `${mb ? `<div class="card tight mb-s" style="background:rgba(61,214,208,.08);border-color:rgba(61,214,208,.35)"><div class="small">${ICON.boat} Vas en <b>${esc(mb.barco.nombre)}</b> <span class="xs muted">${esc(mb.barco.clase)}${mb.sinBote ? ' · bote a confirmar' : ''}</span> · <b>${esc(mb.asiento)}</b></div></div>` : '<div class="small muted mb-s">Todavía no te asignaron bote.</div>'}
         ${botes.length ? `<div class="grid2" style="gap:8px">${botes.map((x) => `<div class="card tight"><b class="small">${esc(x.barco ? x.barco.nombre : x.nombre)} <span class="xs muted">${esc(x.clase)}</span></b><div class="xs mt-s">${x.asientos.map((d, i) => `<div><span class="muted">${Logic.nombreAsiento(x.clase, i)}:</span> ${d ? `<span class="${d === me.id ? 'cyan' : ''}">${esc(Logic.nombreDep(d))}${d === me.id ? ' (vos)' : ''}</span>` : '<span class="dim">vacío</span>'}</div>`).join('')}</div></div>`).join('')}</div>` : ''}`) : ''}
       ${res ? seccion('Tu resultado', `<div class="card tight row gap wrap"><span class="green">${ICON.check}</span>${res.metros ? `<span class="small"><b class="mono">${U.fmtMetros(res.metros)}</b> m</span>` : ''}${res.tiempo ? `<span class="small"><b class="mono">${esc(U.fmtDuracion(res.tiempo))}</b></span>` : ''}${res.parcial ? `<span class="small"><b class="mono">${U.fmtTiempo(res.parcial)}</b> /500</span>` : ''}</div>`) : ''}
@@ -222,56 +137,51 @@ const Athlete = (() => {
   function vDatos(host) {
     const main = vista(host);
     const me = yo();
-    const met = Logic.METRICAS[st.metrica];
     const hoy = U.hoy();
-    const desde = st.periodo === '4s' ? U.addDias(hoy, -28) : st.periodo === '3m' ? U.addDias(hoy, -91) : '0000';
     const todos = Logic.resultadosDep(me.id);
-    const base = st.metrica === 'metros' ? todos : todos.filter((r) => r.tipo === 'ergo');
-    const rs = base.filter((r) => r.fecha >= desde && met.de(r) != null);
+    st.ses = st.ses || {};
+    const delMedio = Registro.delMedio(todos, st.ses);
+    const enAgua = st.ses.medio === 'agua';
+    // En el agua no hay vatios (la fórmula es del ergómetro)
+    const metricas = [['parcial', 'Parcial /500m'], ...(st.ses.medio === 'ergo' ? [['vatios', 'Vatios']] : []), ['ppm', 'Pulso'], ['metros', 'Metros']];
+    if (!metricas.some(([k]) => k === st.metrica)) st.metrica = 'parcial';
+    const met = Logic.METRICAS[st.metrica];
+    const desde = st.periodo === '4s' ? U.addDias(hoy, -28) : st.periodo === '3m' ? U.addDias(hoy, -91) : '0000';
+    const rs = delMedio.filter((r) => r.fecha >= desde && met.de(r) != null);
     const ult = rs[rs.length - 1], prev = rs[rs.length - 2];
     const best = rs.reduce((a, r) => (!a || (met.menorEsMejor ? met.de(r) < met.de(a) : met.de(r) > met.de(a)) ? r : a), null);
     const delta = ult && prev ? met.de(ult) - met.de(prev) : null;
     const peor = delta !== null && (met.menorEsMejor ? delta > 0 : delta < 0);
     const m = Logic.mejores(me.id);
-    // Todos mis entrenamientos, del más nuevo al más viejo, agrupados por mes
-    const tiposUsados = [...new Set(todos.map((r) => r.tipo).filter(Boolean))];
-    if (st.listaTipo && !tiposUsados.includes(st.listaTipo)) st.listaTipo = '';
-    const lista = [...todos].reverse().filter((r) => !st.listaTipo || r.tipo === st.listaTipo);
-    const porMes = [];
-    lista.forEach((r) => { const k = r.fecha.slice(0, 7); const g = porMes[porMes.length - 1]; if (g && g.k === k) g.rs.push(r); else porMes.push({ k, rs: [r] }); });
+    const mejorAgua = delMedio.filter((r) => r.parcial).reduce((a, r) => (!a || r.parcial < a.parcial ? r : a), null);
+    const mesAct = hoy.slice(0, 7);
+    const metrosMes = delMedio.filter((r) => r.fecha.startsWith(mesAct)).reduce((a, r) => a + (r.metros || 0), 0);
     main.innerHTML = `
       <div class="eyebrow">${esc(me.nombre)} · ${esc(Logic.nombresEquipos(me))}</div><h1>Mis datos</h1>
-      <div class="row gap-s wrap mb">${[['parcial', 'Parcial /500m'], ['vatios', 'Vatios'], ['ppm', 'Pulso'], ['metros', 'Metros']].map(([k, t]) => `<button class="pill ${st.metrica === k ? 'on' : ''}" style="border:1px solid var(--line2)" data-met="${k}">${t}</button>`).join('')}</div>
+      <div class="mb">${Registro.toggleMedio(todos, st.ses)}</div>
+      <div class="row gap-s wrap mb">${metricas.map(([k, t]) => `<button class="pill ${st.metrica === k ? 'on' : ''}" style="border:1px solid var(--line2)" data-met="${k}">${t}</button>`).join('')}</div>
       <div class="card">
-        <div class="row between"><b class="small">Evolución · ${met.corto}${st.metrica === 'parcial' ? ' /500m' : ''}</b></div>
+        <div class="row between"><b class="small">Evolución · ${met.corto}${st.metrica === 'parcial' ? ' /500m' : ''} <span class="muted">· ${enAgua ? 'agua' : st.ses.medio === 'ergo' ? 'ergómetro' : 'otros'}</span></b></div>
         <div class="pills mt-s">${[['4s', '4 sem'], ['3m', '3 m'], ['temp', 'Temp.']].map(([k, t]) => `<button class="pill ${st.periodo === k ? 'on solid' : ''}" data-per="${k}">${t}</button>`).join('')}</div>
         ${ult ? `<div class="row between top mt"><div><span class="big-num">${met.fmt(met.de(ult))}</span> <span class="small muted">${U.fechaCorta(ult.fecha)}</span></div>
           <div style="text-align:right">${delta !== null ? `<div class="mono small ${peor ? 'red' : 'green'}">${delta > 0 ? '+' : '−'}${st.metrica === 'parcial' ? Math.abs(delta).toFixed(1) + ' s' : met.fmt(Math.abs(delta))} vs ${U.fechaCorta(prev.fecha)}</div>` : ''}${best ? `<div class="xs muted">mejor ${met.fmt(met.de(best))} · ${U.fechaCorta(best.fecha)}</div>` : ''}</div></div>` : ''}
-        <div class="mt">${Charts.linea([{ nombre: 'Yo', color: '#3dd6d0', puntos: rs.map((r) => ({ fecha: r.fecha, y: met.de(r), txt: r.titulo, id: r.id })) }], { invertir: met.menorEsMejor, fmt: met.fmt, area: true, mejor: true, alto: 230, ancho: 380 })}</div>
+        <div class="mt">${Charts.linea([{ nombre: 'Yo', color: enAgua ? '#3dd6d0' : '#6af28f', puntos: rs.map((r) => ({ fecha: r.fecha, y: met.de(r), txt: r.titulo, id: r.id })) }], { invertir: met.menorEsMejor, fmt: met.fmt, area: true, mejor: true, alto: 230, ancho: 380 })}</div>
         ${rs.length ? '<div class="xs muted mt-s">Tocá un punto del gráfico para ver el trabajo.</div>' : ''}
       </div>
       <div class="grid3 mt">
-        <div class="kpi g"><div class="lbl" style="font-size:9.5px">2000 m</div><div class="v">${m.mejor2000 ? U.fmtTiempo(m.mejor2000) : '—'}</div><div class="s">${m.mejor2000Res ? U.fechaCorta(m.mejor2000Res.fecha) : 'sin test'}</div></div>
-        <div class="kpi c"><div class="lbl" style="font-size:9.5px">Mejor /500</div><div class="v">${m.mejorParcial ? U.fmtTiempo(m.mejorParcial) : '—'}</div><div class="s">${m.mejorParcialRes ? 'sesión ' + U.fechaCorta(m.mejorParcialRes.fecha) : ''}</div></div>
-        <div class="kpi p"><div class="lbl" style="font-size:9.5px">Metros mes</div><div class="v">${U.fmtKm(Logic.metrosMes(me.id))}</div><div class="s">${U.MESES[new Date().getMonth()]}</div></div>
+        ${st.ses.medio === 'ergo' ? `<div class="kpi g"><div class="lbl" style="font-size:9.5px">2000 m</div><div class="v">${m.mejor2000 ? U.fmtTiempo(m.mejor2000) : '—'}</div><div class="s">${m.mejor2000Res ? U.fechaCorta(m.mejor2000Res.fecha) : 'sin test'}</div></div>
+        <div class="kpi c"><div class="lbl" style="font-size:9.5px">Mejor /500</div><div class="v">${m.mejorParcial ? U.fmtTiempo(m.mejorParcial) : '—'}</div><div class="s">${m.mejorParcialRes ? 'sesión ' + U.fechaCorta(m.mejorParcialRes.fecha) : ''}</div></div>`
+        : `<div class="kpi g"><div class="lbl" style="font-size:9.5px">Sesiones</div><div class="v">${delMedio.length}</div><div class="s">${enAgua ? 'en el agua' : 'otros'}</div></div>
+        <div class="kpi c"><div class="lbl" style="font-size:9.5px">Mejor /500</div><div class="v">${mejorAgua ? U.fmtTiempo(mejorAgua.parcial) : '—'}</div><div class="s">${mejorAgua ? U.fechaCorta(mejorAgua.fecha) : ''}</div></div>`}
+        <div class="kpi p"><div class="lbl" style="font-size:9.5px">Metros mes</div><div class="v">${U.fmtKm(metrosMes)}</div><div class="s">${U.MESES[new Date().getMonth()]}</div></div>
       </div>
-      <div class="row between mt-l"><h2>Mis entrenamientos</h2><span class="tag">${lista.length}</span></div><div class="xs muted">Todos tus trabajos. El número de color compara el /500 con la vez anterior que hiciste el mismo trabajo.</div>
-      ${tiposUsados.length > 1 ? `<div class="pills mt-s">${[['', 'Todos'], ...tiposUsados.map((t) => [t, (Logic.TIPOS[t] || {}).nombre || t])].map(([k, t]) => `<button class="pill ${st.listaTipo === k ? 'on solid' : ''}" data-lt="${k}">${esc(t)}</button>`).join('')}</div>` : ''}
-      <div class="mt-s">${porMes.map((g) => {
-        const [y, m] = g.k.split('-').map(Number);
-        const mts = g.rs.reduce((a, r) => a + (r.metros || 0), 0);
-        return `<div class="row between mt mb-s"><span class="eyebrow">${U.mesTitulo(y, m - 1)}</span><span class="xs muted">${g.rs.length} ${g.rs.length === 1 ? 'sesión' : 'sesiones'}${mts ? ' · ' + U.fmtKm(mts) : ''}</span></div>` + g.rs.map((r) => {
-          const ant = todos.filter((x) => x.titulo === r.titulo && x.id !== r.id && (x.fecha < r.fecha || (x.fecha === r.fecha && (x.creado || '') < (r.creado || ''))) && x.parcial).slice(-1)[0];
-          const d = ant && r.parcial ? r.parcial - ant.parcial : null;
-          const tp = Logic.TIPOS[r.tipo];
-          return `<div class="sess-row" data-res="${r.id}"><span class="i" style="width:auto;min-width:22px">${U.parse(r.fecha).getDate()}</span><div class="grow"><b>${esc(r.titulo || 'Sesión')}</b><div class="xs muted">${tp ? tp.nombre + ' · ' : ''}${r.metros ? Math.round(r.metros).toLocaleString('es-AR') + ' m' : ''}${r.tiempo ? ' · ' + U.fmtTiempo(r.tiempo) : ''}${r.fuente === 'foto' ? ' · 📷' : r.fuente === 'ergo' ? ' · 📶' : ''}</div></div>
-          <div style="text-align:right"><div class="mono">${U.fmtTiempo(r.parcial)}</div>${d !== null ? `<div class="xs mono ${d > 0 ? 'red' : 'green'}">${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(1)}</div>` : ''}</div></div>`;
-        }).join('');
-      }).join('') || `<div class="empty small">${st.listaTipo ? 'No hay entrenamientos de este tipo.' : 'Todavía no anotaste sesiones. Tocá <b>Ergo</b> abajo.'}</div>`}</div>`;
+      <div class="row between mt-l mb-s"><h2>Mis entrenamientos</h2><span class="tag">${enAgua ? 'Agua' : st.ses.medio === 'ergo' ? 'Ergómetro' : 'Otros'}</span></div>
+      <div data-sesiones></div>
+      <div class="xs muted mt">El número de color compara el /500 con la vez anterior que hiciste el mismo trabajo.</div>`;
+    U.on(main, 'click', '[data-medio]', (e, b) => { st.ses.medio = b.dataset.medio; vDatos(host); });
     U.on(main, 'click', '[data-met]', (e, b) => { st.metrica = b.dataset.met; vDatos(host); });
     U.on(main, 'click', '[data-per]', (e, b) => { st.periodo = b.dataset.per; vDatos(host); });
-    U.on(main, 'click', '[data-lt]', (e, b) => { st.listaTipo = b.dataset.lt; vDatos(host); });
-    U.on(main, 'click', '[data-res]', (e, b) => detalleResultado(DB.get('resultados', b.dataset.res), () => vDatos(host)));
+    Registro.montarSesiones($('[data-sesiones]', main), todos, st.ses, (id) => detalleResultado(DB.get('resultados', id), () => vDatos(host)));
     Charts.alTocar(main, (id) => { const r = DB.get('resultados', id); if (r) detalleResultado(r, () => vDatos(host)); });
   }
   function detalleResultado(r, ok) { Registro.detalleModal(r, { onGuardado: ok }); }
@@ -536,7 +446,6 @@ const Athlete = (() => {
           deportistaId: me.id, entrenoId: f.entrenoId, fecha: f.fecha, tipo: f.tipo, titulo: f.titulo || 'Sesión libre',
           series: f.series, energia: f.energia, coste: f.coste, comentario: f.comentario, fuente: f.fuente, creado: new Date().toISOString(),
         }));
-        if (f.entrenoId) { const a = Logic.asist(f.entrenoId, me.id); Logic.setAsist(f.entrenoId, me.id, { respuesta: (a && a.respuesta) || 'voy', presente: a && a.presente === false ? false : a ? a.presente ?? null : null }); }
         flow = null;
         const m = Logic.mejores(me.id);
         const record = r.series.some((s) => s.parcial && s.parcial === m.mejorParcial);
@@ -776,11 +685,10 @@ const Athlete = (() => {
       Coach.bindCalculadora(main);
       return;
     }
-    const pct = Logic.pctAsistencia(me.id, U.addDias(U.hoy(), -365));
     const total = Logic.resultadosDep(me.id).reduce((a, r) => a + (r.metros || 0), 0);
     main.innerHTML = `
       <div class="row gap-l mt"><span class="avatar lg" style="width:60px;height:60px;font-size:20px">${U.iniciales(me.nombre)}</span><div><h2>${esc(me.nombre)}</h2><div class="small muted">${esc(Logic.nombresEquipos(me) || 'Sin equipo')} · ${esc(DB.club.nombre)}</div></div></div>
-      <div class="grid3 mt"><div class="kpi"><div class="lbl" style="font-size:9.5px">Asistencia</div><div class="v">${pct === null ? '—' : pct + '%'}</div></div><div class="kpi"><div class="lbl" style="font-size:9.5px">Sesiones</div><div class="v">${Logic.resultadosDep(me.id).length}</div></div><div class="kpi"><div class="lbl" style="font-size:9.5px">Metros total</div><div class="v">${U.fmtKm(total)}</div></div></div>
+      <div class="grid3 mt"><div class="kpi"><div class="lbl" style="font-size:9.5px">Mejor /500</div><div class="v">${(() => { const m = Logic.mejores(me.id); return m.mejorParcial ? U.fmtTiempo(m.mejorParcial) : '—'; })()}</div></div><div class="kpi"><div class="lbl" style="font-size:9.5px">Sesiones</div><div class="v">${Logic.resultadosDep(me.id).length}</div></div><div class="kpi"><div class="lbl" style="font-size:9.5px">Metros total</div><div class="v">${U.fmtKm(total)}</div></div></div>
       <div class="card flush list mt">
         <a class="list-item click" href="#/perfil/barcos" style="color:var(--text)">${ICON.boat}<span class="grow">Barcos del club</span><span class="dim">${ICON.right}</span></a>
         <div class="list-item click" data-inc>${ICON.alert}<span class="grow">Reportar una incidencia</span><span class="dim">${ICON.right}</span></div>

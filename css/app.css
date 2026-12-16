@@ -562,3 +562,17 @@ select.sel-no { border-color: rgba(255, 107, 94, .7); color: var(--red); }
 /* Gráficos tocables: al tocar se abre el detalle del trabajo */
 .chart.tocable .ch-svg { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .ch-sel { fill: none; stroke-width: 2.5; pointer-events: none; }
+
+/* Lista de entrenamientos: Ergómetro / Agua, buscador y filtros */
+.seg-medio { display: flex; width: 100%; }
+.seg-medio button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.seg-medio button svg { width: 16px; height: 16px; }
+.filtros-ses { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.filtros-ses .buscador { grid-column: 1 / -1; position: relative; }
+.filtros-ses .buscador svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.filtros-ses .buscador .input { padding-left: 36px; width: 100%; }
+@media (min-width: 760px) { .filtros-ses { grid-template-columns: 1fr 170px 160px; } .filtros-ses .buscador { grid-column: auto; } }
+.seg-medio button.on .muted { color: inherit; opacity: .7; }
+/* Remeros del club: tabla en compu, lista en celular */
+.rem-lista { display: none; }
+@media (max-width: 760px) { .rem-tabla { display: none; } .rem-lista { display: block; } }

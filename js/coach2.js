@@ -13,7 +13,7 @@
     evTemporada: String(new Date().getFullYear()),
     trTab: 'titulares', trClase: '',
     grMetrica: 'parcial', grPeriodo: 'todo', grClase: '', grSexo: '', grTrip: '', grEntreno: '',
-    asModo: 'dia', asDia: U.hoy(), testSel: '',
+    testSel: '',
   });
 
   /* ============================================================
@@ -391,28 +391,27 @@
   function cabeceraEquipo(eq, titulo, sub, acciones = '') {
     return `<div class="page-head"><div><div class="eyebrow" style="color:${eq.color}">${esc(eq.nombre)}</div><h1>${titulo}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div><div class="row gap wrap">${acciones}</div></div>`;
   }
-  function pctAsistencia(depId, dias = 30) {
-    return Logic.pctAsistencia(depId, U.addDias(U.hoy(), -dias));
-  }
+  // Cantidad de trabajos anotados en los últimos días
+  const sesionesDias = (depId, dias = 30) => { const desde = U.addDias(U.hoy(), -dias); return Logic.resultadosDep(depId).filter((r) => r.fecha >= desde).length; };
   function edad(n) { if (!n) return null; const d = U.parse(n), h = new Date(); let e = h.getFullYear() - d.getFullYear(); if (h < new Date(h.getFullYear(), d.getMonth(), d.getDate())) e--; return e; }
 
   V.equipo_deportistas = (host, eq) => {
     const main = vista(host);
     const deps = Logic.deportistasDe(eq.id);
     main.innerHTML = cabeceraEquipo(eq, 'Deportistas', `${deps.length} deportistas`, `<button class="btn" data-csv>${ICON.download} Excel</button><button class="btn" data-integrantes>${ICON.users} Cambiar integrantes</button><button class="btn primary upper" data-nuevo>${ICON.plus} Añadir</button>`) +
-      (deps.length ? `<div class="table-wrap"><table class="t"><thead><tr><th>Nombre</th><th>Edad</th><th class="r">Peso</th><th class="r">Asistencia 30 d</th><th class="r">Mejor 2000 m</th><th class="r">Mejor /500</th><th class="r">Metros mes</th><th class="r">Últ. sesión</th></tr></thead><tbody>
+      (deps.length ? `<div class="table-wrap"><table class="t"><thead><tr><th>Nombre</th><th>Edad</th><th class="r">Peso</th><th class="r">Sesiones 30 d</th><th class="r">Mejor 2000 m</th><th class="r">Mejor /500</th><th class="r">Metros mes</th><th class="r">Últ. sesión</th></tr></thead><tbody>
       ${deps.map((d) => {
-        const m = Logic.mejores(d.id); const pa = pctAsistencia(d.id); const ult = Logic.resultadosDep(d.id).slice(-1)[0];
+        const m = Logic.mejores(d.id); const n30 = sesionesDias(d.id); const ult = Logic.resultadosDep(d.id).slice(-1)[0];
         return `<tr class="click" data-dep="${d.id}"><td><div class="row gap"><span class="avatar">${U.iniciales(d.nombre)}</span><b>${esc(d.nombre)}</b></div></td><td>${edad(d.nacimiento) ?? '—'}</td><td class="r num">${d.peso ? d.peso + ' kg' : '—'}</td>
-          <td class="r"><span class="num ${pa === null ? 'dim' : pa < 70 ? 'red' : pa < 85 ? 'amber' : 'green'}">${pa === null ? '—' : pa + '%'}</span></td>
+          <td class="r num ${n30 ? '' : 'dim'}">${n30 || '—'}</td>
           <td class="r num">${m.mejor2000 ? U.fmtTiempo(m.mejor2000) : '—'}</td><td class="r num">${m.mejorParcial ? U.fmtTiempo(m.mejorParcial) : '—'}</td><td class="r num">${U.fmtKm(Logic.metrosMes(d.id))}</td><td class="r small muted">${ult ? U.cuando(ult.fecha) : '—'}</td></tr>`;
       }).join('')}</tbody></table></div>` : '<div class="empty">Este equipo todavía no tiene deportistas. Aprobalos desde Solicitudes o añadilos a mano.</div>');
     U.on(main, 'click', '[data-dep]', (e, r) => { location.hash = '#/deportista/' + r.dataset.dep; });
     U.on(main, 'click', '[data-nuevo]', () => deportistaModal(null, eq.id, () => V.equipo_deportistas(host, eq)));
     U.on(main, 'click', '[data-integrantes]', () => integrantesModal(eq.id, () => V.equipo_deportistas(host, eq)));
     U.on(main, 'click', '[data-csv]', () => {
-      U.descargarCSV(`deportistas-${eq.nombre}`, [['Nombre', 'Sexo', 'Nacimiento', 'Peso', 'Altura', 'Asistencia 30d %', 'Mejor 2000', 'Mejor /500', 'Metros mes'],
-        ...deps.map((d) => { const m = Logic.mejores(d.id); return [d.nombre, d.sexo, d.nacimiento, d.peso, d.altura, pctAsistencia(d.id), m.mejor2000 ? U.fmtTiempo(m.mejor2000) : '', m.mejorParcial ? U.fmtTiempo(m.mejorParcial) : '', Logic.metrosMes(d.id)]; })]);
+      U.descargarCSV(`deportistas-${eq.nombre}`, [['Nombre', 'Sexo', 'Nacimiento', 'Peso', 'Altura', 'Sesiones 30 d', 'Mejor 2000', 'Mejor /500', 'Metros mes'],
+        ...deps.map((d) => { const m = Logic.mejores(d.id); return [d.nombre, d.sexo, d.nacimiento, d.peso, d.altura, sesionesDias(d.id), m.mejor2000 ? U.fmtTiempo(m.mejor2000) : '', m.mejorParcial ? U.fmtTiempo(m.mejorParcial) : '', Logic.metrosMes(d.id)]; })]);
     });
   };
   // Quién está en cada equipo: todos los deportistas del club con su equipo, editable
@@ -485,6 +484,71 @@
     });
   }
 
+  /* ============================================================
+     Remeros del club: todos los deportistas, con buscador y filtros
+     ============================================================ */
+  V.remeros = (host) => {
+    const main = vista(host);
+    st.rem = st.rem || { q: '', eq: '', orden: 'nombre' };
+    const R = st.rem;
+    const todos = DB.all('deportistas').sort((a, b) => a.nombre.localeCompare(b.nombre));
+    const eqs = Logic.equipos();
+    const mesAct = U.hoy().slice(0, 7);
+    const datos = todos.map((d) => {
+      const rs = Logic.resultadosDep(d.id);
+      const m = Logic.mejores(d.id);
+      return {
+        d, m, n30: sesionesDias(d.id), total: rs.length, ult: rs[rs.length - 1] || null,
+        ergo: rs.filter((r) => r.tipo === 'ergo').length, agua: rs.filter((r) => r.tipo === 'agua').length,
+        mes: rs.filter((r) => r.fecha.startsWith(mesAct)).reduce((a, r) => a + (r.metros || 0), 0),
+      };
+    });
+    main.innerHTML = `
+      <div class="page-head"><div><div class="eyebrow">${esc(DB.club.nombre)}</div><h1>Remeros del club</h1><div class="sub">${todos.length} remeros · ${eqs.length} equipos</div></div>
+        <div class="row gap wrap"><button class="btn" data-csv>${ICON.download} Excel</button><button class="btn" data-integrantes>${ICON.users} Equipos de cada uno</button><button class="btn primary upper" data-nuevo>${ICON.plus} Añadir</button></div></div>
+      <div class="filtros-ses mb">
+        <div class="buscador">${ICON.search}<input class="input" type="search" data-rq placeholder="Buscar remero…" value="${esc(R.q)}"></div>
+        <select class="input" data-req><option value="">Todos los equipos</option>${eqs.map((q) => `<option value="${q.id}" ${R.eq === q.id ? 'selected' : ''}>${esc(q.nombre)}</option>`).join('')}<option value="sin" ${R.eq === 'sin' ? 'selected' : ''}>Sin equipo</option></select>
+        <select class="input" data-rorden>${[['nombre', 'Nombre A-Z'], ['ult', 'Última sesión'], ['n30', 'Más sesiones (30 d)'], ['mes', 'Más metros del mes'], ['t2000', 'Mejor 2000 m'], ['parcial', 'Mejor /500']].map(([k, t]) => `<option value="${k}" ${R.orden === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
+      </div>
+      <div data-rlista></div>`;
+    const sinAc = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const pintar = () => {
+      const q = sinAc(R.q).trim();
+      let l = datos.filter((x) => (!q || sinAc(x.d.nombre).includes(q)) && (!R.eq || (R.eq === 'sin' ? !Logic.equiposDe(x.d).length : Logic.enEquipo(x.d, R.eq))));
+      const ord = {
+        nombre: (a, b) => a.d.nombre.localeCompare(b.d.nombre),
+        ult: (a, b) => ((b.ult && b.ult.fecha) || '').localeCompare((a.ult && a.ult.fecha) || ''),
+        n30: (a, b) => b.n30 - a.n30,
+        mes: (a, b) => b.mes - a.mes,
+        t2000: (a, b) => (a.m.mejor2000 || 1e9) - (b.m.mejor2000 || 1e9),
+        parcial: (a, b) => (a.m.mejorParcial || 1e9) - (b.m.mejorParcial || 1e9),
+      }[R.orden];
+      l = [...l].sort(ord);
+      $('[data-rlista]', main).innerHTML = l.length ? `<div class="xs muted mb-s">${l.length === datos.length ? `${l.length} remeros` : `${l.length} de ${datos.length} remeros`}</div>
+        <div class="table-wrap rem-tabla"><table class="t"><thead><tr><th>Remero</th><th>Equipos</th><th class="r">Sesiones 30 d</th><th class="r">Ergo · Agua</th><th class="r">Metros mes</th><th class="r">Mejor 2000 m</th><th class="r">Mejor /500</th><th class="r">Últ. sesión</th></tr></thead><tbody>
+        ${l.map((x) => `<tr class="click" data-dep="${x.d.id}"><td><div class="row gap"><span class="avatar">${U.iniciales(x.d.nombre)}</span><div><b>${esc(x.d.nombre)}</b>${edad(x.d.nacimiento) ? `<div class="xs muted">${edad(x.d.nacimiento)} años</div>` : ''}</div></div></td>
+          <td>${Logic.equiposDe(x.d).map((id) => { const q = Logic.equipo(id); return q ? `<span class="tag" style="color:${q.color};border-color:${q.color}">${esc(q.nombre)}</span>` : ''; }).join(' ') || '<span class="xs dim">Sin equipo</span>'}</td>
+          <td class="r num ${x.n30 ? '' : 'dim'}">${x.n30 || '—'}</td><td class="r num small">${x.ergo} · ${x.agua}</td><td class="r num">${x.mes ? U.fmtKm(x.mes) : '—'}</td>
+          <td class="r num">${x.m.mejor2000 ? U.fmtTiempo(x.m.mejor2000) : '—'}</td><td class="r num green">${x.m.mejorParcial ? U.fmtTiempo(x.m.mejorParcial) : '—'}</td><td class="r small muted">${x.ult ? U.cuando(x.ult.fecha) : '—'}</td></tr>`).join('')}
+        </tbody></table></div>
+        <div class="rem-lista">${l.map((x) => `<div class="sess-row" data-dep="${x.d.id}"><span class="avatar">${U.iniciales(x.d.nombre)}</span><div class="grow" style="min-width:0"><b>${esc(x.d.nombre)}</b><div class="xs muted ellipsis">${esc(Logic.nombresEquipos(x.d) || 'Sin equipo')}${edad(x.d.nacimiento) ? ' · ' + edad(x.d.nacimiento) + ' años' : ''}</div><div class="xs muted">${x.n30} sesiones 30 d · ${x.ergo} ergo · ${x.agua} agua${x.ult ? ' · ' + esc(U.cuando(x.ult.fecha)) : ''}</div></div>
+          <div style="text-align:right"><div class="mono green">${x.m.mejorParcial ? U.fmtTiempo(x.m.mejorParcial) : '—'}</div><div class="xs muted">${x.m.mejor2000 ? '2k ' + U.fmtTiempo(x.m.mejor2000) : ''}</div></div></div>`).join('')}</div>` : `<div class="empty">${datos.length ? 'Ningún remero coincide con la búsqueda.' : 'Todavía no hay remeros en el club.'}</div>`;
+    };
+    pintar();
+    $('[data-rq]', main).addEventListener('input', (e) => { R.q = e.target.value; pintar(); });
+    $('[data-req]', main).onchange = (e) => { R.eq = e.target.value; pintar(); };
+    $('[data-rorden]', main).onchange = (e) => { R.orden = e.target.value; pintar(); };
+    const re = () => V.remeros(host);
+    U.on(main, 'click', '[data-dep]', (e, r) => { location.hash = '#/deportista/' + r.dataset.dep; });
+    U.on(main, 'click', '[data-nuevo]', () => deportistaModal(null, R.eq && R.eq !== 'sin' ? R.eq : '', re));
+    U.on(main, 'click', '[data-integrantes]', () => integrantesModal('', re));
+    U.on(main, 'click', '[data-csv]', () => {
+      U.descargarCSV('remeros-del-club', [['Nombre', 'Equipos', 'Sexo', 'Nacimiento', 'Peso', 'Altura', 'Sesiones 30 d', 'Sesiones ergo', 'Sesiones agua', 'Metros mes', 'Mejor 2000', 'Mejor /500'],
+        ...datos.map((x) => [x.d.nombre, Logic.nombresEquipos(x.d), x.d.sexo, x.d.nacimiento, x.d.peso, x.d.altura, x.n30, x.ergo, x.agua, x.mes, x.m.mejor2000 ? U.fmtTiempo(x.m.mejor2000) : '', x.m.mejorParcial ? U.fmtTiempo(x.m.mejorParcial) : ''])]);
+    });
+  };
+
   /* ---------- Ficha de deportista ---------- */
   V.deportista = (host, id) => {
     const main = vista(host);
@@ -493,34 +557,36 @@
     const eq = Logic.equipo(d.equipoId) || { nombre: 'Sin equipo', color: '#888', id: '' };
     const rs = Logic.resultadosDep(id);
     const m = Logic.mejores(id);
-    const pa = pctAsistencia(id);
-    const ergo = rs.filter((r) => r.tipo === 'ergo' && r.parcial);
+    st.depSes = st.depSes || { medio: 'ergo' };
+    if (st.depSesId !== id) { st.depSes.q = ''; st.depSesId = id; }
+    const delMedio = Registro.delMedio(rs, st.depSes);
+    const enAgua = st.depSes.medio === 'agua';
+    const conParcial = delMedio.filter((r) => r.parcial);
     const costes = rs.filter((r) => r.fecha >= U.addDias(U.hoy(), -7) && r.coste).map((r) => r.coste);
     main.innerHTML = `
       <div class="page-head"><div class="row gap-l">
         <span class="avatar lg">${U.iniciales(d.nombre)}</span>
-        <div><a href="#/equipo/${eq.id}/deportistas" class="eyebrow" style="color:${eq.color}">‹ ${esc(eq.nombre)}</a><h1>${esc(d.nombre)}</h1><div class="sub">${[Logic.equiposDe(d).length > 1 ? esc(Logic.nombresEquipos(d)) : '', edad(d.nacimiento) ? edad(d.nacimiento) + ' años' : '', d.peso ? d.peso + ' kg' : '', d.altura ? d.altura + ' cm' : ''].filter(Boolean).join(' · ') || '—'}</div></div></div>
+        <div><a href="${eq.id ? `#/equipo/${eq.id}/deportistas` : '#/remeros'}" class="eyebrow" style="color:${eq.color}">‹ ${esc(eq.id ? eq.nombre : 'Remeros del club')}</a><h1>${esc(d.nombre)}</h1><div class="sub">${[Logic.equiposDe(d).length > 1 ? esc(Logic.nombresEquipos(d)) : '', edad(d.nacimiento) ? edad(d.nacimiento) + ' años' : '', d.peso ? d.peso + ' kg' : '', d.altura ? d.altura + ' cm' : ''].filter(Boolean).join(' · ') || '—'}</div></div></div>
         <div class="row gap"><button class="btn" data-edit>${ICON.edit} Editar</button><button class="btn primary upper" data-anotar>${ICON.plus} Anotar sesión</button></div></div>
       <div class="grid3" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
         <div class="kpi g"><div class="lbl">Mejor 2000 m</div><div class="v">${m.mejor2000 ? U.fmtTiempo(m.mejor2000) : '—'}</div><div class="s">${m.mejor2000Res ? U.fechaMedia(m.mejor2000Res.fecha) : ''}</div></div>
         <div class="kpi c"><div class="lbl">Mejor /500</div><div class="v">${m.mejorParcial ? U.fmtTiempo(m.mejorParcial) : '—'}</div><div class="s">${m.mejorParcialRes ? 'sesión ' + U.fechaCorta(m.mejorParcialRes.fecha) : ''}</div></div>
         <div class="kpi p"><div class="lbl">Metros mes</div><div class="v">${U.fmtKm(Logic.metrosMes(id))}</div><div class="s">${U.MESES[new Date().getMonth()]}</div></div>
-        <div class="kpi"><div class="lbl">Asistencia 30 d</div><div class="v">${pa === null ? '—' : pa + '%'}</div></div>
+        <div class="kpi"><div class="lbl">Sesiones 30 d</div><div class="v">${sesionesDias(id)}</div><div class="s">${rs.length} en total</div></div>
         <div class="kpi"><div class="lbl">Coste medio 7 d</div><div class="v ${U.promedio(costes) >= 8 ? 'red' : ''}">${costes.length ? U.promedio(costes).toFixed(1) : '—'}</div><div class="s">sobre 10</div></div>
       </div>
-      <div class="card mt"><div class="card-head"><span><b>Evolución · Parcial /500m</b> <span class="muted small">ergómetro, media de cada sesión · tocá un punto para ver el trabajo</span></span></div>
-        ${Charts.linea([{ nombre: d.nombre, color: '#3dd6d0', puntos: ergo.map((r) => ({ fecha: r.fecha, y: r.parcial, txt: `${r.titulo} · ${U.fmtTiempo(r.parcial)}`, id: r.id })) }], { invertir: true, fmt: (v) => U.fmtTiempo(v), area: true, mejor: true })}</div>
-      <div class="sect-title"><span class="eyebrow">Sesiones · ${rs.length}</span></div>
-      ${rs.length ? `<div class="table-wrap"><table class="t"><thead><tr><th>Fecha</th><th>Sesión</th><th class="r">Metros</th><th class="r">Tiempo</th><th class="r">/500</th><th class="r">W</th><th class="r">Spm</th><th class="r">Ppm</th><th class="r">E · C</th><th></th></tr></thead><tbody>
-        ${[...rs].reverse().slice(0, 60).map((r) => `<tr class="click" data-res="${r.id}"><td class="mono small">${U.fechaCorta(r.fecha)}</td><td><b>${esc(r.titulo || '')}</b><div class="xs muted">${(Logic.TIPOS[r.tipo] || {}).nombre || ''}${r.comentario ? ' · “' + esc(r.comentario) + '”' : ''}</div></td>
-          <td class="r num">${r.metros ?? '—'}</td><td class="r num">${U.fmtTiempo(r.tiempo)}</td><td class="r num green">${U.fmtTiempo(r.parcial)}</td><td class="r num">${r.vatios ?? '—'}</td><td class="r num">${r.spm ?? '—'}</td><td class="r num">${r.ppm ?? '—'}</td><td class="r num small">${r.energia ?? '–'} · ${r.coste ?? '–'}</td><td>${r.fuente === 'foto' ? `<span class="green" title="Cargado con foto">${ICON.camera}</span>` : ''}</td></tr>`).join('')}
-      </tbody></table></div>` : '<div class="empty">Todavía no anotó sesiones.</div>'}`;
+      <div class="mt">${Registro.toggleMedio(rs, st.depSes)}</div>
+      <div class="card mt"><div class="card-head"><span><b>Evolución · Parcial /500m</b> <span class="muted small">${enAgua ? 'agua' : st.depSes.medio === 'ergo' ? 'ergómetro' : 'otros'}, media de cada sesión · tocá un punto para ver el trabajo</span></span></div>
+        ${Charts.linea([{ nombre: d.nombre, color: enAgua ? '#3dd6d0' : '#6af28f', puntos: conParcial.map((r) => ({ fecha: r.fecha, y: r.parcial, txt: `${r.titulo} · ${U.fmtTiempo(r.parcial)}`, id: r.id })) }], { invertir: true, fmt: (v) => U.fmtTiempo(v), area: true, mejor: true })}</div>
+      <div class="sect-title"><span class="eyebrow">Entrenamientos · ${enAgua ? 'agua' : st.depSes.medio === 'ergo' ? 'ergómetro' : 'otros'}</span></div>
+      <div class="card" data-sesiones></div>`;
     const re = () => V.deportista(host, id);
     Charts.interactivo(main);
     Charts.alTocar(main, (rid) => Registro.detalleModal(DB.get('resultados', rid), { onGuardado: re }));
     U.on(main, 'click', '[data-edit]', () => deportistaModal(d, d.equipoId, re));
     U.on(main, 'click', '[data-anotar]', () => Registro.editorModal({ deportistaId: id, onGuardado: re }));
-    U.on(main, 'click', '[data-res]', (e, r) => { const x = DB.get('resultados', r.dataset.res); Registro.editorModal({ deportistaId: id, resultado: x, entreno: x.entrenoId ? DB.get('entrenos', x.entrenoId) : null, onGuardado: re }); });
+    U.on(main, 'click', '[data-medio]', (e, b) => { st.depSes.medio = b.dataset.medio; re(); });
+    Registro.montarSesiones($('[data-sesiones]', main), rs, st.depSes, (rid) => Registro.detalleModal(DB.get('resultados', rid), { onGuardado: re }));
   };
 
   /* ============================================================
@@ -731,121 +797,6 @@
   };
 
   /* ============================================================
-     Equipo · Asistencia
-     ============================================================ */
-  V.equipo_asistencia = (host, eq) => {
-    const main = vista(host);
-    const deps = Logic.deportistasDe(eq.id);
-    const semana = U.semanaDe(st.asDia);
-    const hoy = U.hoy();
-    const entsSem = Logic.entrenosRango(semana[0], semana[6], eq.id);
-    const head = cabeceraEquipo(eq, 'Asistencia', `${deps.length} deportistas · ${entsSem.length} días de entreno`, `
-      ${Logic.equipos().length > 1 ? `<select class="input" data-eq-sw style="width:auto">${Logic.equipos().map((q) => `<option value="${q.id}" ${q.id === eq.id ? 'selected' : ''}>${esc(q.nombre)}</option>`).join('')}</select>` : ''}
-      <div class="seg">${[['dia', 'Día'], ['semana', 'Semana'], ['mes', 'Mes']].map(([k, t]) => `<button class="${st.asModo === k ? 'on' : ''}" data-modo="${k}">${t}</button>`).join('')}</div>
-      <div class="week-nav"><button data-nav="-1">${ICON.left}</button><span class="lbl2">${st.asModo === 'mes' ? U.mesTitulo(...[U.parse(st.asDia).getFullYear(), U.parse(st.asDia).getMonth()]) : U.rangoSemana(st.asDia)}</span><button data-nav="1">${ICON.right}</button></div>
-      <button class="btn" data-csv>${ICON.download} Excel</button>`);
-    let cuerpo = '';
-    if (st.asModo === 'dia') {
-      const strip = semana.map((d) => {
-        const es = entsSem.filter((e) => e.fecha === d);
-        const r = es.length ? Logic.resumenAsistencia(es[0]) : null;
-        const v = r ? (r.pasada ? r.vinieron : r.van) : 0;
-        return `<div class="day-card ${d === st.asDia ? 'on' : ''} ${es.length ? '' : 'off'}" ${es.length ? `data-dia="${d}"` : ''}><div class="w">${U.DIAS_3[U.diaSemana(d)]}</div><div class="n">${U.parse(d).getDate()}</div>${r ? `<div class="progress split" style="height:4px"><i style="width:${(v / r.total) * 100}%"></i><i style="width:${((r.pasada ? r.faltaron : r.noVan) / r.total) * 100}%;background:var(--red)"></i></div>` : ''}</div>`;
-      }).join('');
-      const ents = entsSem.filter((e) => e.fecha === st.asDia);
-      const e = ents[0];
-      if (!e) cuerpo = `<div class="days-strip">${strip}</div><div class="empty">No hay entreno ese día.</div>`;
-      else {
-        const r = Logic.resumenAsistencia(e);
-        const sinC = deps.filter((d) => { const a = Logic.asist(e.id, d.id); return !a || !a.respuesta; });
-        cuerpo = `<div class="days-strip">${strip}</div>
-        <div class="asis-layout"><div class="l">
-          <div class="row gap"><h2>${U.DIAS[U.diaSemana(e.fecha)]} ${U.parse(e.fecha).getDate()} ${U.MESES_CORTO[U.parse(e.fecha).getMonth()]}</h2>${e.fecha === hoy ? '<span class="tag cyan round">Hoy</span>' : ''}</div>
-          <div class="small muted mt-s">${esc(e.titulo)} · ${esc(e.hora || '')}</div>
-          <div class="progress split mt" style="height:8px"><i style="width:${(r.van / r.total) * 100}%"></i><i style="width:${(r.noVan / r.total) * 100}%;background:var(--red)"></i></div>
-          <div class="row gap wrap mt-s small"><span><span class="dot round" style="background:var(--green)"></span> ${r.van} van</span><span><span class="dot round" style="background:var(--red)"></span> ${r.noVan} no van</span><span class="muted">● ${r.sin} sin contestar</span></div>
-          ${Logic.puedeContestar(e) ? `<div class="small amber mt">${ICON.clock} Pueden contestar hasta las ${esc(e.hora)}, que es cuando empieza.</div>` : `<div class="small muted mt">Vinieron <b class="mono" style="color:var(--text)">${r.vinieron}</b> · faltaron <b class="mono red">${r.faltaron}</b></div>`}
-          <button class="btn block mt" data-conf="${e.id}" style="border-color:rgba(106,242,143,.4);color:var(--green)">${ICON.check} Marcar los que confirmaron</button>
-          ${Logic.puedeContestar(e) ? `<button class="btn block mt-s" data-alerta-ent="${e.fecha}">${ICON.bell} ${Logic.alertasActivas().some((a) => a.fecha === e.fecha && (!a.equipoId || a.equipoId === eq.id)) ? 'Alerta enviada · ajustar' : 'Enviar alerta en la app'}</button>` : ''}
-          ${sinC.length ? `<button class="btn block mt-s" data-recordar="${e.id}">${ICON.alert} Recordar a ${sinC.length} por WhatsApp</button>` : ''}
-          ${ents.length > 1 ? `<div class="xs muted mt">Hay ${ents.length} entrenos este día; se muestra el primero.</div>` : ''}
-        </div><div>${deps.map((d) => {
-          const a = Logic.asist(e.id, d.id);
-          const tag = a && a.respuesta === 'voy' ? `<span class="tag green">${a.porEntrenador ? 'Lo puso el entrenador: va' : 'Dijo que va'}</span>` : a && a.respuesta === 'no' ? `<span class="tag red">No va${a.motivo ? ' · ' + esc(a.motivo) : ''}</span>` : '<span class="tag">Sin contestar</span>';
-          return `<div class="att-row" data-dep="${d.id}"><div class="grow"><b>${esc(d.nombre)}</b><div class="mt-s">${tag}</div></div><div class="toggle2"><button data-p="1" class="${Logic.vino(e, d.id) === true ? 'si' : ''}">${Logic.resultadoDe(e.id, d.id) ? 'Mandó' : 'Vino'}</button><button data-p="0" class="${Logic.vino(e, d.id) === false ? 'no' : ''}">No vino</button></div></div>`;
-        }).join('')}</div></div>`;
-        main._entreno = e;
-      }
-    } else if (st.asModo === 'semana') {
-      cuerpo = `<div class="table-wrap"><table class="t matrix"><thead><tr><th>Deportista</th>${semana.map((d) => `<th class="r" style="text-align:center">${U.DIAS_3[U.diaSemana(d)]} ${U.parse(d).getDate()}</th>`).join('')}<th class="r">%</th></tr></thead><tbody>
-        ${deps.map((d) => {
-          let si = 0, tot = 0;
-          const celdas = semana.map((f) => {
-            const e = entsSem.find((x) => x.fecha === f);
-            if (!e) return '<td class="m dim">·</td>';
-            const a = Logic.asist(e.id, d.id); const v = Logic.vino(e, d.id);
-            if (v !== null) { tot++; if (v) si++; }
-            const cls = v === true ? 'si' : v === false ? 'no' : a && a.respuesta === 'voy' ? 'voy' : '';
-            const txt = v === true ? '✓' : v === false ? '✕' : a && a.respuesta === 'voy' ? '?' : a && a.respuesta === 'no' ? '–' : '';
-            return `<td class="m"><span class="mcell ${cls}" data-cell="${e.id}|${d.id}" title="${a && a.respuesta ? 'Respondió: ' + a.respuesta : 'Sin respuesta'}">${txt}</span></td>`;
-          }).join('');
-          return `<tr><td><b>${esc(d.nombre)}</b></td>${celdas}<td class="r num ${tot && si / tot < 0.7 ? 'red' : ''}">${tot ? Math.round((si / tot) * 100) + '%' : '—'}</td></tr>`;
-        }).join('')}</tbody></table></div><div class="xs dim mt-s">✓ = mandó el trabajo (o lo marcaste vos), ✕ = dijo que iba y no lo mandó. "?" = dijo que va, todavía sin trabajo. Tocá una celda para corregirla a mano.</div>`;
-    } else {
-      const ym = st.asDia.slice(0, 7);
-      const entsMes = DB.where('entrenos', (e) => Logic.entrenoDeEquipo(e, eq.id) && e.fecha.startsWith(ym) && e.fecha <= hoy);
-      cuerpo = `<div class="table-wrap"><table class="t"><thead><tr><th>Deportista</th><th class="r">Entrenos</th><th class="r">Vino</th><th class="r">Faltó</th><th class="r">Sin dato</th><th style="width:30%">Asistencia</th></tr></thead><tbody>
-        ${deps.map((d) => {
-          let si = 0, no = 0, sp = 0;
-          entsMes.forEach((e) => { const v = Logic.vino(e, d.id); if (v === true) si++; else if (v === false) no++; else sp++; });
-          const pct = si + no ? Math.round((si / (si + no)) * 100) : null;
-          return `<tr><td><b>${esc(d.nombre)}</b></td><td class="r num">${entsMes.length}</td><td class="r num green">${si}</td><td class="r num red">${no}</td><td class="r num muted">${sp}</td><td><div class="row gap"><div class="progress"><i style="width:${pct || 0}%;background:${pct < 70 ? 'var(--red)' : pct < 85 ? 'var(--amber)' : 'var(--green)'}"></i></div><span class="mono small" style="width:40px;text-align:right">${pct === null ? '—' : pct + '%'}</span></div></td></tr>`;
-        }).join('')}</tbody></table></div>`;
-    }
-    main.innerHTML = head + cuerpo;
-    const re = () => V.equipo_asistencia(host, eq);
-    U.on(main, 'click', '[data-modo]', (e, b) => { st.asModo = b.dataset.modo; re(); });
-    const sw = $('[data-eq-sw]', main);
-    if (sw) sw.onchange = () => { location.hash = `#/equipo/${sw.value}/asistencia`; };
-    U.on(main, 'click', '[data-nav]', (e, b) => {
-      const n = Number(b.dataset.nav);
-      if (st.asModo === 'mes') { const d = U.parse(st.asDia); st.asDia = U.iso(new Date(d.getFullYear(), d.getMonth() + n, 1)); } else st.asDia = U.addDias(st.asDia, 7 * n);
-      re();
-    });
-    U.on(main, 'click', '[data-dia]', (e, b) => { st.asDia = b.dataset.dia; re(); });
-    U.on(main, 'click', '[data-p]', (e, b) => {
-      const ent = main._entreno; const depId = b.closest('[data-dep]').dataset.dep;
-      const a = Logic.asist(ent.id, depId); const v = b.dataset.p === '1';
-      Logic.setAsist(ent.id, depId, { presente: a && a.presente === v ? null : v, porEntrenador: true });
-      re();
-    });
-    U.on(main, 'click', '[data-conf]', (e, b) => { deps.forEach((d) => { const a = Logic.asist(b.dataset.conf, d.id); if (a && a.respuesta === 'voy') Logic.setAsist(b.dataset.conf, d.id, { presente: true }); }); re(); });
-    U.on(main, 'click', '[data-alerta-ent]', (e, b) => Coach.alertaModal({ fecha: b.dataset.alertaEnt, equipoId: eq.id }, re));
-    U.on(main, 'click', '[data-recordar]', (e, b) => {
-      const ent = DB.get('entrenos', b.dataset.recordar);
-      const sinC = deps.filter((d) => { const a = Logic.asist(ent.id, d.id); return !a || !a.respuesta; });
-      const txt = `🚣 ${eq.nombre}: entreno ${U.fechaLarga(ent.fecha)} a las ${ent.hora} (${ent.titulo}). Falta que contesten en la app: ${sinC.map((d) => d.nombre.split(' ')[0]).join(', ')}. ¡Gracias!`;
-      U.modal({
-        titulo: 'Recordatorio', sub: `${sinC.length} sin contestar`, ancho: 480,
-        html: `<div class="field"><label>Mensaje</label><textarea class="input" readonly style="min-height:110px">${esc(txt)}</textarea></div><div class="row gap end"><button class="btn" data-copy>Copiar</button><a class="btn primary" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(txt)}">Enviar por WhatsApp</a></div>`,
-        onMount: (el) => { $('[data-copy]', el).onclick = () => { navigator.clipboard?.writeText(txt); U.toast('Mensaje copiado'); }; },
-      });
-    });
-    U.on(main, 'click', '[data-cell]', (e, c) => {
-      const [eid, did] = c.dataset.cell.split('|');
-      const a = Logic.asist(eid, did);
-      const next = !a || a.presente === null || a.presente === undefined ? true : a.presente === true ? false : null;
-      Logic.setAsist(eid, did, { presente: next, porEntrenador: true });
-      re();
-    });
-    U.on(main, 'click', '[data-csv]', () => {
-      const ents = Logic.entrenosRango(semana[0], semana[6], eq.id).sort((a, b) => a.fecha.localeCompare(b.fecha));
-      U.descargarCSV(`asistencia-${eq.nombre}-${semana[0]}`, [['Deportista', ...ents.map((e) => `${e.fecha} ${e.hora || ''}`)],
-        ...deps.map((d) => [d.nombre, ...ents.map((e) => { const a = Logic.asist(e.id, d.id); const v = Logic.vino(e, d.id); return v === true ? 'Vino' : v === false ? 'No vino' : a && a.respuesta === 'voy' ? 'Dijo que va' : a && a.respuesta === 'no' ? 'Dijo que no' : ''; })])]);
-    });
-  };
-
-  /* ============================================================
      Rankings: el entrenador los crea y decide cuáles ven los deportistas
      ============================================================ */
   const medalla = (i) => ['🥇', '🥈', '🥉'][i] || String(i + 1);
@@ -884,7 +835,7 @@
     });
     $('[data-comparar]', main).onchange = (e) => { DB.put('rankings', { ...cfg, compararEntrenos: e.target.checked }); U.toast(e.target.checked ? 'Pueden comparar cada entreno' : 'Comparar entrenos desactivado'); };
     U.on(main, 'click', '[data-sugeridos]', () => {
-      [['Metros del mes', 'metros', 'mes'], ['Mejor /500 de la temporada', 'parcial', 'temp'], ['Asistencia del mes', 'asistencia', 'mes']]
+      [['Metros del mes', 'metros', 'mes'], ['Mejor /500 de la temporada', 'parcial', 'temp']]
         .forEach(([nombre, metrica, periodo], i) => DB.put('rankings', { nombre, metrica, periodo, equipoId: '', visible: false, orden: i + 1 }));
       U.toast('Rankings creados. Publicá los que quieras que vean.', 'ok');
       re();
