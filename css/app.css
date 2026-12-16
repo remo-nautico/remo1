@@ -580,3 +580,9 @@ select.sel-no { border-color: rgba(255, 107, 94, .7); color: var(--red); }
 /* Categorías de trabajo (Z1, Z2, sprints, pruebas) */
 .cat-tag { display: inline-block; font: 600 10px/1.5 var(--mono); letter-spacing: .03em; color: var(--c); border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); background: color-mix(in srgb, var(--c) 12%, transparent); border-radius: 5px; padding: 0 5px; margin-right: 6px; vertical-align: 2px; white-space: nowrap; }
 .cat-pills .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; }
+
+/* Zonas por paladas (Club) */
+.zonas-grid { display: grid; gap: 8px; }
+.zona-fila { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.zona-fila .cat-tag { min-width: 58px; text-align: center; }
+.zona-fila input { width: 72px; text-align: center; }

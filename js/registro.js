@@ -141,11 +141,17 @@ const Registro = (() => {
     const kpi = (l, v, c = '') => `<div class="kpi"><div class="lbl">${l}</div><div class="v ${c}" style="font-size:18px">${v}</div></div>`;
     U.modal({
       titulo: r.titulo || 'Sesión', sub: [dep, U.fechaLarga(r.fecha), tipo].filter(Boolean).join(' · '), ancho: 560,
-      html: `${tagCategoria(r, true)}<div class="grid3 mb${Logic.categoriaDe(r) ? ' mt-s' : ''}">${kpi('Metros', r.metros ?? '—')}${kpi('Tiempo', U.fmtTiempo(r.tiempo))}${kpi('/500', U.fmtTiempo(r.parcial), 'green')}${kpi('Vatios', r.vatios ?? '—')}${kpi('Spm', r.spm ?? '—')}${kpi('Pulso', r.ppm ?? '—')}</div>
+      html: `<div class="row gap wrap mb-s">${tagCategoria(r, true)}<label class="row gap-s xs muted" style="margin-left:auto;max-width:100%;min-width:0">Categoría <select class="input sm" data-cat-rapida style="width:auto;max-width:100%;min-width:0;flex:1;padding:4px 8px">${selectCategoria(r.categoria, Logic.categoriaDe({ ...r, categoria: null }))}</select></label></div><div class="grid3 mb">${kpi('Metros', r.metros ?? '—')}${kpi('Tiempo', U.fmtTiempo(r.tiempo))}${kpi('/500', U.fmtTiempo(r.parcial), 'green')}${kpi('Vatios', r.vatios ?? '—')}${kpi('Spm', r.spm ?? '—')}${kpi('Pulso', r.ppm ?? '—')}</div>
         ${r.series && r.series.length ? tablaSeries(r) : ''}
         <div class="small muted mt">${[r.energia ? `Energía ${r.energia}/5` : '', r.coste ? `Coste ${r.coste}/10` : ''].filter(Boolean).join(' · ')}${r.comentario ? `<br>“${e(r.comentario)}”` : ''}</div>
         <div class="row gap end mt"><button class="btn" data-edit>${ICON.edit} Editar</button><button class="btn primary" data-close>Cerrar</button></div>`,
-      onMount: (el, close) => { el.querySelector('[data-edit]').onclick = () => { close(); editorModal({ deportistaId: r.deportistaId, resultado: r, entreno: r.entrenoId ? DB.get('entrenos', r.entrenoId) : null, onGuardado: opts.onGuardado }); }; },
+      onMount: (el, close) => {
+        el.querySelector('[data-cat-rapida]').onchange = (ev) => {
+          const nuevo = DB.put('resultados', { ...r, categoria: ev.target.value || null });
+          close(); U.toast('Categoría guardada', 'ok');
+          if (opts.onGuardado) opts.onGuardado(nuevo); else App.route();
+        };
+        el.querySelector('[data-edit]').onclick = () => { close(); editorModal({ deportistaId: r.deportistaId, resultado: r, entreno: r.entrenoId ? DB.get('entrenos', r.entrenoId) : null, onGuardado: opts.onGuardado }); }; },
     });
   }
 
@@ -161,7 +167,7 @@ const Registro = (() => {
   const catDe = (r) => Logic.categoriaDe(r) || 'sin';
   function selectCategoria(sel, auto) {
     const ai = auto ? Logic.infoCategoria(auto).nombre : '';
-    return `<option value="">Automática${ai ? ` (${ai})` : ''}</option>` + CAT_ORDEN.map((c) => `<option value="${c}" ${sel === c ? 'selected' : ''}>${Logic.CATEGORIAS[c].nombre} · ${Logic.CATEGORIAS[c].desc}</option>`).join('');
+    return `<option value="">Automática${ai ? ` (${ai})` : ''}</option>` + CAT_ORDEN.map((c) => `<option value="${c}" ${sel === c ? 'selected' : ''}>${Logic.CATEGORIAS[c].nombre} · ${Logic.CATEGORIAS[c].desc}${Logic.rangoTxt(c) ? ` (${Logic.rangoTxt(c)})` : ''}</option>`).join('');
   }
   function tagCategoria(r, largo) {
     const c = Logic.categoriaDe(r);

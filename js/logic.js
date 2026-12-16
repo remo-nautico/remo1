@@ -101,6 +101,20 @@ const Logic = (() => {
     prueba: { nombre: 'Pruebas', desc: 'Tests y pruebas', color: '#ff6b9d' },
   };
   const SIN_CAT = { nombre: 'Sin categoría', desc: '', color: '#8a96a6' };
+  // Rangos de paladas por minuto de cada zona (el entrenador los cambia en Club)
+  const ZONAS_DEF = { z1: { min: 14, max: 20 }, z2: { min: 21, max: 28 }, sprint: { min: 29, max: 60 } };
+  function zonasConfig() {
+    const c = DB.get('ajustes', 'zonas');
+    const r = {};
+    Object.keys(ZONAS_DEF).forEach((k) => { r[k] = { ...ZONAS_DEF[k], ...((c && c.rangos && c.rangos[k]) || {}) }; });
+    return r;
+  }
+  function zonaPorRitmo(rate) {
+    if (!rate) return null;
+    const z = zonasConfig();
+    return ['z1', 'z2', 'sprint'].find((k) => rate >= z[k].min && rate <= z[k].max) || null;
+  }
+  const rangoTxt = (c) => { const z = zonasConfig()[c]; return z ? `${z.min}–${z.max} spm` : ''; };
   const sinAc = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   // "2.000" → 2000 · "1,5" → 1.5
   const numTxt = (t) => (/^\d{1,2}\.\d{3}$/.test(t) ? Number(t.replace('.', '')) : Number(t.replace(',', '.')));
@@ -124,7 +138,7 @@ const Logic = (() => {
     const t = sinAc(r.titulo);
     const m = t.match(/\ba\s*(\d{2})\b|\b(\d{2})\s*(?:rpm|spm|pal)|\br\s?(\d{2})\b/);
     const v = m ? Number(m[1] || m[2] || m[3]) : r.spm;
-    return v && v >= 14 && v <= 50 ? v : null;
+    return v && v >= 10 && v <= 60 ? v : null;
   }
   // Categoría automática a partir del entreno, el título y los datos
   function categoriaAuto(r) {
@@ -143,12 +157,12 @@ const Logic = (() => {
     if (iv) {
       const corto = (iv.metros && iv.metros <= 500) || (iv.seg && iv.seg <= 120);
       if (full || corto) return 'sprint';
-      return rate && rate <= 20 ? 'z1' : 'z2';
+      return zonaPorRitmo(rate) || 'z2';
     }
     if (full) return 'prueba';
     if (/salida|arranque|largadas/.test(t)) return 'sprint';
     if ((r.metros && r.metros <= 1000) || (r.tiempo && r.tiempo <= 240)) return 'sprint';
-    return rate && rate <= 20 ? 'z1' : 'z2';
+    return zonaPorRitmo(rate) || 'z2';
   }
   // Lo que eligió el deportista/entrenador manda; si no, la del entreno; si no, la automática
   function categoriaDe(r) {
@@ -297,6 +311,6 @@ const Logic = (() => {
   return {
     TIPOS, ANOTA, MODALIDADES, CLASES, PLAZAS, esShell, METRICAS,
     armarResultado, equipo, equipos, equiposDe, enEquipo, nombresEquipos, conEquipos, equiposEntreno, entrenoDeEquipo, eqDeEntreno, deportistasDe, entrenosDia, entrenosRango, resultadoDe, resultadosDep,
-    eventosOrden, eventosDe, topEntreno, anotaronEntreno, RANK_METRICAS, RANK_PERIODOS, tablaRanking, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, nombreBote, mejores, metrosMes, colorEquipo, nombreDep, CATEGORIAS, categoriaDe, categoriaAuto, infoCategoria, es2000, tiempo2000,
+    eventosOrden, eventosDe, topEntreno, anotaronEntreno, RANK_METRICAS, RANK_PERIODOS, tablaRanking, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, nombreBote, mejores, metrosMes, colorEquipo, nombreDep, CATEGORIAS, categoriaDe, categoriaAuto, infoCategoria, es2000, tiempo2000, ZONAS_DEF, zonasConfig, zonaPorRitmo, rangoTxt,
   };
 })();
