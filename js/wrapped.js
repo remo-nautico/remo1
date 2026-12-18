@@ -240,14 +240,14 @@ const Wrapped = (() => {
     return new Promise((res) => c.toBlob(res, 'image/png'));
   }
 
-  async function compartir(d, boton) {
+  const slug = (t) => String(t || 'remo').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-');
+  async function compartirImagen(blobP, nombreArch, titulo, boton) {
     if (boton) boton.disabled = true;
     try {
-      const blob = await imagen(d);
-      const nombreArch = `temporada-${d.anio}-${(d.nombre || 'remo').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-')}.png`;
+      const blob = await blobP;
       const file = new File([blob], nombreArch, { type: 'image/png' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({ files: [file], title: `Mi temporada ${d.anio}` });
+        await navigator.share({ files: [file], title: titulo });
       } else {
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob); a.download = nombreArch;
@@ -258,6 +258,7 @@ const Wrapped = (() => {
     } catch (err) { if (err && err.name !== 'AbortError') U.toast('No se pudo compartir: ' + err.message, 'error'); }
     if (boton) boton.disabled = false;
   }
+  const compartir = (d, boton) => compartirImagen(imagen(d), `temporada-${d.anio}-${slug(d.nombre)}.png`, `Mi temporada ${d.anio}`, boton);
 
   /* ---------- Reproductor ---------- */
   function abrir(depId, anio) {
@@ -265,11 +266,15 @@ const Wrapped = (() => {
     const d = anio && datos(depId, anio);
     if (!d) { U.toast('Todavía no hay entrenamientos para armar la temporada.', 'error'); return; }
     d.dep.id = d.dep.id || depId;
-    const S = slides(d);
+    return reproducir(slides(d), `Temporada ${anio}`, (b) => compartir(d, b));
+  }
+
+  // Pasa las historias S a pantalla completa. alCompartir(boton) se llama desde [data-wr-compartir].
+  function reproducir(S, etiqueta, alCompartir) {
     let i = 0, timer = null, t0 = 0, restante = MS_SLIDE, pausado = false;
     const el = document.createElement('div');
     el.className = 'wr';
-    el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', `Temporada ${anio}`);
+    el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', etiqueta);
     el.innerHTML = `<div class="wr-box"><div class="wr-prog">${S.map(() => '<i><b></b></i>').join('')}</div>
       <button class="wr-x" data-wr-cerrar aria-label="Cerrar">${ICON.x}</button><div class="wr-stage"></div></div>`;
     document.body.appendChild(el);
@@ -285,15 +290,15 @@ const Wrapped = (() => {
     };
     const programar = () => {
       clearTimeout(timer);
-      if (S[i].final || pausado) return;
+      if (S[i].final || S[i].quieto || pausado) return;
       t0 = Date.now();
       timer = setTimeout(() => ir(i + 1), restante);
     };
     const pintarBarras = () => barras.forEach((b, k) => {
       b.style.transition = 'none';
       b.style.width = k < i ? '100%' : '0%';
-      if (k === i && !S[i].final) { void b.offsetWidth; b.style.transition = `width ${restante}ms linear`; b.style.width = '100%'; }
-      if (k === i && S[i].final) b.style.width = '100%';
+      if (k === i && !S[i].final && !S[i].quieto) { void b.offsetWidth; b.style.transition = `width ${restante}ms linear`; b.style.width = '100%'; }
+      if (k === i && (S[i].final || S[i].quieto)) b.style.width = '100%';
     });
     function ir(n) {
       if (n < 0) n = 0;
@@ -304,7 +309,7 @@ const Wrapped = (() => {
       pintarBarras(); contar(); programar();
     }
     const pausar = () => {
-      if (pausado || S[i].final) return;
+      if (pausado || S[i].final || S[i].quieto) return;
       pausado = true; clearTimeout(timer);
       restante = Math.max(300, restante - (Date.now() - t0));
       const b = barras[i]; const w = getComputedStyle(b).width; b.style.transition = 'none'; b.style.width = w;
@@ -329,12 +334,12 @@ const Wrapped = (() => {
     // Tocar: izquierda vuelve, derecha avanza; mantener apretado pausa
     let abajo = 0, mantener = null;
     box.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('button')) return;
+      if (e.target.closest('button, select, input, a')) return;
       abajo = Date.now(); mantener = setTimeout(pausar, 220);
     });
     box.addEventListener('pointerup', (e) => {
       clearTimeout(mantener);
-      if (e.target.closest('button') || !abajo) return;
+      if (e.target.closest('button, select, input, a') || !abajo) return;
       const corto = Date.now() - abajo < 220; abajo = 0;
       if (!corto) { seguir(); return; }
       const r = box.getBoundingClientRect();
@@ -346,10 +351,10 @@ const Wrapped = (() => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.wrCerrar !== undefined) cerrar();
       else if (b.dataset.wrOtra !== undefined) ir(0);
-      else if (b.dataset.wrCompartir !== undefined) compartir(d, b);
+      else if (b.dataset.wrCompartir !== undefined && alCompartir) alCompartir(b);
     });
     ir(0);
-    return { cerrar, ir: (n) => ir(n), total: S.length };
+    return { cerrar, ir: (n) => ir(n), total: S.length, repintar: () => ir(i) };
   }
 
   // Tarjeta para entrar (deportista)
@@ -365,5 +370,5 @@ const Wrapped = (() => {
     if (b && b.dataset.dep) abrir(b.dataset.dep, b.dataset.wrapped);
   });
 
-  return { abrir, datos, aniosDe, anioPorDefecto, bannerHTML, imagen };
+  return { abrir, datos, aniosDe, anioPorDefecto, bannerHTML, imagen, reproducir, compartirImagen, slug, nf, plural, km, horasTxt, DIAS };
 })();
