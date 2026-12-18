@@ -219,6 +219,7 @@ const Coach = (() => {
           </div>
         </div>
         <div class="col gap">
+          ${WrappedCoach.bannerHTML()}
           <div class="card">
             <div class="card-head"><span class="eyebrow">Pendiente</span>${pend.length ? `<span class="badge red">${pend.length}</span>` : ''}</div>
             ${pend.length ? `<div class="list">${pend.map((p) => `<div class="list-item click" ${p.act} style="padding:10px 2px"><span class="dot round" style="background:var(--${p.c})"></span><div class="grow"><b class="small">${esc(p.t)}</b><div class="xs muted">${esc(p.s)}</div></div><span class="dim">${ICON.right}</span></div>`).join('')}</div>` : '<div class="small muted">Todo al día. 👌</div>'}
