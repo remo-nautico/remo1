@@ -29,6 +29,7 @@ const Coach = (() => {
         <div class="logo">${ICON.oar} REMO</div>
         <div class="n">${esc(DB.club.nombre || 'Mi club')}</div>
       </div>
+      <button class="buscar-btn" data-buscar>${ICON.search}<span class="grow">Buscar…</span><kbd>Ctrl K</kbd></button>
       <nav class="nav">
         ${navItem('#/panel', ICON.cal, 'Programar entrenos', path)}
         ${navItem('#/calendario', ICON.grid, 'Calendario', path)}
@@ -36,6 +37,7 @@ const Coach = (() => {
         ${navItem('#/remeros', ICON.users, 'Remeros del club', path)}
         ${navItem('#/entrenamientos', ICON.ergo, 'Entrenamientos', path)}
         ${navItem('#/seguimiento', ICON.chart, 'Seguimiento', path)}
+        ${navItem('#/comparar', ICON.users, 'Comparar deportistas', path)}
         ${navItem('#/agua', ICON.boat, 'Botes en el agua', path)}
         ${navItem('#/hangar', ICON.boat, 'Hangar', path)}
         ${navItem('#/eventos', ICON.flag, 'Eventos', path)}
@@ -76,7 +78,7 @@ const Coach = (() => {
       root.innerHTML = `<div class="coach">
         <aside class="side"></aside>
         <div>
-          <div class="topbar-m"><div class="logo">${ICON.oar} REMO</div><span class="small muted ellipsis" data-club-m></span><span class="avatar" data-av-m></span></div>
+          <div class="topbar-m"><div class="logo">${ICON.oar} REMO</div><span class="small muted ellipsis" data-club-m></span><button class="icon-btn sm" data-buscar aria-label="Buscar">${ICON.search}</button><span class="avatar" data-av-m></span></div>
           <main class="main"></main>
         </div>
         <nav class="tabbar coach-tabbar">
@@ -139,7 +141,7 @@ const Coach = (() => {
       <div class="card sess" style="--c:${eq ? eq.color : '#888'}">
         <div class="row between"><div class="row gap-s"><span class="dot" style="background:${eq ? eq.color : '#888'}"></span><b>${esc(eq ? eq.nombre : '—')}</b>${conFecha ? `<span class="muted small">· ${U.fechaCorta(e.fecha)}</span>` : ''}</div><span class="mono muted">${esc(e.hora || '')}</span></div>
         <div class="title click" data-entreno="${e.id}" style="cursor:pointer">${esc(e.titulo)}</div>
-        <div class="wk"><b class="mono xs" style="color:${tipo.color}">${tipo.corto}</b> ${esc(U.descBloques(e.bloques) || e.notas || '')}${anotan ? ' · anotan datos' : ''}${e.esTest ? ' · <span class="amber">test</span>' : ''}</div>
+        <div class="wk"><b class="mono xs" style="color:${tipo.color}">${tipo.corto}</b> ${esc([U.descBloques(e.bloques), e.notas].find((x) => x && x.trim() !== (e.titulo || '').trim()) || '')}${anotan ? ' · anotan datos' : ''}${e.esTest ? ' · <span class="amber">test</span>' : ''}</div>
         ${e.tipo === 'agua' ? (() => { const bs = Logic.botesArmados(e); const lug = bs.reduce((a, b) => a + b.asientos.length, 0); const ocu = bs.reduce((a, b) => a + b.asientos.filter(Boolean).length, 0); return `<div class="row gap xs mt-s"><span class="muted grow ellipsis">${ICON.boat} ${bs.length ? esc(bs.map(Logic.nombreBote).join(', ')) : 'Sin armar'}</span><button class="link" data-botes="${e.id}">Armar botes ${lug ? `${ocu}/${lug}` : ''}</button></div>`; })() : ''}
         ${anotan ? `<div class="row gap mt-s"><span class="small muted" style="width:80px">Anotaron</span><div class="progress"><i style="width:${ra.total ? (ra.anot / ra.total) * 100 : 0}%"></i></div><span class="mono small">${ra.anot}/${ra.total}</span></div>` : ''}
         ${(() => { const tp = Logic.topEntreno(e); return tp.lista.length ? `<div class="top-mini mt-s click" data-entreno="${e.id}"><span class="xs muted">Top</span>${tp.lista.map((x, i) => `<span class="xs"><b>${['🥇', '🥈', '🥉'][i]}</b> ${esc(x.d.nombre.split(' ')[0])} <span class="mono muted">${esc(x.v.replace(' /500', ''))}</span></span>`).join('')}</div>` : ''; })()}
@@ -156,6 +158,14 @@ const Coach = (() => {
     if (sinEq) out.push({ c: 'cyan', t: `${sinEq} deportista${sinEq > 1 ? 's' : ''} sin equipo`, s: 'Asignales un equipo', act: 'data-integrantes' });
     const sol = DB.all('solicitudes').length;
     if (sol) out.push({ c: 'green', t: `${sol} solicitud${sol > 1 ? 'es' : ''} de alta`, s: 'Por revisar', act: 'data-go="#/solicitudes"' });
+    // De Seguimiento y Botes en el agua (coach3.js)
+    if (Coach.extra) {
+      const x = Coach.extra.resumen();
+      if (x.faltan) out.push({ c: 'amber', t: `${x.faltan} sin anotar en los últimos 3 días`, s: 'Mandales un recordatorio', act: 'data-go="#/seguimiento/hoy"' });
+      if (x.empeoran) out.push({ c: 'red', t: `${x.empeoran} deportista${x.empeoran > 1 ? 's' : ''} empeorando o sin entrenar`, s: 'Mirá las tendencias', act: 'data-go="#/seguimiento/tendencia"' });
+      if (x.cargaAlta) out.push({ c: 'amber', t: `${x.cargaAlta} con la carga muy alta esta semana`, s: 'Más de 30 % sobre su promedio', act: 'data-go="#/seguimiento/carga"' });
+      if (x.botes) out.push({ c: 'cyan', t: `${x.botes} salida${x.botes > 1 ? 's' : ''} al agua sin bote o asiento`, s: 'Completalas', act: 'data-go="#/agua"' });
+    }
     const inc = DB.where('incidencias', (i) => !i.resuelta).length;
     if (inc) out.push({ c: 'red', t: `${inc} incidencia${inc > 1 ? 's' : ''} en el hangar`, s: 'Sin resolver', act: 'data-go="#/hangar/incidencias"' });
     return out;
@@ -200,9 +210,9 @@ const Coach = (() => {
           <div class="row between mt-l mb-s"><div><span class="eyebrow">Semana ${U.numSemana(semana[0])}</span> <span class="muted small">${eqs.length} equipos · ${entSem.length} entrenos</span></div><a href="#/calendario" class="small">Ver mes completo ›</a></div>
           <div class="week-grid">
             ${semana.map((d) => `
-              <div class="d">
+              <div class="d" data-soltar="${d}">
                 <div class="dh ${d === hoy ? 'today' : ''}"><span>${U.DIAS_3[U.diaSemana(d)]}</span><b>${U.parse(d).getDate()}</b></div>
-                ${Logic.entrenosDia(d).map((e) => `<div class="ev" style="--c:${Logic.colorEquipo(e.equipoId)}" data-entreno="${e.id}"><span class="mono muted">${esc(e.hora || '')}</span><b class="ellipsis">${esc(e.titulo)}</b><span class="muted xs ellipsis" style="display:block">${esc(Logic.eqDeEntreno(e)?.nombre || '')}</span></div>`).join('')}
+                ${Logic.entrenosDia(d).map((e) => `<div class="ev" style="--c:${Logic.colorEquipo(e.equipoId)}" data-entreno="${e.id}" draggable="true" data-arrastrar="${e.id}" title="Arrastralo a otro día para moverlo"><span class="mono muted">${esc(e.hora || '')}</span><b class="ellipsis">${esc(e.titulo)}</b><span class="muted xs ellipsis" style="display:block">${esc(Logic.eqDeEntreno(e)?.nombre || '')}</span></div>`).join('')}
                 ${Logic.eventosOrden().filter((ev) => d >= ev.fecha && d <= (ev.fechaFin || ev.fecha)).map((ev) => `<div class="ev" style="--c:${ev.tipo === 'competicion' ? 'var(--red)' : 'var(--purple)'}" data-go="#/eventos">${ICON.flag}<b class="ellipsis">${esc(ev.nombre)}</b></div>`).join('')}
                 <div style="padding:4px 6px"><button class="link muted xs" data-programar="${d}">+ programar</button></div>
               </div>`).join('')}
@@ -542,12 +552,18 @@ const Coach = (() => {
         <button class="btn sm danger" data-a="borrar">${ICON.trash}</button>
       </div>
       <div class="table-wrap"><table class="t series-t">
-        <thead><tr><th>Deportista</th>${e.tipo === 'agua' ? '<th>Bote</th>' : ''}${Array.from({ length: nSeries }, (_, i) => `<th class="r">${i + 1}</th>`).join('')}<th class="r">/500</th><th class="r">W</th><th class="r">Spm</th><th class="r">Ppm</th><th class="r" title="Energía 1-5 · Coste 1-10">E · C</th><th></th></tr></thead>
+        <thead><tr><th>Deportista</th>${e.tipo === 'agua' ? '<th>Bote</th>' : ''}${Array.from({ length: nSeries }, (_, i) => `<th class="r">${i + 1}</th>`).join('')}<th class="r" title="Última serie menos la primera">Caída</th><th class="r">/500</th><th class="r">W</th><th class="r">Spm</th><th class="r">Ppm</th><th class="r" title="Energía 1-5 · Coste 1-10">E · C</th><th></th></tr></thead>
         <tbody>
           ${conR.concat(sinR).map(({ d, r }) => `<tr>
             <td><b>${esc(d.nombre)}</b>${r && r.comentario ? `<div class="xs muted">“${esc(r.comentario)}”</div>` : ''}${!r ? '<div class="xs dim">sin anotar</div>' : ''}</td>
             ${e.tipo === 'agua' ? `<td class="xs">${r && Logic.boteTxt(r) ? esc(Logic.boteTxt(r)) : r ? '<span class="dim">—</span>' : ''}</td>` : ''}
-            ${Array.from({ length: nSeries }, (_, i) => `<td class="r num small">${r && r.series[i] ? U.fmtTiempo(r.series[i].parcial) : ''}</td>`).join('')}
+            ${(() => {
+              // Cada serie comparada con el promedio de esa persona: verde la mejor, rojo si se cae 2 s o más
+              const ps = r ? r.series.map((x) => x.parcial).filter(Boolean) : [];
+              const prom = ps.length ? ps.reduce((a, b) => a + b, 0) / ps.length : null, mejor = ps.length ? Math.min(...ps) : null;
+              return Array.from({ length: nSeries }, (_, i) => { const p = r && r.series[i] ? r.series[i].parcial : null; return `<td class="r num small ${p && ps.length > 1 && p === mejor ? 'green' : p && prom && p - prom >= 2 ? 'red' : ''}">${p ? U.fmtTiempo(p) : ''}</td>`; }).join('');
+            })()}
+            <td class="r num small">${(() => { const ps = r ? r.series.map((x) => x.parcial).filter(Boolean) : []; if (ps.length < 2) return ''; const d = ps[ps.length - 1] - ps[0]; return `<span class="${d >= 2 ? 'red' : d <= -1 ? 'green' : 'muted'}">${d > 0 ? '+' : ''}${d.toFixed(1)}</span>`; })()}</td>
             <td class="r num green">${r ? U.fmtTiempo(r.parcial) : ''}</td>
             <td class="r num">${r && r.vatios ? r.vatios : ''}</td>
             <td class="r num">${r && r.spm ? r.spm : ''}</td>
@@ -556,7 +572,7 @@ const Coach = (() => {
             <td class="r"><button class="btn sm" data-anotar="${d.id}">${r ? 'Ver' : 'Anotar'}</button></td>
           </tr>`).join('')}
         </tbody></table></div>
-      ${nSeries ? '<div class="xs dim mt-s">Columnas 1, 2, 3…: parcial /500 de cada serie. Ordenado del mejor al peor parcial medio.</div>' : ''}`;
+      ${nSeries ? '<div class="xs dim mt-s">Columnas 1, 2, 3…: parcial /500 de cada serie (verde: su mejor serie; rojo: 2 s o más por encima de su promedio). Caída: la última serie menos la primera. Ordenado del mejor al peor parcial medio.</div>' : ''}`;
     U.modal({
       titulo: e.titulo, sub: 'Entreno', ancho: 920, html,
       onMount: (el, close) => {
@@ -614,9 +630,9 @@ const Coach = (() => {
             const out = !d.startsWith(st.calMes);
             const es = ents.filter((e) => e.fecha === d).sort((a, b) => (a.hora || '').localeCompare(b.hora || ''));
             const ev = evs.filter((x) => d >= x.fecha && d <= (x.fechaFin || x.fecha));
-            return `<div class="c ${out ? 'out' : ''} ${d === sel ? 'sel' : ''} ${ev.some((x) => x.tipo === 'competicion') ? 'comp' : ''}" data-dia="${d}">
+            return `<div class="c ${out ? 'out' : ''} ${d === sel ? 'sel' : ''} ${ev.some((x) => x.tipo === 'competicion') ? 'comp' : ''}" data-dia="${d}" data-soltar="${d}">
               <span class="n">${U.parse(d).getDate()}</span>${d === hoy ? '<span class="tag cyan today-b">hoy</span>' : ''}
-              ${out ? '' : es.slice(0, 4).map((e) => `<div class="it"><i style="background:${Logic.colorEquipo(e.equipoId)}"></i><span class="ellipsis">${esc((Logic.eqDeEntreno(e)?.nombre || '').slice(0, 10))}</span><span class="h">${esc(e.hora || '')}</span></div>`).join('')}
+              ${out ? '' : es.slice(0, 4).map((e) => `<div class="it" draggable="true" data-arrastrar="${e.id}"><i style="background:${Logic.colorEquipo(e.equipoId)}"></i><span class="ellipsis">${esc((Logic.eqDeEntreno(e)?.nombre || '').slice(0, 10))}</span><span class="h">${esc(e.hora || '')}</span></div>`).join('')}
               ${!out && es.length > 4 ? `<div class="it dim">+${es.length - 4} más</div>` : ''}
               ${out ? '' : ev.map((x) => `<div class="it" style="color:var(--green)">${ICON.flag}<span class="ellipsis">${esc(x.nombre)}</span></div>`).join('')}
             </div>`;

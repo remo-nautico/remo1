@@ -17,7 +17,7 @@ const Athlete = (() => {
         <nav class="tabbar">
           <a href="#/semana" data-tab="semana">${ICON.cal}<span>Semana</span></a>
           <a href="#/datos" data-tab="datos">${ICON.chart}<span>Mis datos</span></a>
-          <a href="#/ergo" data-tab="ergo" class="center"><span class="ic">${ICON.ergo}</span><span>Ergo</span></a>
+          <a href="#/ergo" data-tab="ergo" class="center"><span class="ic">${ICON.plus}</span><span>Anotar</span></a>
           <a href="#/tabla" data-tab="tabla">${ICON.users}<span>Tabla</span></a>
           <a href="#/perfil" data-tab="perfil">${ICON.user}<span>Perfil</span></a>
         </nav></div>`;
@@ -36,6 +36,8 @@ const Athlete = (() => {
   }
 
   /* ---------------- Semana ---------------- */
+  // Equipos del deportista (null = sin equipo: ve lo de todo el club)
+  const misEquipos = (me) => { const l = Logic.equiposDe(me); return l.length ? l : null; };
   function marcasDia(d, eqId) {
     const es = Logic.entrenosDia(d, eqId);
     const evs = Logic.eventosDe(eqId).filter((e) => d >= e.fecha && d <= (e.fechaFin || e.fecha));
@@ -47,28 +49,28 @@ const Athlete = (() => {
     const hoy = U.hoy();
     const sem = U.semanaDe(st.semana);
     if (!sem.includes(st.dia)) st.dia = sem.includes(hoy) ? hoy : sem[0];
-    const ents = Logic.entrenosDia(st.dia);
+    // Solo los entrenos y eventos de sus equipos
+    const eqF = misEquipos(me);
+    const ents = Logic.entrenosDia(st.dia, eqF);
     const e = ents[0];
-    const proxEv = Logic.eventosDe().filter((x) => (x.fechaFin || x.fecha) >= hoy).slice(0, 2);
+    const proxEv = Logic.eventosDe(eqF).filter((x) => (x.fechaFin || x.fecha) >= hoy).slice(0, 2);
     const esEstaSemana = sem.includes(hoy);
 
     const res = e ? Logic.resultadoDe(e.id, me.id) : null;
     main.innerHTML = `
-      <div class="hero-week">
-        <div class="row between"><div class="eyebrow" style="color:#b9f5c9">${esc(DB.club.nombre)} · ${esc(Logic.nombresEquipos(me))}</div><span class="avatar" style="background:rgba(0,0,0,.25);border-color:rgba(106,242,143,.4)">${U.iniciales(me.nombre)}</span></div>
-        <h1>Semana ${U.numSemana(sem[0])}</h1><div class="small" style="color:#b9d9c4">${U.parse(sem[0]).getDate()} de ${U.MESES[U.parse(sem[0]).getMonth()]} – ${U.parse(sem[6]).getDate()} de ${U.MESES[U.parse(sem[6]).getMonth()]}</div>
-      </div>
+      <div class="row between"><div class="eyebrow">${esc(Logic.nombresEquipos(me) || DB.club.nombre)}</div>${Metas.rachaHTML(me.id)}</div>
+      <div class="sem-nav mt-s"><button class="icon-btn" data-sem="-1" aria-label="Semana anterior">${ICON.left}</button>
+        <div class="grow center"><b>Semana ${U.numSemana(sem[0])}</b> <span class="small muted">${U.parse(sem[0]).getDate()} ${U.MESES_CORTO[U.parse(sem[0]).getMonth()]} – ${U.parse(sem[6]).getDate()} ${U.MESES_CORTO[U.parse(sem[6]).getMonth()]}</span>${esEstaSemana && st.dia === hoy ? '' : '<div><button class="link xs cyan" data-sem="0">Volver a hoy</button></div>'}</div>
+        <button class="icon-btn" data-sem="1" aria-label="Semana siguiente">${ICON.right}</button></div>
       ${(() => { const h = Metas.avisosHTML(me.id); return h ? `<div class="mt">${h}</div>` : ''; })()}
-      <div class="row between mt mb-s"><button class="icon-btn" data-sem="-1">${ICON.left}</button><button class="link muted xs mono" data-sem="0" style="letter-spacing:.14em">${esEstaSemana ? 'ESTA SEMANA' : 'VOLVER A ESTA SEMANA'}</button><button class="icon-btn" data-sem="1">${ICON.right}</button></div>
-      ${e && st.dia === hoy ? `<div class="time-big mb"><span class="cyan">${ICON.clock}</span><div><div class="eyebrow cyan">Hoy</div><div class="t">${esc(e.hora)}${e.horaFin ? ' – ' + esc(e.horaFin) : ''}</div></div></div>` : ''}
-      <div class="days7">${sem.map((d) => {
-        const m = marcasDia(d);
+      <div class="days7 mt-s">${sem.map((d) => {
+        const m = marcasDia(d, eqF);
         return `<div class="d ${d === st.dia ? 'on' : ''} ${m.comp ? 'comp' : ''}" data-dia="${d}"><div class="w">${U.DIAS_CORTO[U.diaSemana(d)]}</div><div class="n">${U.parse(d).getDate()}</div><div class="mk">${m.es.map((x) => `<i class="${x.esTest ? 't' : ''}"></i>`).join('')}${m.comp ? '<i class="c"></i>' : ''}</div></div>`;
       }).join('')}</div>
       <div class="row gap-l xs muted mt-s"><span>— Entreno</span><span class="amber">— Test</span><span class="red">■ Competición</span></div>
       <div class="col gap mt">
         ${e ? `<div class="work-card" data-detalle="${e.id}" style="cursor:pointer">
-          <div class="row between"><span class="eyebrow">${st.dia === hoy ? 'Hoy' : U.DIAS[U.diaSemana(st.dia)]} · ${U.DIAS[U.diaSemana(e.fecha)]} ${U.parse(e.fecha).getDate()} · ${esc(Logic.eqDeEntreno(e).nombre)}</span><span class="tag">${(Logic.TIPOS[e.tipo] || {}).corto || ''}</span></div>
+          <div class="row between"><span class="eyebrow">${st.dia === hoy ? 'Hoy' : `${U.DIAS[U.diaSemana(e.fecha)]} ${U.parse(e.fecha).getDate()}`}${e.hora ? ` · <span class="mono cyan" style="font-size:15px">${esc(e.hora)}${e.horaFin ? '–' + esc(e.horaFin) : ''}</span>` : ''}</span><span class="tag">${(Logic.TIPOS[e.tipo] || {}).corto || ''}</span></div>
           <div class="row between"><div class="t">${esc(e.titulo)}</div>${e.bloques && e.bloques.length ? `<span class="mono small muted">${U.fmtMetros(U.metrosEstimados(e.bloques))} m</span>` : ''}</div>
           ${(() => { const mb = Logic.miBote(e, me.id); return mb ? `<div class="card tight mt-s" style="background:rgba(61,214,208,.08);border-color:rgba(61,214,208,.35)"><div class="small">${ICON.boat} Vas en <b>${esc(mb.barco.nombre)}</b> <span class="xs muted">${esc(mb.barco.clase)}${mb.sinBote ? ' · bote a confirmar' : ''}</span> · <b>${esc(mb.asiento)}</b></div>${mb.companeros.length ? `<div class="xs muted mt-s">Con ${esc(mb.companeros.join(', '))}</div>` : ''}</div>` : Logic.botesDe(e).length ? `<div class="small mt-s">${ICON.boat} Botes: <b>${esc(Logic.botesTxt(e))}</b>${e.tipo === 'agua' ? ' <span class="xs muted">· todavía no te asignaron bote</span>' : ''}</div>` : ''; })()}
           ${e.notas ? `<div class="small muted mt-s">${esc(e.notas)}</div>` : ''}
@@ -161,7 +163,6 @@ const Athlete = (() => {
     const metrosMes = delMedio.filter((r) => r.fecha.startsWith(mesAct)).reduce((a, r) => a + (r.metros || 0), 0);
     main.innerHTML = `
       <div class="eyebrow">${esc(me.nombre)} · ${esc(Logic.nombresEquipos(me))}</div><h1>Mis datos</h1>
-      ${Wrapped.bannerHTML(me.id) ? `<div class="mb">${Wrapped.bannerHTML(me.id)}</div>` : ''}
       <div class="mb">${Registro.toggleMedio(todos, st.ses)}</div>
       <div class="mb">${Registro.chipsCategoria(todos, st.ses)}</div>
       <div class="row gap-s wrap mb">${metricas.map(([k, t]) => `<button class="pill ${st.metrica === k ? 'on' : ''}" style="border:1px solid var(--line2)" data-met="${k}">${t}</button>`).join('')}</div>
@@ -221,7 +222,7 @@ const Athlete = (() => {
     const main = vista(host);
     const me = yo();
     const hoy = U.hoy();
-    const pendientes = DB.where('entrenos', (e) => e.fecha <= hoy && e.fecha >= U.addDias(hoy, -4) && e.anota && e.anota.length && !Logic.resultadoDe(e.id, me.id)).sort((a, b) => b.fecha.localeCompare(a.fecha));
+    const pendientes = DB.where('entrenos', (e) => e.fecha <= hoy && e.fecha >= U.addDias(hoy, -4) && e.anota && e.anota.length && Logic.entrenoDeEquipo(e, misEquipos(me)) && !Logic.resultadoDe(e.id, me.id)).sort((a, b) => b.fecha.localeCompare(a.fecha));
     main.innerHTML = `
       <div class="eyebrow">Anotar</div><h1>¿Qué entrenaste?</h1>
       <div class="card mt row gap click" data-vivo style="border-color:rgba(61,214,208,.45);background:rgba(61,214,208,.06)"><span class="cyan" style="font-size:22px">${ICON.bt || '📶'}</span><div class="grow"><b>Conectar al ergómetro</b><div class="small muted">Datos en vivo en el celular por Bluetooth (PM5 de Concept2)</div></div><span class="dim">${ICON.right}</span></div>
@@ -234,11 +235,27 @@ const Athlete = (() => {
       </div>
       <div class="eyebrow mt-l mb-s">Del plan${pendientes.length ? ' · sin anotar' : ''}</div>
       ${pendientes.map((e) => `<div class="card tight click mb-s row gap" data-ent="${e.id}"><div class="grow"><div class="xs muted">${U.cuando(e.fecha)} · ${(Logic.TIPOS[e.tipo] || {}).nombre}</div><b>${esc(e.titulo)}</b></div><span class="green">${ICON.right}</span></div>`).join('') || '<div class="small muted mb">No tenés entrenos pendientes de anotar. 💪</div>'}
+      ${(() => {
+        // Trabajos recientes para repetir sin cargar todo de nuevo
+        const vistos = new Set();
+        const recientes = Logic.resultadosDep(me.id).filter((r) => r.fecha >= U.addDias(hoy, -21) && r.series && r.series.length).reverse()
+          .filter((r) => { const k = `${r.tipo}|${r.titulo}`; if (vistos.has(k)) return false; vistos.add(k); return true; }).slice(0, 4);
+        return recientes.length ? `<div class="eyebrow mt-l mb-s">Repetir un trabajo</div>${recientes.map((r) => `<div class="card tight click mb-s row gap" data-repetir="${r.id}"><div class="grow"><div class="xs muted">${U.cuando(r.fecha)} · ${(Logic.TIPOS[r.tipo] || {}).nombre || ''}</div><b>${esc(r.titulo || 'Trabajo')}</b></div><span class="xs muted">${r.series.length} serie${r.series.length > 1 ? 's' : ''}</span><span class="green">${ICON.right}</span></div>`).join('')}` : '';
+      })()}
       <button class="btn block mt" data-libre>${ICON.plus} Sesión libre (no está en el plan)</button>
       <input type="file" accept="image/*" capture="environment" data-in="camara" hidden>
       <input type="file" accept="image/*" multiple data-in="galeria" hidden>`;
     U.on(main, 'click', '[data-ent]', (e, b) => { flow = null; location.hash = '#/ergo/' + b.dataset.ent; });
     U.on(main, 'click', '[data-libre]', () => { flow = nuevoFlow(null, { paso: 'libre' }); pintarFlow(host); });
+    U.on(main, 'click', '[data-repetir]', (e, b) => {
+      const r = DB.get('resultados', b.dataset.repetir);
+      if (!r) return;
+      // Mismo plan que la vez pasada: las distancias (o tiempos) de cada serie, hoy
+      const plan = r.series.map((x) => (x.metros && (!x.tiempo || x.metros % 50 === 0) ? { tipo: 'dist', valor: x.metros } : { tipo: 'tiempo', valor: Math.round(x.tiempo) }));
+      flow = nuevoFlow(null, { paso: 'serie', idx: 0, tipo: r.tipo, titulo: r.titulo, anota: ['m', 't', '/500', 'spm', 'ppm'], plan, bote: r.bote || null });
+      flow.series = plan.map((s2) => ({ metros: s2.tipo === 'dist' ? s2.valor : null, tiempo: s2.tipo === 'tiempo' ? s2.valor : null, spm: null, ppm: null }));
+      pintarFlow(host);
+    });
     U.on(main, 'click', '[data-vivo]', () => { flow = nuevoFlow(pendientes.find((x) => x.fecha === hoy && x.tipo === 'ergo') || null, { paso: 'vivo', desde: 'elegir' }); pintarFlow(host); });
     U.on(main, 'click', '[data-foto]', (e, b) => {
       $(`[data-in="${b.dataset.foto}"]`, main).click();
@@ -399,7 +416,7 @@ const Athlete = (() => {
       const s = f.series[f.idx] || (f.series[f.idx] = {});
       const objetivo = plan.tipo === 'dist' ? `${plan.valor} m` : U.fmtDuracion(plan.valor);
       const campo = (k, lbl, sub, val, ph, oblig) => `<div class="row-f" data-campo="${k}"><div><div class="lbl" style="color:var(--text)">${lbl} ${oblig ? '<span class="tag green" style="font-size:9px;padding:1px 5px">obligatorio</span>' : ''}</div><div class="xs muted">${sub}</div></div><input name="${k}" value="${val ?? ''}" placeholder="${ph}" inputmode="${k === 'tiempo' ? 'decimal' : 'numeric'}" autocomplete="off"></div>`;
-      main.innerHTML = cabFlow('', `${esc(f.titulo)} · ${f.idx + 1}/${f.series.length}`) + `
+      main.innerHTML = cabFlow('', `${f.titulo} · ${f.idx + 1}/${f.series.length}`) + `
         <div class="rep-card">
           <div class="row-f"><div><div class="eyebrow">Serie ${f.idx + 1}/${f.series.length} · ${objetivo}</div><div class="xs muted">${plan.descanso ? 'descanso ' + U.fmtDuracion(plan.descanso) : 'anotá lo que marca la pantalla'}</div></div></div>
           ${plan.tipo === 'dist' ? campo('tiempo', 'Tiempo', `en los ${plan.valor} m`, s.tiempo ? U.fmtTiempo(s.tiempo) : '', '0:00.0', true) : campo('metros', 'Metros', `en ${U.fmtDuracion(plan.valor)}`, s.metros, '0', true)}
@@ -533,7 +550,7 @@ const Athlete = (() => {
     const d = PM5.estado();
     if (!d || !d.conectado) {
       const ios = PM5.esIOS();
-      main.innerHTML = cabFlow('Conectar al ergómetro', f.titulo ? esc(f.titulo).toUpperCase() : 'EN VIVO') + `
+      main.innerHTML = cabFlow('Conectar al ergómetro', f.titulo ? f.titulo.toUpperCase() : 'EN VIVO') + `
         <div class="photo-zone mt"><div class="ic">📶</div><b>Ergómetro Concept2 con monitor PM5</b>
           <div class="small muted mt-s">1. En el monitor tocá <b>Conectar</b> (o el ícono de Bluetooth) para que se pueda encontrar.<br>2. Tocá el botón de abajo y elegí el <b>PM5</b> en la lista.</div>
           ${PM5.soportado() ? '<button class="btn primary lg mt" data-conectar>📶 Buscar el ergómetro</button>' : `<div class="small amber mt">${ios ? 'En iPhone, Safari no permite Bluetooth en páginas web. Abrí la app con el navegador <b>Bluefy</b> (gratis en el App Store) y conectá desde ahí.' : 'Este navegador no tiene Bluetooth. Abrí la app en <b>Chrome</b>.'}</div>`}
@@ -650,12 +667,12 @@ const Athlete = (() => {
     // Lo que se ve acá lo decide el entrenador (página Rankings)
     const comparar = Logic.rankingsConfig().compararEntrenos;
     const rks = Logic.rankingsLista().filter((r) => r.visible && true);
-    const modos = [comparar && ['entreno', 'Por entreno'], rks.length && ['ranking', 'Ranking']].filter(Boolean);
+    const modos = [comparar && ['entreno', 'Por entreno'], comparar && ['semana', 'Semana'], rks.length && ['ranking', 'Ranking']].filter(Boolean);
     if (!modos.find(([k]) => k === st.tbModo)) st.tbModo = modos.length ? modos[0][0] : '';
     let cuerpo = '';
     if (st.tbModo === 'entreno') {
       // Entrenos de mi equipo que ya tienen resultados anotados
-      const ents = DB.where('entrenos', (e) => e.fecha <= hoy)
+      const ents = DB.where('entrenos', (e) => e.fecha <= hoy && Logic.entrenoDeEquipo(e, misEquipos(me)))
         .filter((e) => DB.where('resultados', (r) => r.entrenoId === e.id).length)
         .sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.hora || '').localeCompare(a.hora || '')).slice(0, 40);
       if (!ents.find((e) => e.id === st.tbEnt)) st.tbEnt = (ents.find((e) => Logic.resultadoDe(e.id, me.id)) || ents[0] || {}).id || '';
@@ -677,6 +694,17 @@ const Athlete = (() => {
             return filaRank(i, d, me, conParcial ? (r.parcial ? U.fmtTiempo(r.parcial) : '—') : (r.metros ? U.fmtMetros(r.metros) + ' m' : '—'), sub, false);
           }).join('')}`;
       }
+    } else if (st.tbModo === 'semana') {
+      // Metros de esta semana (lunes a hoy) entre los compañeros de equipo
+      const l = U.lunes(hoy);
+      const filas = Logic.deportistasDe(misEquipos(me)).map((d) => {
+        const rs = Logic.resultadosDep(d.id).filter((r) => r.fecha >= l && r.fecha <= hoy);
+        return { d, m: rs.reduce((a, r) => a + (r.metros || 0), 0), n: rs.length };
+      }).filter((x) => x.n).sort((a, b) => b.m - a.m);
+      const mio = filas.findIndex((x) => x.d.id === me.id);
+      cuerpo = `<div class="xs muted mb">Metros desde el lunes ${U.parse(l).getDate()} entre tus compañeros de equipo.</div>
+        ${mio >= 0 ? `<div class="card tight mb"><div class="row gap"><span class="big-num" style="font-size:30px">${mio + 1}º</span><div class="grow small">de ${filas.length}<div class="xs muted">Llevás <b class="mono">${U.fmtKm(filas[mio].m)}</b> en ${filas[mio].n} ${filas[mio].n === 1 ? 'trabajo' : 'trabajos'}</div></div></div></div>` : '<div class="card tight mb small muted">Esta semana todavía no anotaste nada.</div>'}
+        ${filas.map((x, i) => filaRank(i, x.d, me, U.fmtKm(x.m), `${x.n} ${x.n === 1 ? 'trabajo' : 'trabajos'}`, false)).join('') || '<div class="empty small">Nadie anotó esta semana todavía.</div>'}`;
     } else if (st.tbModo === 'ranking') {
       if (!rks.find((r) => r.id === st.tbRk)) st.tbRk = rks[0].id;
       const rk = rks.find((r) => r.id === st.tbRk);
@@ -732,8 +760,11 @@ const Athlete = (() => {
       <div class="grid3 mt"><div class="kpi"><div class="lbl" style="font-size:9.5px">Mejor /500</div><div class="v">${(() => { const m = Logic.mejores(me.id); return m.mejorParcial ? U.fmtTiempo(m.mejorParcial) : '—'; })()}</div></div><div class="kpi"><div class="lbl" style="font-size:9.5px">Sesiones</div><div class="v">${Logic.resultadosDep(me.id).length}</div></div><div class="kpi"><div class="lbl" style="font-size:9.5px">Metros total</div><div class="v">${U.fmtKm(total)}</div></div></div>
       ${Wrapped.bannerHTML(me.id) ? `<div class="mt">${Wrapped.bannerHTML(me.id)}</div>` : ''}
       ${Metas.objetivosHTML(me)}
+      ${Metas.logrosHTML(me.id)}
       <div class="card flush list mt">
+        ${Metas.instalarHTML()}
         ${Metas.notifHTML()}
+        ${App.temaHTML()}
         <a class="list-item click" href="#/perfil/barcos" style="color:var(--text)">${ICON.boat}<span class="grow">Barcos del club</span><span class="dim">${ICON.right}</span></a>
         <div class="list-item click" data-inc>${ICON.alert}<span class="grow">Reportar una incidencia</span><span class="dim">${ICON.right}</span></div>
         <a class="list-item click" href="#/perfil/calculadora" style="color:var(--text)">${ICON.calc}<span class="grow">Calculadora de parcial y vatios</span><span class="dim">${ICON.right}</span></a>

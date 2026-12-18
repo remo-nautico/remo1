@@ -12,13 +12,14 @@ const App = (() => {
     const path = location.hash || '';
     if (s.rol === 'entrenador') {
       document.body.classList.remove('ath');
-      if (!path || path === '#/' || !/^#\/(panel|calendario|plantillas|hangar|eventos|tecnico|solicitudes|club|calculadora|rankings|equipo|deportista|remeros|entrenamientos|agua|seguimiento)/.test(path)) { history.replaceState(null, '', '#/panel'); }
+      if (!path || path === '#/' || !/^#\/(panel|calendario|plantillas|hangar|eventos|tecnico|solicitudes|club|calculadora|rankings|equipo|deportista|remeros|entrenamientos|agua|seguimiento|comparar)/.test(path)) { history.replaceState(null, '', '#/panel'); }
       Coach.render(root(), location.hash);
     } else {
       document.body.classList.add('ath');
       if (!/^#\/(semana|datos|ergo|tabla|perfil)/.test(path)) history.replaceState(null, '', '#/semana');
       Athlete.render(root(), location.hash);
       Metas.notificar();
+      Metas.avisarLogros();
     }
   }
 
@@ -104,7 +105,7 @@ const App = (() => {
 
   // Versión de la app: tiene que coincidir con version.json y con los ?v= de index.html.
   // Si en el servidor hay una más nueva, se recarga con la URL cambiada para saltear el caché.
-  const VERSION = '38';
+  const VERSION = '39';
   function buscarVersionNueva() {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((v) => {
       if (!v || !v.v || v.v === VERSION || sessionStorage.getItem('remo-v') === v.v) return;
@@ -113,6 +114,23 @@ const App = (() => {
       location.replace(location.pathname + '?v=' + encodeURIComponent(v.v) + location.hash);
     }).catch(() => {});
   }
+
+  // Tema: 'auto' (según el celular), 'claro' u 'oscuro'
+  const LS_TEMA = 'remo-tema';
+  const temaGuardado = () => localStorage.getItem(LS_TEMA) || 'oscuro';
+  function aplicarTema() {
+    const t = temaGuardado();
+    const claro = t === 'claro' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches);
+    document.documentElement.dataset.tema = claro ? 'claro' : 'oscuro';
+    const m = document.querySelector('meta[name=theme-color]');
+    if (m) m.content = claro ? '#f4f6f8' : '#080b10';
+  }
+  function setTema(t) { localStorage.setItem(LS_TEMA, t); aplicarTema(); }
+  const temaHTML = () => `<div class="list-item"><span>${ICON.sun || ICON.sparkle}</span><div class="grow">Apariencia<div class="xs muted">El modo claro se lee mejor al sol.</div></div>
+    <select class="input" data-tema-sel style="max-width:130px">${[['oscuro', 'Oscuro'], ['claro', 'Claro'], ['auto', 'Automático']].map(([k, n]) => `<option value="${k}" ${temaGuardado() === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`;
+  document.addEventListener('change', (e) => { const s = e.target.closest("[data-tema-sel]"); if (s) setTema(s.value); });
+  if (window.matchMedia) matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', aplicarTema);
+  aplicarTema();
 
   async function iniciar() {
     buscarVersionNueva();
@@ -145,7 +163,7 @@ const App = (() => {
     });
   }
 
-  return { iniciar, route, logout };
+  return { iniciar, route, logout, temaHTML };
 })();
 
 document.addEventListener('DOMContentLoaded', App.iniciar);

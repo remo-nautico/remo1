@@ -664,3 +664,55 @@ select.sel-no { border-color: rgba(255, 107, 94, .7); color: var(--red); }
 .carga{display:flex;gap:3px;align-items:flex-end;height:34px}
 .carga-bar{width:12px;height:100%;display:flex;flex-direction:column-reverse;background:rgba(255,255,255,.04);border-radius:3px;overflow:hidden}
 .carga-bar i{display:block;width:100%}
+
+/* ============================================================
+   Modo claro (Perfil / Club → Apariencia). Pensado para leer al sol.
+   ============================================================ */
+:root[data-tema="claro"] {
+  --bg: #f4f6f8; --bg2: #eef1f4; --panel: #ffffff; --panel2: #f1f4f7;
+  --line: #dde3e9; --line2: #c9d1da;
+  --text: #0f1720; --muted: #4f5b68; --dim: #7a8592;
+  --green: #0e8f45; --green-d: #0b7a3a; --green-bg: rgba(14, 143, 69, .1);
+  --cyan: #0a8a85; --cyan-bg: rgba(10, 138, 133, .1);
+  --red: #d6372a; --red-bg: rgba(214, 55, 42, .1);
+  --amber: #b86e00; --amber-bg: rgba(184, 110, 0, .12);
+  --purple: #7a4fd6; --blue: #2366d1;
+  color-scheme: light;
+}
+:root[data-tema="claro"] body.ath { background: var(--bg); }
+:root[data-tema="claro"] .btn.primary, :root[data-tema="claro"] .pill.on.solid, :root[data-tema="claro"] .seg button.on,
+:root[data-tema="claro"] .tabs-big button.on, :root[data-tema="claro"] .badge, :root[data-tema="claro"] .toggle2 button.si,
+:root[data-tema="claro"] .mcell.si, :root[data-tema="claro"] .tabbar a.center .ic, :root[data-tema="claro"] .att-btns button.si,
+:root[data-tema="claro"] .scale button.on, :root[data-tema="claro"] .photo-zone .ic, :root[data-tema="claro"] .wr-banner-i { color: #fff; }
+:root[data-tema="claro"] .btn.primary:hover, :root[data-tema="claro"] .tabbar a.center.on .ic { background: var(--green-d); }
+:root[data-tema="claro"] .btn:hover { border-color: var(--line2); }
+:root[data-tema="claro"] .progress, :root[data-tema="claro"] .steps i { background: #dfe5eb; }
+:root[data-tema="claro"] .toast { background: #1b232d; color: #f4f6f8; }
+:root[data-tema="claro"] .nav a, :root[data-tema="claro"] .nav button.nav-a, :root[data-tema="claro"] .cal .c .it { color: #2b3540; }
+:root[data-tema="claro"] .week-grid .ev:hover { background: var(--panel2); }
+:root[data-tema="claro"] .cal .c.out, :root[data-tema="claro"] .cal-m .c.out { background: var(--bg2); }
+:root[data-tema="claro"] .rep-card .row-f input::placeholder { color: #a8b2bd; }
+:root[data-tema="claro"] .hero-week { background: linear-gradient(135deg, #d9f7e3, #eafaf0); border-color: rgba(14, 143, 69, .35); }
+:root[data-tema="claro"] .carga-bar { background: #e6ebf0; }
+
+/* Semana del deportista: navegación compacta */
+.sem-nav { display: flex; align-items: center; gap: 10px; }
+.sem-nav .center { text-align: center; }
+
+/* Buscador rápido */
+.buscar-btn { display: flex; align-items: center; gap: 8px; width: calc(100% - 4px); margin: 0 2px 10px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-size: 13.5px; text-align: left; }
+.buscar-btn:hover { border-color: var(--line2); color: var(--text); }
+.buscar-btn kbd { font-family: var(--mono); font-size: 10.5px; padding: 1px 5px; border: 1px solid var(--line2); border-radius: 4px; color: var(--dim); }
+[data-res] .list-item.on { background: var(--green-bg); border-radius: 6px; }
+/* Arrastrar entrenos a otro día */
+[data-arrastrar] { cursor: grab; }
+.soltar-aca { outline: 2px dashed var(--green); outline-offset: -2px; background: var(--green-bg) !important; }
+
+/* Logros del deportista */
+.logros { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.logro { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 10px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); color: var(--dim); overflow: hidden; }
+.logro b { font-size: 13px; color: var(--muted); }
+.logro small { font-size: 11px; }
+.logro.on { border-color: rgba(106, 242, 143, .4); background: var(--green-bg); color: var(--green); }
+.logro.on b { color: var(--text); }
+.logro i { position: absolute; left: 0; bottom: 0; height: 3px; width: var(--p); background: var(--green); opacity: .6; }

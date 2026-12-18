@@ -156,5 +156,69 @@ const Metas = (() => {
     });
   }
 
-  return { avisosHTML, avisosPara, notificar, notifHTML, objetivosHTML, bindObjetivos, progreso, TIPOS };
+  /* ---------------- Racha y logros ---------------- */
+  // Semanas seguidas con al menos un trabajo anotado (la actual cuenta si ya hay algo)
+  function racha(depId) {
+    const semanas = new Set(Logic.resultadosDep(depId).map((r) => U.lunes(r.fecha)));
+    let l = U.lunes(U.hoy());
+    if (!semanas.has(l)) l = U.addDias(l, -7);
+    let n = 0;
+    while (semanas.has(l)) { n++; l = U.addDias(l, -7); }
+    return n;
+  }
+  function rachaHTML(depId) {
+    const n = racha(depId);
+    return n >= 2 ? `<span class="tag amber" title="Semanas seguidas entrenando">${ICON.flame} ${n} semanas</span>` : '';
+  }
+  // Cada logro: { id, nombre, desc, hecho, avance 0..1 }
+  function logros(depId) {
+    const rs = Logic.resultadosDep(depId);
+    const metros = rs.reduce((a, r) => a + (r.metros || 0), 0);
+    const m2k = Logic.mejores(depId).mejor2000;
+    const rc = racha(depId);
+    const out = [];
+    [[10, 'Primeros 10'], [50, '50 trabajos'], [100, '100 trabajos'], [250, '250 trabajos']].forEach(([n, t]) => out.push({ id: 'n' + n, nombre: t, desc: `${n} trabajos anotados`, hecho: rs.length >= n, avance: Math.min(1, rs.length / n) }));
+    [[100000, '100 k'], [500000, 'Medio millón'], [1000000, 'Un millón']].forEach(([n, t]) => out.push({ id: 'm' + n, nombre: t, desc: `${U.fmtKm(n)} remados en total`, hecho: metros >= n, avance: Math.min(1, metros / n) }));
+    [[4, 'Un mes sin parar'], [8, 'Dos meses sin parar'], [12, 'Tres meses sin parar']].forEach(([n, t]) => out.push({ id: 'r' + n, nombre: t, desc: `${n} semanas seguidas entrenando`, hecho: rc >= n, avance: Math.min(1, rc / n) }));
+    [[480, '2000 bajo 8:00'], [450, '2000 bajo 7:30'], [420, '2000 bajo 7:00'], [390, '2000 bajo 6:30']].forEach(([t, n]) => out.push({ id: 't' + t, nombre: n, desc: 'Marca en un 2000 m de ergómetro', hecho: !!m2k && m2k < t, avance: m2k ? Math.min(1, t / m2k) : 0 }));
+    return out;
+  }
+  function logrosHTML(depId) {
+    const l = logros(depId);
+    const hechos = l.filter((x) => x.hecho).length;
+    return `<div class="row between mt-l mb-s"><span class="eyebrow">Logros</span><span class="xs muted">${hechos} de ${l.length}</span></div>
+      <div class="logros">${l.map((x) => `<div class="logro ${x.hecho ? 'on' : ''}" title="${esc(x.desc)}"><span>${x.hecho ? ICON.check : ICON.flag}</span><b>${esc(x.nombre)}</b><small>${esc(x.desc)}</small>${x.hecho ? '' : `<i style="--p:${Math.round(x.avance * 100)}%"></i>`}</div>`).join('')}</div>`;
+  }
+  // Avisa una vez cada logro nuevo
+  function avisarLogros() {
+    const s = DB.session;
+    if (!s || s.rol !== 'deportista') return;
+    const k = 'remo-logros-' + s.userId;
+    const hechos = logros(s.userId).filter((x) => x.hecho);
+    const previo = localStorage.getItem(k);
+    const vistos = new Set(previo ? JSON.parse(previo) : hechos.map((x) => x.id)); // la primera vez no avisa los viejos
+    const nuevos = hechos.filter((x) => !vistos.has(x.id));
+    if (nuevos.length) U.toast(`¡Nuevo logro! ${nuevos.map((x) => x.nombre).join(' · ')}`, 'ok');
+    localStorage.setItem(k, JSON.stringify(hechos.map((x) => x.id)));
+  }
+
+  /* ---------------- Instalar la app ---------------- */
+  let promptInstalar = null;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); promptInstalar = e; document.querySelectorAll('[data-instalar-wrap]').forEach((x) => { x.hidden = false; }); });
+  const instalada = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  const esIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  function instalarHTML() {
+    if (instalada()) return '';
+    if (esIOS()) return `<div class="list-item" data-instalar-wrap><span>${ICON.download}</span><div class="grow">Instalar la app<div class="xs muted">En Safari tocá <b>Compartir</b> y después <b>Agregar a inicio</b>. Así abre como app y te llegan los avisos.</div></div></div>`;
+    return `<div class="list-item click" data-instalar-wrap ${promptInstalar ? '' : 'hidden'} data-instalar><span>${ICON.download}</span><div class="grow">Instalar la app<div class="xs muted">Queda en la pantalla de inicio y abre sin el navegador.</div></div><span class="dim">${ICON.right}</span></div>`;
+  }
+  document.addEventListener('click', async (e) => {
+    if (!e.target.closest('[data-instalar]') || !promptInstalar) return;
+    promptInstalar.prompt();
+    const r = await promptInstalar.userChoice.catch(() => null);
+    promptInstalar = null;
+    if (r && r.outcome === 'accepted') document.querySelectorAll('[data-instalar-wrap]').forEach((x) => x.remove());
+  });
+
+  return { avisosHTML, avisosPara, notificar, notifHTML, objetivosHTML, bindObjetivos, progreso, TIPOS, racha, rachaHTML, logros, logrosHTML, avisarLogros, instalarHTML };
 })();
