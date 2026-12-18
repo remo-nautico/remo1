@@ -27,11 +27,21 @@ Permisos: el entrenador puede editar todo su club; el deportista solo puede escr
 
 ## Foto + IA (Gemini)
 
-1. Creá una clave gratis en <https://aistudio.google.com/apikey>.
-2. Entrando como entrenador: **Club → Inteligencia artificial**, pegá la clave y guardá. Queda en la base de datos del club (no en el código público).
-3. El deportista toca **Ergo → Cámara/Galería**, saca foto a la pantalla del PM5 (resumen o intervalos, puede subir varias) o del SpeedCoach/CoxBox. La app muestra las series leídas para revisar, pregunta energía/esfuerzo y lo envía.
+La clave de Gemini **no** está en la app ni en la base: la guarda Supabase como secreto y la usa la función `gemini` (`supabase/functions/gemini/index.ts`). Ningún usuario la puede ver.
+
+1. Creá una clave gratis en <https://aistudio.google.com/apikey>. Si le pusiste restricción de "sitios web", sacásela: ahora la llama el servidor de Supabase, no el navegador.
+2. En Supabase → **Edge Functions** → **Secrets**, agregá `GEMINI_API_KEY` con la clave.
+3. En Supabase → **Edge Functions** → **Deploy a new function** → **Via Editor**: nombre `gemini`, pegá el contenido de `supabase/functions/gemini/index.ts` y tocá **Deploy**. En los ajustes de la función, desactivá **Verify JWT** (la función ya comprueba la sesión y que el usuario sea miembro aprobado del club).
+4. En la app, como entrenador: **Club → Inteligencia artificial → Comprobar**. Tiene que decir *Lista*.
+5. El deportista toca **Ergo → Cámara/Galería**, saca foto a la pantalla del PM5 (resumen o intervalos, puede subir varias) o del SpeedCoach/CoxBox. La app muestra las series leídas para revisar, pregunta energía/esfuerzo y lo envía.
 
 Los modelos que se prueban (y en qué orden) están en `js/config.js`.
+
+## Seguridad
+
+- Corré `supabase/seguridad.sql` en el SQL Editor: borra la clave vieja de Gemini de la base, bloquea crear clubes desde la app y cierra las tablas viejas que quedaron sin seguridad por filas. Al final muestra cómo quedó cada cosa.
+- La librería de Supabase está copiada en `js/vendor/` (versión fija, licencia MIT), así no depende de un CDN.
+- `index.html` tiene una política de seguridad (CSP): solo corre el código de la app, aunque alguien escriba código en un comentario o un nombre.
 
 ## Estructura
 
@@ -39,6 +49,7 @@ Los modelos que se prueban (y en qué orden) están en `js/config.js`.
 index.html            entrada
 css/app.css           estilos
 js/config.js          Supabase + modelos de Gemini
+js/vendor/            librería de Supabase (copia fija)
 js/util.js            fechas, tiempos de remo, modales, íconos
 js/logic.js           cálculos (parcial, vatios, asistencia, mejores marcas)
 js/store.js           datos y sesión (Supabase)
@@ -48,4 +59,6 @@ js/registro.js        editor de resultados
 js/coach.js, coach2.js  panel del entrenador
 js/athlete.js         app del deportista
 supabase/schema.sql   base de datos
+supabase/seguridad.sql  revisión y ajustes de seguridad
+supabase/functions/gemini/  función que llama a Gemini con la clave secreta
 ```

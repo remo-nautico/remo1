@@ -15,7 +15,7 @@ const DB = (() => {
 
   let sb = null;
   let session = null;   // { modo, userId, nombre, rol, clubId }
-  let club = null;      // { id, nombre, codigo, gemini_key }
+  let club = null;      // { id, nombre, codigo }
   let cache = {};
   const listeners = new Set();
 
@@ -189,6 +189,14 @@ const DB = (() => {
     emitir();
   }
 
+  // Token de la sesión, para llamar a las funciones de Supabase (ej. Gemini)
+  async function token() {
+    const c = cliente();
+    if (!c) return null;
+    const { data } = await c.auth.getSession();
+    return (data && data.session && data.session.access_token) || null;
+  }
+
   async function guardarClub(patch) {
     club = { ...club, ...patch };
     const { error } = await cliente().from('clubes').update(patch).eq('id', club.id);
@@ -226,7 +234,7 @@ const DB = (() => {
   return {
     init, login, registrar, logout, recargar,
     all, get, where, put, putMuchos, guardarLote, del,
-    guardarClub, aprobarSolicitud, rechazarSolicitud, quitarMiembro,
+    guardarClub, token, aprobarSolicitud, rechazarSolicitud, quitarMiembro,
     supabaseDisponible,
     onChange: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
     get session() { return session; },

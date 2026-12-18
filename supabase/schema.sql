@@ -12,9 +12,12 @@ create table if not exists public.clubes (
   id          uuid primary key default gen_random_uuid(),
   nombre      text not null,
   codigo      text not null unique,
-  gemini_key  text,
   created_at  timestamptz not null default now()
 );
+
+-- La clave de Gemini ya no se guarda acá (la podía leer cualquier miembro):
+-- ahora es un secreto de la función "gemini" (ver README → Foto + IA).
+alter table public.clubes drop column if exists gemini_key;
 
 -- Quién pertenece a qué club y con qué rol (un usuario = un club)
 create table if not exists public.miembros (

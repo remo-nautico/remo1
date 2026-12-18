@@ -302,7 +302,6 @@
   V.club = (host) => {
     const main = vista(host);
     const eqs = Logic.equipos();
-    const key = DB.club.gemini_key || '';
     main.innerHTML = `<div class="page-head"><div><div class="eyebrow">Ajustes</div><h1>Club</h1></div></div>
       <div class="grid2">
         <div class="card"><div class="eyebrow mb">Datos del club</div>
@@ -310,9 +309,8 @@
           <div class="field"><label>Código para unirse</label><div class="row gap"><input class="input mono" readonly value="${esc(DB.club.codigo || '')}" style="font-size:18px;letter-spacing:.2em;color:var(--green)"><button type="button" class="btn" data-copiar>Copiar</button></div><div class="hint">Deportistas y entrenadores lo usan al registrarse. Después los aprobás en Solicitudes.</div></div>
           <button class="btn primary">Guardar</button></form></div>
         <div class="card"><div class="row gap-s mb"><span class="green">${ICON.sparkle}</span><span class="eyebrow">Inteligencia artificial · Gemini</span></div>
-          <form data-f="ia"><p class="small muted" style="margin-top:0">Con esta clave los deportistas cargan entrenamientos <b>sacándole una foto</b> a la pantalla del ergómetro o del cuenta remadas. Es gratis: creala en <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> y pegala acá. Queda guardada en el club, solo la ven sus miembros.</p>
-          <div class="field"><label>Clave de API de Gemini</label><input name="gemini_key" type="password" autocomplete="off" value="${esc(key)}" placeholder="AIza…"></div>
-          <div class="row gap"><button class="btn primary">Guardar clave</button>${key ? '<span class="tag green">Configurada</span>' : '<span class="tag amber">Sin configurar</span>'}</div></form></div>
+          <p class="small muted" style="margin-top:0">Los deportistas cargan entrenamientos <b>sacándole una foto</b> a la pantalla del ergómetro o del cuenta remadas. La clave de Gemini se guarda en Supabase como secreto (<span class="mono">GEMINI_API_KEY</span>): ningún usuario la puede ver, ni siquiera desde la app. Cómo configurarla: README → <i>Foto + IA</i>.</p>
+          <div class="row gap"><button type="button" class="btn" data-ia-probar>Comprobar</button><span data-ia-estado class="small muted">Tocá Comprobar para ver si está lista.</span></div></div>
       </div>
       <div class="card mt"><div class="eyebrow mb">Zonas de entrenamiento · paladas por minuto</div>
         <p class="small muted" style="margin-top:0">Con estos rangos la app clasifica sola cada trabajo según las paladas (spm) del título, como "a 20", o el promedio anotado. Los tests de 2000 m van a <b>Pruebas</b>. Al guardar, se actualiza la zona de <b>todos los trabajos del club</b>. Igual podés elegir la categoría de cada trabajo: al programarlo, en una plantilla o desde el detalle de cada resultado.</p>
@@ -328,7 +326,15 @@
       <div class="card flush list">${eqs.map((q) => `<div class="list-item"><span class="dot round" style="background:${q.color};width:12px;height:12px"></span><div class="grow"><b>${esc(q.nombre)}</b><div class="xs muted">${Logic.deportistasDe(q.id).length} deportistas</div></div><button class="btn sm" data-eq="${q.id}">Editar</button></div>`).join('') || '<div class="list-item muted">Todavía no hay equipos.</div>'}</div>`;
     const guardar = async (patch, msg) => { try { await DB.guardarClub(patch); U.toast(msg, 'ok'); Coach.rerender(); } catch (err) { U.toast(err.message, 'error'); } };
     $('[data-f=club]', main).onsubmit = (e) => { e.preventDefault(); guardar({ nombre: U.formData(e.target).nombre.trim() }, 'Club actualizado'); };
-    $('[data-f=ia]', main).onsubmit = (e) => { e.preventDefault(); guardar({ gemini_key: U.formData(e.target).gemini_key.trim() }, 'Clave guardada'); };
+    $('[data-ia-probar]', main).onclick = async (e) => {
+      const b = e.currentTarget, out = $('[data-ia-estado]', main);
+      b.disabled = true; out.className = 'small muted'; out.textContent = 'Comprobando…';
+      const r = await Gemini.estado();
+      b.disabled = false;
+      out.innerHTML = r.ok
+        ? (r.configurada ? '<span class="tag green">Lista</span>' : '<span class="tag amber">Falta la clave</span> <span class="xs muted">Cargá el secreto GEMINI_API_KEY en Supabase.</span>')
+        : `<span class="tag amber">No disponible</span> <span class="xs muted">${esc(r.motivo)}</span>`;
+    };
     $('[data-f=zonas]', main).onsubmit = (e) => {
       e.preventDefault();
       const f = U.formData(e.target);

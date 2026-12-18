@@ -80,12 +80,12 @@ const Coach = (() => {
         <nav class="tabbar coach-tabbar">
           <a href="#/panel" data-ctab="panel">${ICON.cal}<span>Hoy</span></a>
           <a href="#/calendario" data-ctab="calendario">${ICON.grid}<span>Calendario</span></a>
-          <a href="javascript:void 0" data-ctab="programar" class="center"><span class="ic">${ICON.plus}</span><span>Programar</span></a>
+          <a href="#" role="button" data-ctab="programar" class="center"><span class="ic">${ICON.plus}</span><span>Programar</span></a>
           <a href="#/remeros" data-ctab="remeros">${ICON.users}<span>Remeros</span></a>
-          <a href="javascript:void 0" data-ctab="mas" data-menu>${ICON.menu}<span>Más</span></a>
+          <a href="#" role="button" data-ctab="mas" data-menu>${ICON.menu}<span>Más</span></a>
         </nav></div>`;
       const shell = $('.coach', root);
-      U.on(shell, 'click', '[data-menu]', () => shell.classList.toggle('menu-open'));
+      U.on(shell, 'click', '[data-menu]', (e) => { e.preventDefault(); shell.classList.toggle('menu-open'); });
       shell.addEventListener('click', (e) => { if (e.target === shell && shell.classList.contains('menu-open')) shell.classList.remove('menu-open'); });
       U.on(shell, 'click', '.side a', () => shell.classList.remove('menu-open'));
       U.on(shell, 'click', '[data-team]', (e, b) => {

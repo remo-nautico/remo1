@@ -239,7 +239,6 @@ const Athlete = (() => {
     U.on(main, 'click', '[data-libre]', () => { flow = nuevoFlow(null, { paso: 'libre' }); pintarFlow(host); });
     U.on(main, 'click', '[data-vivo]', () => { flow = nuevoFlow(pendientes.find((x) => x.fecha === hoy && x.tipo === 'ergo') || null, { paso: 'vivo', desde: 'elegir' }); pintarFlow(host); });
     U.on(main, 'click', '[data-foto]', (e, b) => {
-      if (!Gemini.clave()) { U.toast('Tu entrenador todavía no configuró la IA (Club → Inteligencia artificial).', 'error'); return; }
       $(`[data-in="${b.dataset.foto}"]`, main).click();
     });
     $$('input[type=file]', main).forEach((inp) => {
@@ -623,7 +622,6 @@ const Athlete = (() => {
 
   function bindFotos(main, host) {
     U.on(main, 'click', '[data-foto]', (e, b) => {
-      if (!Gemini.clave()) { U.toast('Tu entrenador todavía no configuró la IA (Club → Inteligencia artificial).', 'error'); return; }
       $(`[data-in="${b.dataset.foto}"]`, main).click();
     });
     $$('input[type=file]', main).forEach((inp) => {

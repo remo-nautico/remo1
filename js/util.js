@@ -228,9 +228,11 @@ const U = (() => {
         .page{page-break-after:always} .page:last-child{page-break-after:auto}
         @media print{.noprint{display:none}}
       </style></head><body>
-      <div class="noprint" style="text-align:right;margin-bottom:16px"><button onclick="print()" style="padding:8px 16px;font-size:14px">Imprimir / Guardar PDF</button></div>
+      <div class="noprint" style="text-align:right;margin-bottom:16px"><button data-imprimir style="padding:8px 16px;font-size:14px">Imprimir / Guardar PDF</button></div>
       ${cuerpoHTML}</body></html>`);
     w.document.close();
+    const bt = w.document.querySelector('[data-imprimir]');
+    if (bt) bt.onclick = () => w.print();
   }
 
   function promedio(arr) { const v = arr.filter((x) => x !== null && x !== undefined && isFinite(x)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; }

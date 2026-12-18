@@ -55,9 +55,31 @@ Reglas:
     required: ['sesiones'],
   };
 
-  function clave() {
-    const c = DB.club && DB.club.gemini_key;
-    return (c && c.trim()) || (localStorage.getItem('remo-gemini-key') || '').trim();
+  // La clave NO está en el navegador: la app le pide a la función "gemini"
+  // de Supabase que llame a Gemini (ver supabase/functions/gemini).
+  const URL_FUNCION = `${(CFG.SUPABASE_URL || '').replace(/\/$/, '')}/functions/v1/gemini`;
+  async function llamar(payload) {
+    const token = await DB.token();
+    if (!token) throw new Error('Tu sesión venció: volvé a entrar.');
+    return fetch(URL_FUNCION, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, apikey: CFG.SUPABASE_KEY },
+      body: JSON.stringify(payload),
+    });
+  }
+  const SIN_FUNCION = 'Falta instalar la función "gemini" en Supabase (ver README → Foto + IA).';
+
+  // Para el entrenador: ¿la IA está lista? → { ok, configurada } o { ok: false, motivo }
+  async function estado() {
+    try {
+      const res = await llamar({ ping: true });
+      if (res.status === 404) return { ok: false, motivo: SIN_FUNCION };
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) return { ok: false, motivo: j.error?.message || `La función respondió ${res.status}.` };
+      return { ok: true, configurada: !!j.configurada };
+    } catch (e) {
+      return { ok: false, motivo: 'No se pudo conectar con Supabase.' };
+    }
   }
 
   // Reduce la foto antes de enviarla: sube más rápido y gasta menos cuota
@@ -82,8 +104,6 @@ Reglas:
   }
 
   async function analizar(files, onEstado = () => {}) {
-    const key = clave();
-    if (!key) throw new Error('Falta la clave de Gemini. El entrenador la configura en Club → Inteligencia artificial.');
     files = [...files].slice(0, MAX_FOTOS);
     onEstado('Preparando fotos…');
     const fotos = await Promise.all(files.map(fotoABase64));
@@ -91,7 +111,7 @@ Reglas:
     const cuerpo = (modelo) => {
       const generationConfig = { responseMimeType: 'application/json', responseSchema: ESQUEMA };
       if (/gemini-3/.test(modelo)) generationConfig.thinkingConfig = { thinkingLevel: 'low' };
-      return JSON.stringify({
+      return ({
         contents: [{ parts: [{ text: PROMPT }, ...fotos.map((f) => ({ inline_data: { mime_type: f.mime, data: f.data } }))] }],
         generationConfig,
       });
@@ -103,20 +123,22 @@ Reglas:
     modelos:
     for (let m = 0; m < MODELOS.length; m++) {
       const modelo = MODELOS[m];
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`;
       for (let intento = 1; intento <= REINTENTOS; intento++) {
         onEstado(m === 0 && intento === 1 ? 'Leyendo la pantalla con IA…' : `Reintentando (${modelo})…`);
         let res;
         try {
-          res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: cuerpo(modelo) });
+          res = await llamar({ modelo, cuerpo: cuerpo(modelo) });
         } catch (e) {
           ultimo = 'no hay conexión con Gemini.';
           if (intento < REINTENTOS) { await esperar(ESPERA_MS * 2 ** (intento - 1)); continue; }
           continue modelos;
         }
         if (res.ok) { data = await res.json(); break modelos; }
-        let detalle = '';
-        try { detalle = (await res.json()).error?.message || ''; } catch (e) { /* nada */ }
+        if (res.status === 404) throw new Error(SIN_FUNCION);
+        let detalle = '', propio = false;
+        try { const j = await res.json(); detalle = j.error?.message || ''; propio = !!j.remo; } catch (e) { /* nada */ }
+        // Errores de la función (sesión, permisos, falta la clave): no tiene sentido reintentar
+        if (propio && res.status !== 502) throw new Error(detalle);
         registro.push(`${modelo}: ${res.status}`);
         if (res.status === 400 && /api key/i.test(detalle)) throw new Error('la clave de Gemini no es válida.');
         if (res.status === 403) throw new Error('la clave de Gemini no tiene permiso (revisá las restricciones de la clave).');
@@ -164,5 +186,5 @@ Reglas:
     };
   }
 
-  return { analizar, clave, MAX_FOTOS };
+  return { analizar, estado, MAX_FOTOS };
 })();
