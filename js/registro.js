@@ -310,7 +310,7 @@ const Registro = (() => {
   const MEDIOS = [['ergo', 'Ergómetro'], ['agua', 'Agua'], ['otro', 'Otros']];
   const medioDe = (r) => (r.tipo === 'ergo' || r.tipo === 'agua' ? r.tipo : 'otro');
   function estadoSesiones(e) {
-    return Object.assign(e, { medio: e.medio || 'ergo', q: e.q || '', per: e.per || 'todo', orden: e.orden || 'nuevo', cat: e.cat || '', inc: e.inc || false, clase: e.clase || '' });
+    return Object.assign(e, { medio: e.medio || 'ergo', q: e.q || '', per: e.per || 'todo', orden: e.orden || 'nuevo', cat: e.cat || '', inc: e.inc || false, clase: e.clase || '', viento: e.viento || '' });
   }
   /* ---------- Categorías (Z1, Z2, sprints, pruebas) ---------- */
   const CAT_ORDEN = ['z1', 'z2', 'sprint', 'prueba'];
@@ -341,11 +341,18 @@ const Registro = (() => {
       l.forEach((r) => { const c = Logic.claseDe(r) || ''; cuenta[c] = (cuenta[c] || 0) + 1; });
       const hay = Logic.CLASES.filter((c) => cuenta[c]);
       if (hay.length > 1 || (hay.length && cuenta[''])) clases = `<div class="pills sueltas cat-pills mt-s">${[['', 'Todos los botes', l.length], ...hay.map((c) => [c, c, cuenta[c]]), ...(cuenta[''] ? [['?', 'Sin bote', cuenta['']]] : [])].map(([k, t, num]) => `<button type="button" class="pill ${(estado.clase || '') === k ? 'on' : ''}" data-clase="${k}" title="${esc(Logic.NOMBRE_CLASE[k] || '')}">${ICON.boat}${t} <span class="mono xs muted">${num}</span></button>`).join('')}</div>`;
+      // Y por viento: con viento en contra los tiempos no se comparan con los de un día sin viento
+      const cv = {};
+      l.forEach((r) => { const v = vientoDe(r); cv[v] = (cv[v] || 0) + 1; });
+      const hayV = Object.keys(Logic.VIENTOS).filter((v) => cv[v]);
+      if (hayV.length || estado.viento) clases += `<div class="pills sueltas cat-pills mt-s">${[['', 'Cualquier viento', l.length], ...hayV.map((v) => [v, Logic.VIENTOS[v], cv[v]]), ...(cv['?'] ? [['?', 'Sin dato', cv['?']]] : [])].map(([k, t, num]) => `<button type="button" class="pill ${(estado.viento || '') === k ? 'on' : ''}" data-viento="${k}">${t} <span class="mono xs muted">${num}</span></button>`).join('')}</div>`;
     }
     return `<div class="pills sueltas cat-pills">${ops.map(([k, t, col, num]) => `<button type="button" class="pill ${estado.cat === k ? 'on' : ''}" data-cat="${k}">${col ? `<span class="dot round" style="background:${col}"></span>` : ''}${t} <span class="mono xs muted">${num}</span></button>`).join('')}${nInc || estado.inc ? `<button type="button" class="pill ${estado.inc ? 'on' : ''}" data-inc title="Ver solo los trabajos no terminados"><span class="dot round" style="background:var(--red)"></span>No terminados <span class="mono xs muted">${nInc}</span></button>` : ''}</div>` + clases;
   }
+  const vientoDe = (r) => (r.condiciones && r.condiciones.viento) || '?';
   const delCat = (rs, estado) => (estado.cat ? rs.filter((r) => catDe(r) === estado.cat) : rs).filter((r) => !estado.inc || r.incompleto)
-    .filter((r) => !estado.clase || estado.medio !== 'agua' || (Logic.claseDe(r) || '?') === estado.clase);
+    .filter((r) => !estado.clase || estado.medio !== 'agua' || (Logic.claseDe(r) || '?') === estado.clase)
+    .filter((r) => !estado.viento || estado.medio !== 'agua' || vientoDe(r) === estado.viento);
   // Series del gráfico separadas por categoría (cada una con su color)
   function seriesCategoria(rs, de, txt) {
     const g = {};

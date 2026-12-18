@@ -5,6 +5,12 @@ Web app (celular y compu) con dos caras:
 - **Entrenador** (escritorio): panel general de la semana, calendario de todos los equipos, plantillas de entrenos, programar (con repetición semanal y "copiar semana"), pasar lista, anotaciones de cada entreno, hangar (barcos, remos, incidencias), eventos y convocatorias con justificantes en PDF, tripulaciones con alineación por asiento, gráficas comparando deportistas, tests (2000 m, 6000 m…), asistencia por día/semana/mes con exportación a Excel, ficha de cada deportista, solicitudes de alta y ajustes del club.
 - **Deportista** (móvil): su semana con "¿Venís hoy?", anotar el entreno serie por serie **o sacándole una foto a la pantalla del ergómetro / cuenta remadas (Gemini lee los datos)**, energía y esfuerzo percibido, mis datos con evolución, calendario de competiciones, barcos del club e incidencias, calculadora de parcial y vatios.
 
+Además:
+
+- **Seguimiento** (entrenador): quién no anotó en los últimos días (con *Recordar*, al deportista le aparece un aviso), tendencias del parcial por zona con aviso si alguien se estanca o empeora, y carga semanal de metros por zona.
+- **Botes en el agua** (entrenador): completar qué bote del hangar y qué asiento tuvo cada uno, y comparar tripulaciones (filtrando por zona y viento).
+- **Objetivos** (deportista): metas con barra de progreso (2000 m, parcial en Z2, metros del mes, entrenos por semana) y aviso del entreno del día con el bote y el asiento.
+
 No necesita compilar nada: son archivos estáticos (HTML + CSS + JS).
 
 ## Probarla
@@ -27,11 +33,27 @@ Permisos: el entrenador puede editar todo su club; el deportista solo puede escr
 
 ## Foto + IA (Gemini)
 
-1. Creá una clave gratis en <https://aistudio.google.com/apikey>.
-2. Entrando como entrenador: **Club → Inteligencia artificial**, pegá la clave y guardá. Queda en la base de datos del club (no en el código público).
-3. El deportista toca **Ergo → Cámara/Galería**, saca foto a la pantalla del PM5 (resumen o intervalos, puede subir varias) o del SpeedCoach/CoxBox. La app muestra las series leídas para revisar, pregunta energía/esfuerzo y lo envía.
+La clave de Gemini **no** está en la app ni en la base: la guarda Supabase como secreto y la usa la función `gemini` (`supabase/functions/gemini/index.ts`). Ningún usuario la puede ver.
+
+1. Creá una clave gratis en <https://aistudio.google.com/apikey>. Si le pusiste restricción de "sitios web", sacásela: ahora la llama el servidor de Supabase, no el navegador.
+2. En Supabase → **Edge Functions** → **Secrets**, agregá `GEMINI_API_KEY` con la clave.
+3. En Supabase → **Edge Functions** → **Deploy a new function** → **Via Editor**: nombre `gemini`, pegá el contenido de `supabase/functions/gemini/index.ts` y tocá **Deploy**. En los ajustes de la función, desactivá **Verify JWT** (la función ya comprueba la sesión y que el usuario sea miembro aprobado del club).
+4. En la app, como entrenador: **Club → Inteligencia artificial → Comprobar**. Tiene que decir *Lista*.
+5. El deportista toca **Ergo → Cámara/Galería**, saca foto a la pantalla del PM5 (resumen o intervalos, puede subir varias) o del SpeedCoach/CoxBox. La app muestra las series leídas para revisar, pregunta energía/esfuerzo y lo envía.
 
 Los modelos que se prueban (y en qué orden) están en `js/config.js`.
+
+## Sin señal y caché en el celular
+
+La app guarda los datos del club en el celular (IndexedDB). Al abrir muestra lo guardado al instante y baja de Supabase solo lo que cambió. Sin señal se puede seguir usando: lo que se anota queda en una cola ("Sin conexión · N cambios por subir") y se sube solo cuando vuelve la conexión. Al cerrar sesión se borra la copia del celular.
+
+El entrenador puede bajar una **copia de seguridad** completa en *Club → Copia de seguridad*.
+
+## Seguridad
+
+- Corré `supabase/actualizar.sql` en el SQL Editor: borra la clave vieja de Gemini de la base, bloquea crear clubes desde la app, cierra las tablas viejas que quedaron sin seguridad por filas y hace que la hora de cada cambio la ponga el servidor. Al final muestra cómo quedó cada cosa.
+- La librería de Supabase está copiada en `js/vendor/` (versión fija, licencia MIT), así no depende de un CDN.
+- `index.html` tiene una política de seguridad (CSP): solo corre el código de la app, aunque alguien escriba código en un comentario o un nombre.
 
 ## Estructura
 
@@ -39,13 +61,18 @@ Los modelos que se prueban (y en qué orden) están en `js/config.js`.
 index.html            entrada
 css/app.css           estilos
 js/config.js          Supabase + modelos de Gemini
+js/vendor/            librería de Supabase (copia fija)
 js/util.js            fechas, tiempos de remo, modales, íconos
 js/logic.js           cálculos (parcial, vatios, asistencia, mejores marcas)
 js/store.js           datos y sesión (Supabase)
 js/gemini.js          lectura de fotos con IA
 js/charts.js          gráficos SVG
 js/registro.js        editor de resultados
-js/coach.js, coach2.js  panel del entrenador
+js/coach.js, coach2.js, coach3.js  panel del entrenador
+js/metas.js           avisos, notificaciones y objetivos del deportista
 js/athlete.js         app del deportista
 supabase/schema.sql   base de datos
+supabase/actualizar.sql  ajustes de seguridad y sincronización (correr al actualizar)
+sw.js                 la app abre sin señal
+supabase/functions/gemini/  función que llama a Gemini con la clave secreta
 ```

@@ -12,9 +12,12 @@ create table if not exists public.clubes (
   id          uuid primary key default gen_random_uuid(),
   nombre      text not null,
   codigo      text not null unique,
-  gemini_key  text,
   created_at  timestamptz not null default now()
 );
+
+-- La clave de Gemini ya no se guarda acá (la podía leer cualquier miembro):
+-- ahora es un secreto de la función "gemini" (ver README → Foto + IA).
+alter table public.clubes drop column if exists gemini_key;
 
 -- Quién pertenece a qué club y con qué rol (un usuario = un club)
 create table if not exists public.miembros (
@@ -38,6 +41,13 @@ create table if not exists public.registros (
   updated_at  timestamptz not null default now(),
   primary key (club_id, coleccion, id)
 );
+
+-- La hora de cada cambio la pone el servidor (la app baja "lo que cambió desde…")
+create or replace function public.registros_hora() returns trigger language plpgsql as $$
+begin new.updated_at := now(); return new; end $$;
+drop trigger if exists registros_hora on public.registros;
+create trigger registros_hora before insert or update on public.registros for each row execute function public.registros_hora();
+create index if not exists registros_club_updated_idx on public.registros(club_id, updated_at);
 
 -- ---------- Funciones auxiliares (evitan recursión en las políticas) ----------
 create or replace function public.mi_rol(p_club uuid)

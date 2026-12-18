@@ -6,19 +6,63 @@
    La app lee todo de una caché en memoria (DB.all / DB.get) y
    escribe con DB.put / DB.del, que actualizan la caché al instante
    y guardan en segundo plano.
+
+   Caché en el celular (IndexedDB): al abrir, la app muestra lo que
+   tenía guardado y baja de Supabase solo lo que cambió desde la
+   última vez. Sin señal, los cambios quedan en una cola y se suben
+   solos cuando vuelve la conexión.
    ============================================================ */
+
+// Almacén clave → valor en IndexedDB (si no está disponible, no guarda nada)
+const IDB = (() => {
+  let dbp = null;
+  const abrir = () => dbp || (dbp = new Promise((ok, mal) => {
+    if (!window.indexedDB) { mal(new Error('sin IndexedDB')); return; }
+    const r = indexedDB.open('remo', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => mal(r.error);
+  }));
+  const tx = async (modo, fn) => {
+    const db = await abrir();
+    return new Promise((ok, mal) => {
+      const t = db.transaction('kv', modo);
+      const req = fn(t.objectStore('kv'));
+      t.oncomplete = () => ok(req ? req.result : undefined);
+      t.onerror = () => mal(t.error);
+    });
+  };
+  return {
+    get: (k) => tx('readonly', (st) => st.get(k)).catch(() => null),
+    set: (k, v) => tx('readwrite', (st) => st.put(v, k)).catch((e) => console.warn('IndexedDB', e)),
+    del: (k) => tx('readwrite', (st) => st.delete(k)).catch(() => {}),
+  };
+})();
 const DB = (() => {
   const CFG = window.REMO_CONFIG || {};
   const LS_SESION = 'remo-sesion-v1';
   const COLECCIONES = ['equipos', 'deportistas', 'plantillas', 'entrenos', 'resultados', 'eventos',
-    'barcos', 'remos', 'incidencias', 'tripulaciones', 'rankings', 'entrenadores', 'solicitudes', 'ajustes'];
+    'barcos', 'remos', 'incidencias', 'tripulaciones', 'rankings', 'entrenadores', 'solicitudes', 'ajustes', 'avisos'];
 
   let sb = null;
   let session = null;   // { modo, userId, nombre, rol, clubId }
-  let club = null;      // { id, nombre, codigo, gemini_key }
+  let club = null;      // { id, nombre, codigo }
   let cache = {};
   const listeners = new Set();
+  const alSincronizar = new Set();
 
+  // Caché local y sincronización
+  const SNAP_V = 1;
+  const MARGEN_MS = 5 * 60 * 1000; // se vuelve a pedir lo de los últimos 5 min por las dudas
+  let miembrosCache = [];
+  let marca = null;                 // updated_at más nuevo que se bajó
+  let derivados = new Set();        // deportistas que salen de miembros (sin ficha propia)
+  let cola = new Map();             // cambios sin subir: "col\u0001id" → { op, col, id, data }
+  let sincronizando = null;
+  const claveSnap = () => 'snap:' + session.userId;
+  const claveCola = () => 'cola:' + session.userId;
+
+  const COLS_REMOTAS = COLECCIONES.filter((c) => c !== 'entrenadores' && c !== 'solicitudes');
   const vacio = () => Object.fromEntries(COLECCIONES.map((c) => [c, new Map()]));
 
   function supabaseDisponible() {
@@ -35,41 +79,180 @@ const DB = (() => {
   function emitir() { listeners.forEach((fn) => { try { fn(); } catch (e) { console.error(e); } }); }
 
   /* ---------------- Supabase ---------------- */
-  async function cargarSupabase() {
-    const c = cliente();
-    const { data: mem, error: e1 } = await c.from('miembros').select('*').eq('user_id', session.userId).maybeSingle();
-    if (e1) throw traducirError(e1);
-    if (!mem) throw new Error('Tu usuario no pertenece a ningún club todavía.');
-    session.clubId = mem.club_id;
-    session.rol = mem.rol;
-    session.nombre = mem.nombre;
+  // Arma la caché a partir de las filas de `registros` y de los miembros
+  function armarCache(filas, miembros) {
     cache = vacio();
-    if (mem.rol === 'pendiente') { club = { id: mem.club_id, nombre: '' }; return; }
-
-    const [{ data: cl, error: e2 }, { data: miembros, error: e3 }] = await Promise.all([
-      c.from('clubes').select('*').eq('id', mem.club_id).single(),
-      c.from('miembros').select('*').eq('club_id', mem.club_id),
-    ]);
-    if (e2) throw traducirError(e2);
-    if (e3) throw traducirError(e3);
-    club = cl;
-
-    // Registros: se piden por páginas de 1000
-    let desde = 0;
-    for (;;) {
-      const { data, error } = await c.from('registros').select('coleccion,id,data').eq('club_id', mem.club_id).order('coleccion').order('id').range(desde, desde + 999);
-      if (error) throw traducirError(error);
-      data.forEach((r) => { if (cache[r.coleccion]) cache[r.coleccion].set(r.id, { ...r.data, id: r.id }); });
-      if (data.length < 1000) break;
-      desde += 1000;
-    }
-    // Entrenadores y solicitudes salen de la tabla de miembros
-    miembros.forEach((m) => {
+    derivados = new Set();
+    filas.forEach((r) => { if (cache[r.coleccion]) cache[r.coleccion].set(r.id, { ...r.data, id: r.id }); });
+    aplicarMiembros(miembros);
+  }
+  function aplicarMiembros(miembros) {
+    miembrosCache = miembros || [];
+    cache.entrenadores = new Map();
+    cache.solicitudes = new Map();
+    derivados.forEach((id) => cache.deportistas.delete(id));
+    derivados = new Set();
+    miembrosCache.forEach((m) => {
       if (m.rol === 'entrenador') cache.entrenadores.set(m.user_id, { id: m.user_id, nombre: m.nombre, email: m.email });
       if (m.rol === 'pendiente') cache.solicitudes.set(m.user_id, { id: m.user_id, nombre: m.nombre, email: m.email, rolPedido: m.rol_pedido || 'deportista', fecha: (m.created_at || '').slice(0, 10) });
-      if (m.rol === 'deportista' && !cache.deportistas.has(m.user_id)) cache.deportistas.set(m.user_id, { id: m.user_id, nombre: m.nombre, equipoId: null });
+      if (m.rol === 'deportista' && !cache.deportistas.has(m.user_id)) {
+        cache.deportistas.set(m.user_id, { id: m.user_id, nombre: m.nombre, equipoId: null });
+        derivados.add(m.user_id);
+      }
     });
   }
+  function filasDeCache() {
+    const out = [];
+    Object.entries(cache).forEach(([col, m]) => {
+      if (col === 'entrenadores' || col === 'solicitudes') return;
+      m.forEach((o, id) => { if (!(col === 'deportistas' && derivados.has(id))) { const { id: _, ...data } = o; out.push({ coleccion: col, id, data }); } });
+    });
+    return out;
+  }
+
+  // Guarda la foto de los datos en el celular (agrupando cambios seguidos)
+  let tGuardar = null;
+  function guardarSnap() {
+    if (!session || !session.clubId) return;
+    clearTimeout(tGuardar);
+    tGuardar = setTimeout(() => {
+      IDB.set(claveSnap(), { v: SNAP_V, clubId: session.clubId, rol: session.rol, nombre: session.nombre, club, miembros: miembrosCache, filas: filasDeCache(), marca });
+    }, 400);
+  }
+  const guardarCola = () => { if (session) IDB.set(claveCola(), [...cola.values()]); };
+
+  // Trae todas las filas de una consulta, de a 1000
+  async function paginar(armar) {
+    const out = [];
+    for (let desde = 0; ; desde += 1000) {
+      const { data, error } = await armar().range(desde, desde + 999);
+      if (error) throw traducirError(error);
+      out.push(...data);
+      if (data.length < 1000) break;
+    }
+    return out;
+  }
+  const masNueva = (filas, base) => filas.reduce((m, r) => (r.updated_at && (!m || r.updated_at > m) ? r.updated_at : m), base);
+
+  async function cargarSupabase() {
+    const [snap, colaGuardada] = await Promise.all([IDB.get(claveSnap()), IDB.get(claveCola())]);
+    cola = new Map((colaGuardada || []).map((x) => [x.col + '\u0001' + x.id, x]));
+    if (snap && snap.v === SNAP_V && snap.clubId) {
+      // Abre al instante con lo guardado y sincroniza en segundo plano
+      session.clubId = snap.clubId; session.rol = snap.rol; session.nombre = snap.nombre;
+      club = snap.club; marca = snap.marca;
+      armarCache(snap.filas, snap.miembros);
+      cola.forEach((x) => { if (x.op === 'put') cache[x.col] && cache[x.col].set(x.id, { ...x.data, id: x.id }); else cache[x.col] && cache[x.col].delete(x.id); });
+      if (session.rol !== 'pendiente') {
+        sincronizar().catch((e) => console.warn('Sincronización', e));
+        return;
+      }
+    }
+    await sincronizar(true);
+  }
+
+  // Baja lo que cambió en Supabase. completo = baja todo de nuevo.
+  function sincronizar(completo = false) {
+    if (sincronizando) return sincronizando;
+    sincronizando = (async () => {
+      await subirCola();
+      const c = cliente();
+      const { data: mem, error: e1 } = await c.from('miembros').select('*').eq('user_id', session.userId).maybeSingle();
+      if (e1) throw traducirError(e1);
+      if (!mem) { await IDB.del(claveSnap()); throw new Error('Tu usuario no pertenece a ningún club todavía.'); }
+      const antes = { rol: session.rol, clubId: session.clubId };
+      session.clubId = mem.club_id; session.rol = mem.rol; session.nombre = mem.nombre;
+      if (mem.rol === 'pendiente') { club = { id: mem.club_id, nombre: '' }; cache = vacio(); await IDB.del(claveSnap()); avisar(antes, 1); return; }
+      if (antes.clubId && antes.clubId !== mem.club_id) completo = true;
+
+      const [{ data: cl, error: e2 }, { data: miembros, error: e3 }] = await Promise.all([
+        c.from('clubes').select('*').eq('id', mem.club_id).single(),
+        c.from('miembros').select('*').eq('club_id', mem.club_id),
+      ]);
+      if (e2) throw traducirError(e2);
+      if (e3) throw traducirError(e3);
+      club = cl;
+
+      let cambios = 0;
+      if (completo || !marca) {
+        const filas = await paginar(() => c.from('registros').select('coleccion,id,data,updated_at').eq('club_id', mem.club_id).order('coleccion').order('id'));
+        armarCache(filas, miembros);
+        cola.forEach((x) => { if (!cache[x.col]) return; if (x.op === 'put') cache[x.col].set(x.id, { ...x.data, id: x.id }); else cache[x.col].delete(x.id); });
+        marca = masNueva(filas, null);
+        cambios = filas.length || 1;
+      } else {
+        // Solo lo nuevo o cambiado desde la última vez
+        const desde = new Date(new Date(marca).getTime() - MARGEN_MS).toISOString();
+        const nuevas = await paginar(() => c.from('registros').select('coleccion,id,data,updated_at').eq('club_id', mem.club_id).gte('updated_at', desde).order('updated_at').order('id'));
+        nuevas.forEach((r) => {
+          if (!cache[r.coleccion] || cola.has(r.coleccion + '\u0001' + r.id)) return;
+          const viejo = cache[r.coleccion].get(r.id);
+          if (viejo && !derivados.has(r.id)) { const { id: _, ...d } = viejo; if (JSON.stringify(d) === JSON.stringify(r.data)) return; }
+          cambios++;
+          cache[r.coleccion].set(r.id, { ...r.data, id: r.id });
+          if (r.coleccion === 'deportistas') derivados.delete(r.id);
+        });
+        marca = masNueva(nuevas, marca);
+        // ¿Borraron algo? Si la cantidad no coincide, se comparan los ids
+        const { count, error: e4 } = await c.from('registros').select('id', { count: 'exact', head: true }).eq('club_id', mem.club_id).in('coleccion', COLS_REMOTAS);
+        if (e4) throw traducirError(e4);
+        const locales = filasDeCache();
+        if (count !== locales.length) {
+          const ids = await paginar(() => c.from('registros').select('coleccion,id').eq('club_id', mem.club_id).in('coleccion', COLS_REMOTAS).order('coleccion').order('id'));
+          const hay = new Set(ids.map((r) => r.coleccion + '\u0001' + r.id));
+          locales.forEach((r) => { const k = r.coleccion + '\u0001' + r.id; if (!hay.has(k) && !cola.has(k)) { cache[r.coleccion].delete(r.id); cambios++; } });
+        }
+        if (JSON.stringify(miembros) !== JSON.stringify(miembrosCache)) cambios++;
+        aplicarMiembros(miembros);
+      }
+      guardarSnap();
+      avisar(antes, cambios);
+    })().finally(() => { sincronizando = null; });
+    return sincronizando;
+  }
+  function avisar(antes, cambios) {
+    emitir();
+    alSincronizar.forEach((fn) => { try { fn({ cambios, cambioRol: !!antes.rol && antes.rol !== session.rol }); } catch (e) { console.error(e); } });
+  }
+
+  /* ---------------- Cola sin conexión ---------------- */
+  const esErrorDeRed = (e) => !navigator.onLine || /fetch|network|load failed|timeout|conex/i.test((e && (e.message || e.details)) || String(e));
+  function encolar(op, col, id, data) {
+    cola.set(col + '\u0001' + id, { op, col, id, data: data || null });
+    guardarCola();
+    pintarEstado();
+  }
+  let subiendo = null;
+  function subirCola() {
+    if (subiendo) return subiendo;
+    if (!cola.size || !session || !session.clubId) return Promise.resolve();
+    subiendo = (async () => {
+      for (const [k, x] of [...cola]) {
+        let error;
+        try {
+          ({ error } = x.op === 'put'
+            ? await cliente().from('registros').upsert({ club_id: session.clubId, coleccion: x.col, id: x.id, data: x.data, updated_at: new Date().toISOString() })
+            : await cliente().from('registros').delete().match({ club_id: session.clubId, coleccion: x.col, id: x.id }));
+        } catch (e) { error = e; }
+        if (error && esErrorDeRed(error)) break; // sigue sin señal: se reintenta después
+        if (error) { console.error(error); U.toast('No se pudo guardar un cambio hecho sin conexión: ' + traducirError(error).message, 'error'); }
+        cola.delete(k);
+      }
+      guardarCola();
+      pintarEstado();
+    })().finally(() => { subiendo = null; });
+    return subiendo;
+  }
+  // Cartelito "Sin conexión · N cambios por subir"
+  function pintarEstado() {
+    let el = document.getElementById('sync-estado');
+    const sinRed = !navigator.onLine;
+    if (!session || (!sinRed && !cola.size)) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'sync-estado'; document.body.appendChild(el); }
+    el.textContent = (sinRed ? 'Sin conexión' : 'Subiendo cambios…') + (cola.size ? ` · ${cola.size} ${cola.size === 1 ? 'cambio' : 'cambios'} por subir` : '');
+  }
+  window.addEventListener('online', () => { pintarEstado(); if (session && session.clubId) sincronizar().catch((e) => console.warn(e)); });
+  window.addEventListener('offline', pintarEstado);
 
   function traducirError(e) {
     const msg = (e && (e.message || e.error_description)) || String(e);
@@ -86,11 +269,19 @@ const DB = (() => {
   async function persistirRemoto(col, obj) {
     if (['entrenadores', 'solicitudes'].includes(col)) return;
     const { id, ...data } = obj;
-    const { error } = await cliente().from('registros').upsert({ club_id: session.clubId, coleccion: col, id, data, updated_at: new Date().toISOString() });
+    guardarSnap();
+    if (cola.size || !navigator.onLine) { encolar('put', col, id, data); subirCola(); return; }
+    let error;
+    try { ({ error } = await cliente().from('registros').upsert({ club_id: session.clubId, coleccion: col, id, data, updated_at: new Date().toISOString() })); } catch (e) { error = e; }
+    if (error && esErrorDeRed(error)) { encolar('put', col, id, data); return; }
     if (error) { console.error(error); U.toast('No se pudo guardar: ' + traducirError(error).message, 'error'); }
   }
   async function borrarRemoto(col, id) {
-    const { error } = await cliente().from('registros').delete().match({ club_id: session.clubId, coleccion: col, id });
+    guardarSnap();
+    if (cola.size || !navigator.onLine) { encolar('del', col, id); subirCola(); return; }
+    let error;
+    try { ({ error } = await cliente().from('registros').delete().match({ club_id: session.clubId, coleccion: col, id })); } catch (e) { error = e; }
+    if (error && esErrorDeRed(error)) { encolar('del', col, id); return; }
     if (error) { console.error(error); U.toast('No se pudo borrar: ' + traducirError(error).message, 'error'); }
   }
 
@@ -103,7 +294,7 @@ const DB = (() => {
       const { data } = await cliente().auth.getSession();
       if (data && data.session) {
         session = { modo: 'supabase', userId: data.session.user.id };
-        try { await cargarSupabase(); return session; }
+        try { await cargarSupabase(); pintarEstado(); return session; }
         catch (e) { console.error(e); session = null; throw e; }
       }
     }
@@ -140,15 +331,23 @@ const DB = (() => {
   }
 
   async function logout() {
+    if (session && session.userId) {
+      try { await subirCola(); } catch (e) { /* sin señal */ }
+      if (cola.size && !confirm(`Hay ${cola.size} cambios sin subir porque no hay conexión. Si cerrás sesión se pierden. ¿Cerrar igual?`)) return false;
+      await Promise.all([IDB.del(claveSnap()), IDB.del(claveCola())]);
+    }
+    cola = new Map(); marca = null; miembrosCache = []; derivados = new Set();
     if (sb) await sb.auth.signOut();
     session = null; club = null; cache = vacio();
     localStorage.removeItem(LS_SESION);
+    pintarEstado();
+    return true;
   }
 
-  async function recargar() {
+  // Baja lo que cambió (completo = todo de nuevo)
+  async function recargar(completo = false) {
     if (!session) return;
-    await cargarSupabase();
-    emitir();
+    await sincronizar(completo);
   }
 
   function all(col) { return cache[col] ? [...cache[col].values()] : []; }
@@ -161,6 +360,7 @@ const DB = (() => {
     if (!o.id) o.id = U.uid(col.slice(0, 3) + '_');
     o.actualizado = new Date().toISOString();
     cache[col].set(o.id, o);
+    if (col === 'deportistas') derivados.delete(o.id);
     persistirRemoto(col, o);
     emitir();
     return o;
@@ -178,6 +378,7 @@ const DB = (() => {
       if (error) throw traducirError(error);
       if (alAvanzar) alAvanzar(Math.min(i + 500, os.length), os.length);
     }
+    guardarSnap();
     emitir();
     return os.length;
   }
@@ -189,8 +390,17 @@ const DB = (() => {
     emitir();
   }
 
+  // Token de la sesión, para llamar a las funciones de Supabase (ej. Gemini)
+  async function token() {
+    const c = cliente();
+    if (!c) return null;
+    const { data } = await c.auth.getSession();
+    return (data && data.session && data.session.access_token) || null;
+  }
+
   async function guardarClub(patch) {
     club = { ...club, ...patch };
+    guardarSnap();
     const { error } = await cliente().from('clubes').update(patch).eq('id', club.id);
     if (error) throw traducirError(error);
   }
@@ -226,9 +436,14 @@ const DB = (() => {
   return {
     init, login, registrar, logout, recargar,
     all, get, where, put, putMuchos, guardarLote, del,
-    guardarClub, aprobarSolicitud, rechazarSolicitud, quitarMiembro,
+    guardarClub, token, aprobarSolicitud, rechazarSolicitud, quitarMiembro,
     supabaseDisponible,
     onChange: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
+    onSync: (fn) => { alSincronizar.add(fn); return () => alSincronizar.delete(fn); },
+    get pendientes() { return cola.size; },
+    // Copia de seguridad: todo lo del club tal como está guardado
+    copia: () => ({ app: 'REMO', version: 1, fecha: new Date().toISOString(), club: club && { id: club.id, nombre: club.nombre, codigo: club.codigo },
+      miembros: miembrosCache.map(({ user_id, rol, nombre, email, created_at }) => ({ user_id, rol, nombre, email, created_at })), registros: filasDeCache() }),
     get session() { return session; },
     get club() { return club; },
   };

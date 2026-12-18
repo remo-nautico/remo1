@@ -12,17 +12,18 @@ const App = (() => {
     const path = location.hash || '';
     if (s.rol === 'entrenador') {
       document.body.classList.remove('ath');
-      if (!path || path === '#/' || !/^#\/(panel|calendario|plantillas|hangar|eventos|tecnico|solicitudes|club|calculadora|rankings|equipo|deportista|remeros|entrenamientos)/.test(path)) { history.replaceState(null, '', '#/panel'); }
+      if (!path || path === '#/' || !/^#\/(panel|calendario|plantillas|hangar|eventos|tecnico|solicitudes|club|calculadora|rankings|equipo|deportista|remeros|entrenamientos|agua|seguimiento)/.test(path)) { history.replaceState(null, '', '#/panel'); }
       Coach.render(root(), location.hash);
     } else {
       document.body.classList.add('ath');
       if (!/^#\/(semana|datos|ergo|tabla|perfil)/.test(path)) history.replaceState(null, '', '#/semana');
       Athlete.render(root(), location.hash);
+      Metas.notificar();
     }
   }
 
   async function logout() {
-    await DB.logout();
+    if ((await DB.logout()) === false) return;
     history.replaceState(null, '', '#/');
     root().innerHTML = '';
     route();
@@ -103,7 +104,7 @@ const App = (() => {
 
   // Versión de la app: tiene que coincidir con version.json y con los ?v= de index.html.
   // Si en el servidor hay una más nueva, se recarga con la URL cambiada para saltear el caché.
-  const VERSION = '37';
+  const VERSION = '38';
   function buscarVersionNueva() {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((v) => {
       if (!v || !v.v || v.v === VERSION || sessionStorage.getItem('remo-v') === v.v) return;
@@ -116,9 +117,22 @@ const App = (() => {
   async function iniciar() {
     buscarVersionNueva();
     root().innerHTML = '<div style="min-height:100vh;display:grid;place-items:center"><span class="spinner" style="width:28px;height:28px"></span></div>';
+    // Cuando termina de bajar lo nuevo en segundo plano, se redibuja la pantalla
+    // (salvo que haya algo abierto o se esté escribiendo, para no cortar nada)
+    DB.onSync(({ cambios, cambioRol }) => {
+      if (cambioRol) { route(); return; }
+      if (!cambios || document.querySelector('.modal-bg')) return;
+      const a = document.activeElement;
+      if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+      const y = window.scrollY;
+      route();
+      window.scrollTo(0, y);
+    });
     try { await DB.init(); }
     catch (e) { U.toast(e.message, 'error'); }
     route();
+    // Funciona sin señal: guarda los archivos de la app en el celular
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW', e));
     window.addEventListener('hashchange', route);
     // Al volver a la app, recargar datos de Supabase (lo que anotaron otros)
     let ultima = Date.now();
@@ -127,7 +141,7 @@ const App = (() => {
       if (document.visibilityState !== 'visible' || !DB.session || DB.session.modo !== 'supabase') return;
       if (Date.now() - ultima < 30000 || document.querySelector('.modal-bg')) return;
       ultima = Date.now();
-      try { await DB.recargar(); route(); } catch (e) { console.warn(e); }
+      try { await DB.recargar(); } catch (e) { console.warn(e); }
     });
   }
 
