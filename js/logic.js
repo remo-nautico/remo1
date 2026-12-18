@@ -15,6 +15,10 @@ const Logic = (() => {
   const CLASES = ['1x', '2x', '2-', '4x', '4-', '4+', '8+'];
   const esShell = (b) => CLASES.includes(b.clase);
   const PLAZAS = { '1x': 1, '2x': 2, '2-': 2, '4x': 4, '4-': 4, '4+': 5, '8+': 9 };
+  const NOMBRE_CLASE = { '1x': 'Single', '2x': 'Doble par', '2-': 'Dos sin timonel', '4x': 'Cuádruple par', '4-': 'Cuatro sin timonel', '4+': 'Cuatro con timonel', '8+': 'Ocho con timonel' };
+  // Condiciones del agua (opcionales al anotar)
+  const VIENTOS = { sin: 'Sin viento', favor: 'A favor', contra: 'En contra', costado: 'De costado' };
+  const AGUAS = { plana: 'Agua plana', picada: 'Picada', movida: 'Muy movida' };
 
   // Completa un resultado a partir de sus series: totales, parcial medio, vatios, etc.
   // Arma los totales de un resultado a partir de sus series (se usa al guardar y al recalcular)
@@ -346,11 +350,49 @@ const Logic = (() => {
     return null;
   }
 
+  /* ---------- Bote de un resultado en el agua ---------- */
+  // { clase, barcoId, nombre, asiento (0 = proa), tripulacion: [depId|null por asiento] }
+  // Si el resultado no lo tiene guardado, se toma de los botes que armó el entrenador para ese entreno.
+  function boteDe(r) {
+    if (!r || r.tipo !== 'agua') return null;
+    if (r.bote && r.bote.clase) return r.bote;
+    const e = r.entrenoId ? DB.get('entrenos', r.entrenoId) : null;
+    if (!e) return null;
+    for (const x of botesArmados(e)) {
+      const i = x.asientos.indexOf(r.deportistaId);
+      if (i >= 0) return { clase: x.clase, barcoId: x.barco ? x.barco.id : null, nombre: x.barco ? x.barco.nombre : null, asiento: i, tripulacion: x.asientos };
+    }
+    return null;
+  }
+  const claseDe = (r) => { const b = boteDe(r); return b ? b.clase : null; };
+  // Compañeros de bote (sin el propio deportista ni los asientos vacíos)
+  const companerosDe = (r) => { const b = boteDe(r); return b ? (b.tripulacion || []).filter((d) => d && d !== r.deportistaId) : []; };
+  // "4x · Tramuntana · Proa (1)"
+  function boteTxt(r, largo) {
+    const b = boteDe(r);
+    if (!b) return '';
+    const partes = [largo ? `${b.clase} ${NOMBRE_CLASE[b.clase] || ''}`.trim() : b.clase, b.nombre, (PLAZAS[b.clase] || 1) > 1 && b.asiento != null ? nombreAsiento(b.clase, b.asiento) : ''];
+    return partes.filter(Boolean).join(' · ');
+  }
+  // Último bote con el que anotó en el agua (para proponerlo la próxima vez)
+  function ultimoBote(depId) {
+    const r = DB.where('resultados', (x) => x.deportistaId === depId && x.tipo === 'agua' && x.bote && x.bote.clase).sort((a, b) => b.fecha.localeCompare(a.fecha))[0];
+    return r ? r.bote : null;
+  }
+  // Resultados de compañeros en el mismo entreno y el mismo bote (para no anotar dos veces lo mismo)
+  function anotadoPorTripulacion(entrenoId, depId) {
+    if (!entrenoId) return null;
+    const e = DB.get('entrenos', entrenoId);
+    const mio = e ? miBote(e, depId) : null;
+    return DB.where('resultados', (x) => x.entrenoId === entrenoId && x.deportistaId !== depId && x.tipo === 'agua' && x.series && x.series.length)
+      .find((x) => { const b = boteDe(x); return b && ((b.tripulacion || []).includes(depId) || (mio && b.nombre && mio.barco.nombre === b.nombre)); }) || null;
+  }
+
   function colorEquipo(id) { const e = equipo(id); return e ? e.color : '#9aa4b2'; }
   function nombreDep(id) { const d = DB.get('deportistas', id); return d ? d.nombre : '—'; }
 
   return {
-    TIPOS, ANOTA, MODALIDADES, CLASES, PLAZAS, esShell, METRICAS,
+    TIPOS, ANOTA, MODALIDADES, CLASES, PLAZAS, NOMBRE_CLASE, VIENTOS, AGUAS, boteDe, claseDe, companerosDe, boteTxt, ultimoBote, anotadoPorTripulacion, conTimonel, esShell, METRICAS,
     armarResultado, recalcularTodos, conCategoriaManual, equipo, equipos, equiposDe, enEquipo, nombresEquipos, conEquipos, equiposEntreno, entrenoDeEquipo, eqDeEntreno, deportistasDe, entrenosDia, entrenosRango, resultadoDe, resultadosDep,
     eventosOrden, eventosDe, topEntreno, anotaronEntreno, RANK_METRICAS, RANK_PERIODOS, tablaRanking, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, nombreBote, mejores, metrosMes, colorEquipo, nombreDep, CATEGORIAS, categoriaDe, categoriaAuto, esPieza2000, infoCategoria, es2000, tiempo2000, ZONAS_DEF, zonasConfig, zonaPorRitmo, rangoTxt,
   };

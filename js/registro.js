@@ -26,6 +26,101 @@ const Registro = (() => {
     }).filter((s) => s.metros || s.tiempo);
   }
 
+  /* ---------- Bote del trabajo en el agua (clase, bote, asiento, tripulación y condiciones) ---------- */
+  // Bote propuesto: el guardado, el que armó el entrenador para el entreno o el último que usó
+  function botePropuesto(depId, r, entrenoId) {
+    const guardado = r && r.tipo === 'agua' ? Logic.boteDe(r) : null;
+    if (guardado) return guardado;
+    const delPlan = entrenoId ? Logic.boteDe({ tipo: 'agua', entrenoId, deportistaId: depId }) : null;
+    if (delPlan) return delPlan;
+    const ult = Logic.ultimoBote(depId);
+    if (ult) return { clase: ult.clase, barcoId: ult.barcoId || null, nombre: ult.nombre || null, asiento: ult.clase === '1x' ? 0 : ult.asiento, tripulacion: ult.clase === '1x' ? [depId] : (ult.tripulacion || []) };
+    return { clase: '1x', barcoId: null, nombre: null, asiento: 0, tripulacion: [depId] };
+  }
+  // Deja la tripulación del largo del bote y al deportista en su asiento
+  function normalizarBote(b, depId) {
+    const n = Logic.PLAZAS[b.clase] || 1;
+    const asiento = Math.min(Math.max(0, Number(b.asiento) || 0), n - 1);
+    const trip = Array.from({ length: n }, (_, i) => (b.tripulacion || [])[i] || null).map((d) => (d === depId ? null : d));
+    trip[asiento] = depId;
+    return { ...b, asiento, tripulacion: trip };
+  }
+  function boteHTML(b, cond, depId) {
+    const n = Logic.PLAZAS[b.clase] || 1;
+    const barcos = DB.all('barcos').filter((x) => x.clase === b.clase && !x.retirado).sort((x, y) => x.nombre.localeCompare(y.nombre));
+    const deps = DB.all('deportistas').filter((d) => d.id !== depId).sort((x, y) => x.nombre.localeCompare(y.nombre));
+    const opDep = (sel) => `<option value="">— vacío —</option>${deps.map((d) => `<option value="${d.id}" ${sel === d.id ? 'selected' : ''}>${esc(d.nombre)}</option>`).join('')}`;
+    return `<div class="bote-clases">${Logic.CLASES.map((c) => `<button type="button" class="pill ${c === b.clase ? 'on solid' : ''}" data-bote-clase="${c}" title="${esc(Logic.NOMBRE_CLASE[c])}">${c}</button>`).join('')}</div>
+      <div class="xs muted mt-s mb-s">${esc(Logic.NOMBRE_CLASE[b.clase] || '')}</div>
+      <div class="form-grid">
+        <div class="field ${n > 1 ? '' : 'full'}"><label>Bote</label><select name="bote_barco"><option value="">— Sin especificar —</option>${barcos.map((x) => `<option value="${x.id}" ${x.id === b.barcoId ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select></div>
+        ${n > 1 ? `<div class="field"><label>Tu asiento</label><select name="bote_asiento">${Array.from({ length: n }, (_, i) => `<option value="${i}" ${i === b.asiento ? 'selected' : ''}>${esc(Logic.nombreAsiento(b.clase, i))}</option>`).join('')}</select></div>` : ''}
+      </div>
+      ${n > 1 ? `<div class="lbl mb-s">Tripulación</div><div class="bote-trip">${b.tripulacion.map((d, i) => `<div class="row gap-s"><span class="xs muted" style="width:92px;flex-shrink:0">${esc(Logic.nombreAsiento(b.clase, i))}</span>${i === b.asiento ? `<b class="small cyan grow">${esc(Logic.nombreDep(depId))} (vos)</b>` : `<select class="input sm" name="bote_t_${i}" style="flex:1;min-width:0">${opDep(d)}</select>`}</div>`).join('')}</div>` : ''}
+      <div class="form-grid mt-s">
+        <div class="field"><label>Viento</label><select name="cond_viento"><option value="">—</option>${Object.entries(Logic.VIENTOS).map(([k, t]) => `<option value="${k}" ${cond && cond.viento === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+        <div class="field"><label>Agua</label><select name="cond_agua"><option value="">—</option>${Object.entries(Logic.AGUAS).map(([k, t]) => `<option value="${k}" ${cond && cond.agua === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+      </div>`;
+  }
+  // Lee lo que está en pantalla (sin perder lo elegido al cambiar de clase o de asiento)
+  function leerBoteDe(cont, b, depId) {
+    const g = (n) => { const x = U.$(`[name=${n}]`, cont); return x ? x.value : ''; };
+    const trip = b.tripulacion.map((d, i) => (i === b.asiento ? depId : (U.$(`[name=bote_t_${i}]`, cont) ? g(`bote_t_${i}`) || null : d)));
+    const barcoId = g('bote_barco') || null;
+    const barco = barcoId ? DB.get('barcos', barcoId) : null;
+    return { bote: { clase: b.clase, barcoId, nombre: barco ? barco.nombre : null, asiento: b.asiento, tripulacion: trip }, condiciones: { viento: g('cond_viento') || null, agua: g('cond_agua') || null } };
+  }
+  // Monta el bloque en "cont" y devuelve { leer(), set(bote, condiciones) }
+  function montarBote(cont, depId, inicial, condInicial, alCambiar) {
+    let b = normalizarBote(inicial, depId), cond = condInicial || {};
+    const pintar = () => { cont.innerHTML = boteHTML(b, cond, depId); if (alCambiar) alCambiar(); };
+    const leer = () => { const x = leerBoteDe(cont, b, depId); b = x.bote; cond = x.condiciones; return { bote: { ...b, tripulacion: [...b.tripulacion] }, condiciones: { ...cond } }; };
+    cont.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-bote-clase]');
+      if (!btn) return;
+      leer();
+      const clase = btn.dataset.boteClase;
+      if (clase === b.clase) return;
+      const n = Logic.PLAZAS[clase] || 1;
+      const otros = b.tripulacion.filter((d) => d && d !== depId);
+      const trip = Array.from({ length: n }, () => null);
+      const asiento = Math.min(b.asiento, n - 1);
+      trip[asiento] = depId;
+      for (let i = 0, k = 0; i < n && k < otros.length; i++) if (!trip[i]) trip[i] = otros[k++];
+      b = { clase, barcoId: null, nombre: null, asiento, tripulacion: trip };
+      pintar();
+    });
+    cont.addEventListener('change', (e) => {
+      if (e.target.name !== 'bote_asiento') { if (alCambiar) alCambiar(); return; }
+      leer();
+      const nuevo = Number(e.target.value), viejo = b.tripulacion.indexOf(depId);
+      const trip = [...b.tripulacion];
+      trip[viejo] = trip[nuevo] === depId ? null : trip[nuevo];
+      trip[nuevo] = depId;
+      b = { ...b, asiento: nuevo, tripulacion: trip };
+      pintar();
+    });
+    pintar();
+    return { leer, set: (nb, nc) => { b = normalizarBote(nb, depId); cond = nc || cond; pintar(); } };
+  }
+  // Resultado de un compañero a partir del propio (mismas series y bote, sin pulso ni sensaciones)
+  function resultadoCompanero(base, depId, existente) {
+    const b = base.bote;
+    const ss = base.series.map((s, i) => ({ ...s, ppm: existente && existente.series && existente.series[i] ? existente.series[i].ppm ?? null : null }));
+    return Logic.armarResultado({
+      ...(existente || {}),
+      id: existente ? existente.id : base.entrenoId ? `res_${base.entrenoId}_${depId}` : undefined,
+      deportistaId: depId, entrenoId: base.entrenoId, fecha: base.fecha, tipo: 'agua', titulo: base.titulo,
+      categoria: base.categoria, incompleto: base.incompleto, series: ss,
+      bote: { ...b, asiento: b.tripulacion.indexOf(depId) }, condiciones: base.condiciones, grupo: base.grupo,
+      energia: existente ? existente.energia ?? null : null, coste: existente ? existente.coste ?? null : null, comentario: existente ? existente.comentario || '' : '',
+      fuente: existente ? existente.fuente : 'tripulacion', creado: existente ? existente.creado : new Date().toISOString(),
+      anotadoPor: base.anotadoPor,
+    });
+  }
+  // Resultado ya existente de un compañero para el mismo trabajo (mismo entreno o mismo grupo)
+  const existenteDe = (base, depId) => (base.entrenoId ? Logic.resultadoDe(base.entrenoId, depId) : null) || (base.grupo ? DB.where('resultados', (x) => x.grupo === base.grupo && x.deportistaId === depId)[0] : null) || null;
+
   // opts: { deportistaId, entreno, resultado, series, fuente, titulo, onGuardado, fotos }
   function editorModal(opts) {
     const r = opts.resultado || {};
@@ -47,6 +142,11 @@ const Registro = (() => {
           <div class="field full"><label>Descripción</label><input name="titulo" value="${esc(r.titulo || (e && e.titulo) || opts.titulo || '')}" placeholder="Ej: 8 × 500 m r 2'"></div>
           <label class="check full mb-s"><input type="checkbox" name="incompleto" ${r.incompleto ? 'checked' : ''}> No lo terminé <span class="xs muted">(queda anotado pero no cuenta para marcas ni rankings)</span></label>
           <div class="field full"><label>Categoría</label><select name="categoria">${selectCategoria(r.categoria, r.id ? Logic.categoriaDe({ ...r, categoria: null }) : null)}</select></div>
+        </div>
+        <div class="bote-box mb" data-bote-wrap ${tipo === 'agua' ? '' : 'hidden'}>
+          <div class="lbl mb-s">${ICON.boat} Bote</div>
+          <div data-bote></div>
+          ${DB.session.rol === 'entrenador' ? `<label class="check mt-s" data-trip-wrap hidden><input type="checkbox" name="a_tripulacion" checked> <span>Anotar lo mismo a la tripulación: <b data-trip-nombres></b> <span class="xs muted">(mismas series; el pulso y las sensaciones quedan para cada uno)</span></span></label>` : ''}
         </div>
         <div class="lbl mb-s">Series</div>
         <div class="table-wrap"><table class="t series-t">
@@ -72,10 +172,24 @@ const Registro = (() => {
       html,
       onMount: (el, close) => {
         const tb = U.$('tbody[data-series]', el);
+        const selTipo = U.$('[name=tipo]', el);
+        // Bote: se muestra solo para el agua
+        const wrapBote = U.$('[data-bote-wrap]', el);
+        const tripWrap = U.$('[data-trip-wrap]', el);
+        const actualizarTrip = () => {
+          if (!tripWrap || !boteCtl) return;
+          const { bote } = boteCtl.leer();
+          const otros = bote.tripulacion.filter((d) => d && d !== opts.deportistaId);
+          tripWrap.hidden = !otros.length;
+          U.$('[data-trip-nombres]', el).textContent = otros.map((d) => Logic.nombreDep(d)).join(', ');
+        };
+        let boteCtl = null;
+        boteCtl = montarBote(U.$('[data-bote]', el), opts.deportistaId, botePropuesto(opts.deportistaId, r, r.entrenoId || (e && e.id)), r.condiciones, actualizarTrip);
+        actualizarTrip();
         const total = () => {
           const ss = leerSeries(el);
-          const res = Logic.armarResultado({ series: ss });
-          U.$('[data-total]', el).textContent = res.metros ? `${U.fmtMetros(res.metros)} m · ${U.fmtTiempo(res.tiempo)} · ${U.fmtTiempo(res.parcial)} /500 · ${res.vatios || '—'} W` : '';
+          const res = Logic.armarResultado({ series: ss, tipo: selTipo.value });
+          U.$('[data-total]', el).textContent = res.metros ? `${U.fmtMetros(res.metros)} m · ${U.fmtTiempo(res.tiempo)} · ${U.fmtTiempo(res.parcial)} /500${res.vatios ? ` · ${res.vatios} W` : ''}` : '';
           U.$$('tr', tb).forEach((tr) => {
             const m = Number(U.$('[name=metros]', tr).value), t = U.parseTiempo(U.$('[name=tiempo]', tr).value);
             U.$('.parc', tr).textContent = m && t ? U.fmtTiempo(U.parcialDe(m, t)) : '—';
@@ -86,9 +200,15 @@ const Registro = (() => {
         U.on(el, 'click', '[data-del-serie]', (ev, b) => { b.closest('tr').remove(); U.$$('tr', tb).forEach((tr, i) => { tr.firstElementChild.textContent = i + 1; }); total(); });
         U.$('[data-add-serie]', el).onclick = () => { tb.insertAdjacentHTML('beforeend', filaSerie({}, tb.children.length)); total(); };
         const ent = U.$('[name=entrenoId]', el);
+        const verBote = () => { wrapBote.hidden = selTipo.value !== 'agua'; total(); };
+        selTipo.addEventListener('change', verBote);
         ent.onchange = () => {
           const x = DB.get('entrenos', ent.value);
-          if (x) { U.$('[name=titulo]', el).value = x.titulo; U.$('[name=fecha]', el).value = x.fecha; U.$('[name=tipo]', el).value = x.tipo; }
+          if (x) {
+            U.$('[name=titulo]', el).value = x.titulo; U.$('[name=fecha]', el).value = x.fecha; selTipo.value = x.tipo;
+            if (x.tipo === 'agua') { const delPlan = Logic.boteDe({ tipo: 'agua', entrenoId: x.id, deportistaId: opts.deportistaId }); if (delPlan) boteCtl.set(delPlan); }
+            verBote();
+          }
         };
         const borrar = U.$('[data-borrar]', el);
         if (borrar) borrar.onclick = async () => {
@@ -100,6 +220,9 @@ const Registro = (() => {
           const f = U.formData(ev.target);
           const ss = leerSeries(el);
           if (!ss.length && f.tipo !== 'gimnasio') { U.toast('Anotá al menos una serie con metros o tiempo.', 'error'); return; }
+          const enAgua = f.tipo === 'agua';
+          const bc = enAgua ? boteCtl.leer() : null;
+          const companeros = enAgua ? bc.bote.tripulacion.filter((d) => d && d !== opts.deportistaId) : [];
           const res = DB.put('resultados', Logic.armarResultado({
             ...r,
             id: r.id || (f.entrenoId ? `res_${f.entrenoId}_${opts.deportistaId}` : undefined),
@@ -115,13 +238,33 @@ const Registro = (() => {
             fuente: r.fuente || opts.fuente || 'manual',
             creado: r.creado || new Date().toISOString(),
             anotadoPor: DB.session.rol === 'entrenador' ? DB.session.nombre : undefined,
+            bote: enAgua ? bc.bote : null,
+            condiciones: enAgua && (bc.condiciones.viento || bc.condiciones.agua) ? bc.condiciones : null,
+            grupo: enAgua && companeros.length ? r.grupo || U.uid() : null,
           }));
+          // El entrenador puede anotar el mismo trabajo a toda la tripulación de una vez
+          let nTrip = 0;
+          if (enAgua && companeros.length && f.a_tripulacion && DB.session.rol === 'entrenador') {
+            companeros.forEach((d) => { DB.put('resultados', resultadoCompanero(res, d, existenteDe(res, d))); nTrip++; });
+          }
           close();
-          U.toast(f.categoria === 'prueba' && !res.categoria ? 'Guardado. Prueba es solo para un 2000 m: quedó en automática' : 'Resultado guardado', 'ok');
+          U.toast(f.categoria === 'prueba' && !res.categoria ? 'Guardado. Prueba es solo para un 2000 m: quedó en automática' : nTrip ? `Resultado guardado para toda la tripulación (${nTrip + 1})` : 'Resultado guardado', 'ok');
           if (opts.onGuardado) opts.onGuardado(res);
         };
       },
     });
+  }
+
+  // Bote, tripulación y condiciones de un trabajo en el agua
+  function boteDetalle(r) {
+    const b = Logic.boteDe(r);
+    const c = r.condiciones || {};
+    const cond = [c.viento ? Logic.VIENTOS[c.viento] : '', c.agua ? Logic.AGUAS[c.agua] : ''].filter(Boolean);
+    if (!b && !cond.length) return '';
+    const comp = Logic.companerosDe(r);
+    return `<div class="card tight mb bote-det">${b ? `<div class="small">${ICON.boat} <b>${esc(b.clase)}</b> <span class="muted">${esc(Logic.NOMBRE_CLASE[b.clase] || '')}</span>${b.nombre ? ` · <b>${esc(b.nombre)}</b>` : ''}${(Logic.PLAZAS[b.clase] || 1) > 1 && b.asiento != null ? ` · ${esc(Logic.nombreAsiento(b.clase, b.asiento))}` : ''}</div>
+      ${comp.length ? `<div class="xs muted mt-s">Con ${esc(comp.map((d) => Logic.nombreDep(d)).join(', '))}</div>` : ''}` : ''}
+      ${cond.length ? `<div class="row gap-s wrap mt-s">${cond.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}</div>`;
   }
 
   // Tabla de solo lectura de un resultado
@@ -143,7 +286,7 @@ const Registro = (() => {
     const kpi = (l, v, c = '') => `<div class="kpi"><div class="lbl">${l}</div><div class="v ${c}" style="font-size:18px">${v}</div></div>`;
     U.modal({
       titulo: r.titulo || 'Sesión', sub: [dep, U.fechaLarga(r.fecha), tipo].filter(Boolean).join(' · '), ancho: 560,
-      html: `<div class="row gap wrap mb-s">${tagCategoria(r, true)}${r.incompleto ? '<span class="tag red">No terminado</span>' : ''}<label class="row gap-s xs muted" style="margin-left:auto;max-width:100%;min-width:0">Categoría <select class="input sm" data-cat-rapida style="width:auto;max-width:100%;min-width:0;flex:1;padding:4px 8px">${selectCategoria(r.categoria, Logic.categoriaDe({ ...r, categoria: null }), Logic.esPieza2000(r))}</select></label></div><div class="grid3 mb">${kpi('Metros', r.metros ?? '—')}${kpi('Tiempo', U.fmtTiempo(r.tiempo))}${kpi('/500', U.fmtTiempo(r.parcial), 'green')}${kpi('Vatios', r.vatios ?? '—')}${kpi('Spm', r.spm ?? '—')}${kpi('Pulso', r.ppm ?? '—')}</div>
+      html: `<div class="row gap wrap mb-s">${tagCategoria(r, true)}${r.incompleto ? '<span class="tag red">No terminado</span>' : ''}<label class="row gap-s xs muted" style="margin-left:auto;max-width:100%;min-width:0">Categoría <select class="input sm" data-cat-rapida style="width:auto;max-width:100%;min-width:0;flex:1;padding:4px 8px">${selectCategoria(r.categoria, Logic.categoriaDe({ ...r, categoria: null }), Logic.esPieza2000(r))}</select></label></div>${r.tipo === 'agua' ? boteDetalle(r) : ''}<div class="grid3 mb">${kpi('Metros', r.metros ?? '—')}${kpi('Tiempo', U.fmtTiempo(r.tiempo))}${kpi('/500', U.fmtTiempo(r.parcial), 'green')}${kpi('Vatios', r.vatios ?? '—')}${kpi('Spm', r.spm ?? '—')}${kpi('Pulso', r.ppm ?? '—')}</div>
         ${r.series && r.series.length ? tablaSeries(r) : ''}
         <div class="small muted mt">${[r.energia ? `Energía ${r.energia}/5` : '', r.coste ? `Coste ${r.coste}/10` : ''].filter(Boolean).join(' · ')}${r.comentario ? `<br>“${e(r.comentario)}”` : ''}</div>
         <div class="row gap end mt wrap"><button class="btn ${r.incompleto ? '' : 'ghost'}" data-incompleto>${r.incompleto ? `${ICON.check} Marcar como terminado` : `${ICON.x} No terminado`}</button><span class="grow"></span><button class="btn" data-edit>${ICON.edit} Editar</button><button class="btn primary" data-close>Cerrar</button></div>`,
@@ -167,7 +310,7 @@ const Registro = (() => {
   const MEDIOS = [['ergo', 'Ergómetro'], ['agua', 'Agua'], ['otro', 'Otros']];
   const medioDe = (r) => (r.tipo === 'ergo' || r.tipo === 'agua' ? r.tipo : 'otro');
   function estadoSesiones(e) {
-    return Object.assign(e, { medio: e.medio || 'ergo', q: e.q || '', per: e.per || 'todo', orden: e.orden || 'nuevo', cat: e.cat || '', inc: e.inc || false });
+    return Object.assign(e, { medio: e.medio || 'ergo', q: e.q || '', per: e.per || 'todo', orden: e.orden || 'nuevo', cat: e.cat || '', inc: e.inc || false, clase: e.clase || '' });
   }
   /* ---------- Categorías (Z1, Z2, sprints, pruebas) ---------- */
   const CAT_ORDEN = ['z1', 'z2', 'sprint', 'prueba'];
@@ -191,9 +334,18 @@ const Registro = (() => {
     const ops = [['', 'Todas', null, l.length], ...CAT_ORDEN.map((c) => [c, Logic.CATEGORIAS[c].nombre, Logic.CATEGORIAS[c].color, n(c)])];
     if (n('sin') || estado.cat === 'sin') ops.push(['sin', 'Sin categoría', Logic.infoCategoria(null).color, n('sin')]);
     const nInc = l.filter((r) => r.incompleto).length;
-    return `<div class="pills sueltas cat-pills">${ops.map(([k, t, col, num]) => `<button type="button" class="pill ${estado.cat === k ? 'on' : ''}" data-cat="${k}">${col ? `<span class="dot round" style="background:${col}"></span>` : ''}${t} <span class="mono xs muted">${num}</span></button>`).join('')}${nInc || estado.inc ? `<button type="button" class="pill ${estado.inc ? 'on' : ''}" data-inc title="Ver solo los trabajos no terminados"><span class="dot round" style="background:var(--red)"></span>No terminados <span class="mono xs muted">${nInc}</span></button>` : ''}</div>`;
+    // En el agua: filtro por tipo de bote (un single no se compara con un cuádruple)
+    let clases = '';
+    if (estado.medio === 'agua') {
+      const cuenta = {};
+      l.forEach((r) => { const c = Logic.claseDe(r) || ''; cuenta[c] = (cuenta[c] || 0) + 1; });
+      const hay = Logic.CLASES.filter((c) => cuenta[c]);
+      if (hay.length > 1 || (hay.length && cuenta[''])) clases = `<div class="pills sueltas cat-pills mt-s">${[['', 'Todos los botes', l.length], ...hay.map((c) => [c, c, cuenta[c]]), ...(cuenta[''] ? [['?', 'Sin bote', cuenta['']]] : [])].map(([k, t, num]) => `<button type="button" class="pill ${(estado.clase || '') === k ? 'on' : ''}" data-clase="${k}" title="${esc(Logic.NOMBRE_CLASE[k] || '')}">${ICON.boat}${t} <span class="mono xs muted">${num}</span></button>`).join('')}</div>`;
+    }
+    return `<div class="pills sueltas cat-pills">${ops.map(([k, t, col, num]) => `<button type="button" class="pill ${estado.cat === k ? 'on' : ''}" data-cat="${k}">${col ? `<span class="dot round" style="background:${col}"></span>` : ''}${t} <span class="mono xs muted">${num}</span></button>`).join('')}${nInc || estado.inc ? `<button type="button" class="pill ${estado.inc ? 'on' : ''}" data-inc title="Ver solo los trabajos no terminados"><span class="dot round" style="background:var(--red)"></span>No terminados <span class="mono xs muted">${nInc}</span></button>` : ''}</div>` + clases;
   }
-  const delCat = (rs, estado) => (estado.cat ? rs.filter((r) => catDe(r) === estado.cat) : rs).filter((r) => !estado.inc || r.incompleto);
+  const delCat = (rs, estado) => (estado.cat ? rs.filter((r) => catDe(r) === estado.cat) : rs).filter((r) => !estado.inc || r.incompleto)
+    .filter((r) => !estado.clase || estado.medio !== 'agua' || (Logic.claseDe(r) || '?') === estado.clase);
   // Series del gráfico separadas por categoría (cada una con su color)
   function seriesCategoria(rs, de, txt) {
     const g = {};
@@ -224,14 +376,16 @@ const Registro = (() => {
     return [...l].sort(ord);
   }
   function filaSesion(r, todos, conAnio, opts = {}) {
-    const ant = r.incompleto ? null : todos.filter((x) => !x.incompleto && x.titulo === r.titulo && x.deportistaId === r.deportistaId && x.id !== r.id && x.parcial && (x.fecha < r.fecha || (x.fecha === r.fecha && (x.creado || '') < (r.creado || '')))).sort((a, b) => a.fecha.localeCompare(b.fecha)).slice(-1)[0];
+    // En el agua solo se compara con el mismo tipo de bote
+    const clase = r.tipo === 'agua' ? Logic.claseDe(r) : null;
+    const ant = r.incompleto ? null : todos.filter((x) => !x.incompleto && (r.tipo !== 'agua' || Logic.claseDe(x) === clase) && x.titulo === r.titulo && x.deportistaId === r.deportistaId && x.id !== r.id && x.parcial && (x.fecha < r.fecha || (x.fecha === r.fecha && (x.creado || '') < (r.creado || '')))).sort((a, b) => a.fecha.localeCompare(b.fecha)).slice(-1)[0];
     const d = ant && r.parcial ? r.parcial - ant.parcial : null;
     const f = U.parse(r.fecha);
     // Paladas: el promedio a la derecha y, si hay varias series, las de cada una ("24·24·28·32")
     const spmSer = (r.series || []).map((s) => s.spm).filter(Boolean).map((x) => Math.round(x));
     const spm = r.spm ? Math.round(r.spm) : spmSer.length ? Math.round(spmSer.reduce((a, x) => a + x, 0) / spmSer.length) : null;
     const spmTxt = spmSer.length > 1 && spmSer.length <= 12 && new Set(spmSer).size > 1 ? `spm ${spmSer.join('·')}` : '';
-    return `<div class="sess-row" data-res="${r.id}"><span class="i" style="width:auto;min-width:22px;text-align:center">${f.getDate()}${conAnio ? `<div class="xs dim">${U.MESES_CORTO[f.getMonth()]}${String(f.getFullYear()).slice(2)}</div>` : ''}</span><div class="grow" style="min-width:0">${opts.conNombre ? `<div class="xs cyan ellipsis">${esc(Logic.nombreDep(r.deportistaId))}</div>` : ''}<b>${tagCategoria(r)}${r.incompleto ? '<span class="cat-tag" style="--c:var(--red)">No terminado</span>' : ''}${esc(r.titulo || 'Sesión')}</b><div class="xs muted ellipsis">${[r.metros ? Math.round(r.metros).toLocaleString('es-AR') + ' m' : '', r.tiempo ? U.fmtTiempo(r.tiempo) : '', spmTxt, r.comentario ? '“' + esc(r.comentario) + '”' : ''].filter(Boolean).join(' · ')}${r.fuente === 'foto' ? ' · 📷' : r.fuente === 'ergo' ? ' · 📶' : ''}</div></div>
+    return `<div class="sess-row" data-res="${r.id}"><span class="i" style="width:auto;min-width:22px;text-align:center">${f.getDate()}${conAnio ? `<div class="xs dim">${U.MESES_CORTO[f.getMonth()]}${String(f.getFullYear()).slice(2)}</div>` : ''}</span><div class="grow" style="min-width:0">${opts.conNombre ? `<div class="xs cyan ellipsis">${esc(Logic.nombreDep(r.deportistaId))}</div>` : ''}<b>${tagCategoria(r)}${clase ? `<span class="cat-tag" style="--c:var(--cyan)" title="${esc(Logic.NOMBRE_CLASE[clase] || '')}">${clase}</span>` : ''}${r.incompleto ? '<span class="cat-tag" style="--c:var(--red)">No terminado</span>' : ''}${esc(r.titulo || 'Sesión')}</b><div class="xs muted ellipsis">${[r.metros ? Math.round(r.metros).toLocaleString('es-AR') + ' m' : '', r.tiempo ? U.fmtTiempo(r.tiempo) : '', spmTxt, r.comentario ? '“' + esc(r.comentario) + '”' : ''].filter(Boolean).join(' · ')}${r.fuente === 'foto' ? ' · 📷' : r.fuente === 'ergo' ? ' · 📶' : ''}</div></div>
       <div style="text-align:right;flex-shrink:0"><div class="mono">${U.fmtTiempo(r.parcial)}</div>${spm ? `<div class="xs mono muted">${spm} spm</div>` : ''}${d !== null ? `<div class="xs mono ${d > 0 ? 'red' : 'green'}">${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(1)}</div>` : ''}</div></div>`;
   }
   function listaHTML(rs, estado, todos, opts = {}) {
@@ -265,5 +419,5 @@ const Registro = (() => {
     lista.addEventListener('click', (e) => { const r = e.target.closest('[data-res]'); if (r) onAbrir(r.dataset.res); });
   }
 
-  return { editorModal, tablaSeries, detalleModal, toggleMedio, delMedio, medioDe, montarSesiones, chipsCategoria, delCat, seriesCategoria, selectCategoria, tagCategoria };
+  return { montarBote, botePropuesto, boteDetalle, editorModal, tablaSeries, detalleModal, toggleMedio, delMedio, medioDe, montarSesiones, chipsCategoria, delCat, seriesCategoria, selectCategoria, tagCategoria };
 })();

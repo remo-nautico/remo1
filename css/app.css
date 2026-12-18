@@ -647,3 +647,11 @@ select.sel-no { border-color: rgba(255, 107, 94, .7); color: var(--red); }
 .wr-acc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .wr-acc .btn { flex: 1; justify-content: center; }
 @media (prefers-reduced-motion: reduce) { .wr-slide, .wr-bars12 i { animation: none; } }
+
+/* ---------- Bote de un trabajo en el agua ---------- */
+.bote-box { border: 1px solid rgba(61, 214, 208, .3); background: rgba(61, 214, 208, .04); border-radius: var(--r); padding: 12px 14px; }
+.bote-box .lbl svg, .bote-det svg { width: 14px; height: 14px; vertical-align: -2px; color: var(--cyan); }
+.bote-clases { display: flex; flex-wrap: wrap; gap: 6px; }
+.bote-clases .pill { font-family: var(--mono); min-width: 46px; justify-content: center; }
+.bote-trip { display: flex; flex-direction: column; gap: 6px; }
+.cat-pills .pill svg { width: 13px; height: 13px; margin-right: 4px; vertical-align: -2px; }

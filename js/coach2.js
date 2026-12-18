@@ -701,6 +701,7 @@
     const re = () => (eq ? V.equipo_entrenamientos(host, eq) : V.entrenamientos(host));
     U.on(main, 'click', '[data-medio]', (e, b) => { E.medio = b.dataset.medio; re(); });
     U.on(main, 'click', '[data-cat]', (e, b) => { E.cat = b.dataset.cat; re(); });
+    U.on(main, 'click', '[data-clase]', (e, b) => { E.clase = b.dataset.clase; re(); });
     U.on(main, 'click', '[data-inc]', () => { E.inc = !E.inc; re(); });
     const selEq = $('[data-eeq]', main);
     if (selEq) selEq.onchange = (e) => { E.eq = e.target.value; re(); };
@@ -753,6 +754,7 @@
     U.on(main, 'click', '[data-anotar]', () => Registro.editorModal({ deportistaId: id, onGuardado: re }));
     U.on(main, 'click', '[data-medio]', (e, b) => { st.depSes.medio = b.dataset.medio; re(); });
     U.on(main, 'click', '[data-cat]', (e, b) => { st.depSes.cat = b.dataset.cat; re(); });
+    U.on(main, 'click', '[data-clase]', (e, b) => { st.depSes.clase = b.dataset.clase; re(); });
     U.on(main, 'click', '[data-inc]', () => { st.depSes.inc = !st.depSes.inc; re(); });
     Registro.montarSesiones($('[data-sesiones]', main), rs, st.depSes, (rid) => Registro.detalleModal(DB.get('resultados', rid), { onGuardado: re }));
   };
@@ -940,6 +942,7 @@
     U.on(main, 'click', '[data-met]', (e, b) => { st.grMetrica = b.dataset.met; re(); });
     U.on(main, 'click', '[data-medio]', (e, b) => { st.grMed.medio = b.dataset.medio; st.grClase = ''; st.grEntreno = ''; re(); });
     U.on(main, 'click', '[data-cat]', (e, b) => { st.grMed.cat = b.dataset.cat; re(); });
+    U.on(main, 'click', '[data-clase]', (e, b) => { st.grMed.clase = b.dataset.clase; re(); });
     U.on(main, 'click', '[data-inc]', () => { st.grMed.inc = !st.grMed.inc; re(); });
     U.on(main, 'click', '[data-per]', (e, b) => { st.grPeriodo = b.dataset.per; re(); });
     $$('[data-f]', main).forEach((s) => { s.onchange = () => { st[s.dataset.f] = s.value; if (s.dataset.f === 'grClase') st.grEntreno = ''; re(); }; });
