@@ -540,10 +540,11 @@ const Coach = (() => {
         <button class="btn sm danger" data-a="borrar">${ICON.trash}</button>
       </div>
       <div class="table-wrap"><table class="t series-t">
-        <thead><tr><th>Deportista</th>${Array.from({ length: nSeries }, (_, i) => `<th class="r">${i + 1}</th>`).join('')}<th class="r">/500</th><th class="r">W</th><th class="r">Spm</th><th class="r">Ppm</th><th class="r" title="Energía 1-5 · Coste 1-10">E · C</th><th></th></tr></thead>
+        <thead><tr><th>Deportista</th>${e.tipo === 'agua' ? '<th>Bote</th>' : ''}${Array.from({ length: nSeries }, (_, i) => `<th class="r">${i + 1}</th>`).join('')}<th class="r">/500</th><th class="r">W</th><th class="r">Spm</th><th class="r">Ppm</th><th class="r" title="Energía 1-5 · Coste 1-10">E · C</th><th></th></tr></thead>
         <tbody>
           ${conR.concat(sinR).map(({ d, r }) => `<tr>
             <td><b>${esc(d.nombre)}</b>${r && r.comentario ? `<div class="xs muted">“${esc(r.comentario)}”</div>` : ''}${!r ? '<div class="xs dim">sin anotar</div>' : ''}</td>
+            ${e.tipo === 'agua' ? `<td class="xs">${r && Logic.boteTxt(r) ? esc(Logic.boteTxt(r)) : r ? '<span class="dim">—</span>' : ''}</td>` : ''}
             ${Array.from({ length: nSeries }, (_, i) => `<td class="r num small">${r && r.series[i] ? U.fmtTiempo(r.series[i].parcial) : ''}</td>`).join('')}
             <td class="r num green">${r ? U.fmtTiempo(r.parcial) : ''}</td>
             <td class="r num">${r && r.vatios ? r.vatios : ''}</td>
