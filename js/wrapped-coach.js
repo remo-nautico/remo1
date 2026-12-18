@@ -43,6 +43,9 @@ const WrappedCoach = (() => {
   const VACIAS = new Set(['club', 'de', 'del', 'regatas', 'regata', 'nautico', 'rowing', 'boat', 'el', 'la', 'los', 'remeros', 'remo', 'y']);
   const claves = (t) => sinAc(t).replace(/[^a-z0-9ñ ]+/g, ' ').split(/\s+/).filter((w) => w && !VACIAS.has(w));
 
+  // Nuestro club: se usa si el nombre del club en la app no coincide con ninguno de la tabla
+  const CLUB_PROPIO = 'Club Náutico Mar del Plata';
+
   // Busca el club de la app en el medallero por nombre (si hay una sola coincidencia)
   function clubAuto() {
     const nom = (DB.club && DB.club.nombre) || '';
@@ -58,7 +61,8 @@ const WrappedCoach = (() => {
     const v = localStorage.getItem(claveLS());
     if (v === 'ninguno') return -1;
     if (v != null && TORNEO.tabla[Number(v)]) return Number(v);
-    return clubAuto();
+    const a = clubAuto();
+    return a >= 0 ? a : TORNEO.tabla.findIndex((c) => c.nombre === CLUB_PROPIO);
   }
 
   /* ---------- Los números del año ---------- */
@@ -134,6 +138,18 @@ const WrappedCoach = (() => {
   const nomDep = (id) => esc(Logic.nombreDep(id));
   const lista = (xs, val) => xs.map((x, k) => `<div class="wr-row"><span>${k + 1}.º</span><b class="mono" style="font-size:24px">${val(x)}</b><small style="font-size:16px;color:var(--text)">${nomDep(x.id)}</small></div>`).join('');
 
+  // Lo que el club hizo mejor que el resto en la tabla
+  function destacados(c) {
+    const T = TORNEO.tabla, out = [];
+    const porTotal = 1 + T.filter((x) => x.total > c.total).length;
+    if (c.total && porTotal < c.pos) out.push(`Por cantidad de medallas sos <b>${porTotal}.º</b>: solo ${porTotal === 2 ? `${esc(T.find((x) => x.total > c.total).nombre)} ganó más` : `${porTotal - 1} clubes ganaron más`}.`);
+    const maxP = Math.max(...T.map((x) => x.p));
+    if (c.p && c.p === maxP) out.push(`<b>${c.p} platas</b>: más que ningún otro club del torneo.`);
+    const maxB = Math.max(...T.map((x) => x.b));
+    if (c.b && c.b === maxB) out.push(`<b>${c.b} bronces</b>: más que ningún otro club del torneo.`);
+    return out;
+  }
+
   function torneoHTML() {
     const yo = miClub();
     const T = TORNEO.tabla;
@@ -145,9 +161,10 @@ const WrappedCoach = (() => {
       <div class="wr-podio">${podio}</div>
       <p class="wr-p xs muted">${T.length} clubes con medalla · ${tot.o + tot.p + tot.b} medallas en juego (${tot.o} de oro).</p>
       ${c ? `<div class="wr-sep"></div><div class="wr-k">Tu club</div>
-        <div class="row gap" style="align-items:baseline"><div class="wr-huge amber">${c.pos}.º</div><div class="wr-p"><b>${esc(c.nombre)}</b></div></div>
+        <div class="row gap" style="align-items:center"><div class="wr-big amber">${c.pos}.º</div><div class="wr-p" style="line-height:1.15"><b>${esc(c.nombre)}</b></div></div>
         <div class="wr-podio-m big">${medalla(c.o, 'o')}${medalla(c.p, 'p')}${medalla(c.b, 'b')}</div>
-        <p class="wr-p">${c.total ? `<b>${plural(c.total, 'medalla')}</b>${c.o ? `, ${c.o === 1 ? 'un oro' : `${c.o} oros`}` : ''}. ${c.pos <= 3 ? '¡En el podio de clubes!' : c.pos <= 10 ? 'Entre los diez mejores clubes del país.' : 'Cada medalla cuenta.'}` : ''}</p>`
+        <p class="wr-p">${c.total ? `<b>${plural(c.total, 'medalla')}</b>${c.o ? `, ${c.o === 1 ? 'un oro' : `${c.o} oros`}` : ''}. ${c.pos <= 3 ? '¡En el podio de clubes!' : c.pos <= 10 ? 'Entre los diez mejores clubes del país.' : 'Cada medalla cuenta.'}` : ''}</p>
+        ${destacados(c).map((t) => `<p class="wr-p">${t}</p>`).join('')}`
         : '<div class="wr-sep"></div><p class="wr-p">¿Cuál es tu club en la tabla?</p>'}
       <select class="input" data-wr-club style="margin-top:6px"><option value="ninguno">${c ? 'Cambiar de club…' : 'Elegí tu club'}</option>${T.map((x, k) => `<option value="${k}" ${k === yo ? 'selected' : ''}>${x.pos}. ${esc(x.nombre)}</option>`).join('')}</select></div>`;
   }
