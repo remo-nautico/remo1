@@ -121,8 +121,11 @@ const Logic = (() => {
     return { lista, porParcial, total: rs.length };
   }
   // Cuántos del club anotaron el trabajo de un entreno
+  // (contra los deportistas de los equipos del entreno, no todo el club)
   function anotaronEntreno(e) {
-    return { anot: DB.where('resultados', (r) => r.entrenoId === e.id).length, total: deportistasDe().length };
+    const eqs = equiposEntreno(e);
+    const ids = new Set(deportistasDe(eqs.length ? eqs : null).map((d) => d.id));
+    return { anot: new Set(DB.where('resultados', (r) => r.entrenoId === e.id && ids.has(r.deportistaId)).map((r) => r.deportistaId)).size, total: ids.size };
   }
 
   /* ---------- Categorías de trabajo: Z1, Z2, sprints y pruebas ---------- */

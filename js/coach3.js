@@ -212,7 +212,8 @@
     });
   }
 
-  V.seguimiento = (host) => {
+  V.seguimiento = (host, tab) => {
+    if (tab && ['hoy', 'tendencia', 'carga'].includes(tab)) { st.segTab = tab; history.replaceState(null, '', '#/seguimiento'); }
     const main = vista(host);
     const re = () => V.seguimiento(host);
     const eqs = Logic.equipos();
@@ -269,4 +270,145 @@
     U.on(main, 'click', '[data-seg-tab]', (ev, b) => { st.segTab = b.dataset.segTab; re(); });
     $('[data-seg-eq]', main).onchange = (ev) => { st.segEq = ev.target.value; re(); };
   };
+
+  /* ============================================================
+     Resumen para el Pendiente del panel
+     ============================================================ */
+  let cacheResumen = null;
+  function resumen() {
+    // Se recalcula como mucho cada 20 s (recorre todos los resultados)
+    if (cacheResumen && Date.now() - cacheResumen.t < 20000) return cacheResumen.v;
+    const segEq = st.segEq; st.segEq = '';
+    const faltan = new Set(faltanAnotar().flatMap((x) => x.faltan.map((d) => d.id))).size;
+    const todos = Logic.deportistasDe();
+    const empeoran = todos.filter((d) => ['empeora', 'inactivo'].includes(tendencia(d.id).estado)).length;
+    const cargaAlta = todos.filter((d) => { const c = cargaSemanal(d.id, 5); const ult = c[4].total, prev = promedio(c.slice(0, 4).map((w) => w.total)); return prev && ult > prev * 1.3; }).length;
+    const botes = salidas().filter((x) => x.falta).length;
+    st.segEq = segEq;
+    const v = { faltan, empeoran, cargaAlta, botes };
+    cacheResumen = { t: Date.now(), v };
+    return v;
+  }
+  DB.onChange(() => { cacheResumen = null; });
+
+  /* ============================================================
+     Buscador rápido (Ctrl+K o el botón Buscar)
+     ============================================================ */
+  const PAGINAS = [['#/panel', 'Programar entrenos'], ['#/calendario', 'Calendario'], ['#/plantillas', 'Crear plantillas'], ['#/remeros', 'Remeros del club'], ['#/entrenamientos', 'Entrenamientos'],
+    ['#/seguimiento', 'Seguimiento'], ['#/comparar', 'Comparar deportistas'], ['#/agua', 'Botes en el agua'], ['#/hangar', 'Hangar'], ['#/eventos', 'Eventos'], ['#/rankings', 'Rankings'],
+    ['#/solicitudes', 'Solicitudes'], ['#/club', 'Club'], ['#/calculadora', 'Calculadora /500 y vatios']];
+  function buscar() {
+    if (!DB.session || DB.session.rol !== 'entrenador' || document.querySelector('[data-buscador]')) return;
+    U.modal({
+      titulo: 'Buscar', ancho: 520,
+      html: `<div data-buscador><input class="input" data-q placeholder="Deportista, equipo, entreno o página…" autocomplete="off"><div class="list mt-s" data-res></div></div>`,
+      onMount: (el, close) => {
+        const inp = $('[data-q]', el), out = $('[data-res]', el);
+        let items = [], sel = 0;
+        const pintar = () => {
+          const q = sinAc(inp.value.trim());
+          const ok = (t) => !q || sinAc(t).includes(q);
+          items = [
+            ...Logic.deportistasDe().filter((d) => ok(d.nombre)).slice(0, 6).map((d) => ({ ic: ICON.user, t: d.nombre, s: Logic.nombresEquipos(d) || 'Sin equipo', go: '#/deportista/' + d.id })),
+            ...Logic.equipos().filter((e) => ok(e.nombre)).slice(0, 3).map((e) => ({ ic: ICON.users, t: e.nombre, s: 'Equipo', go: '#/equipo/' + e.id + '/deportistas' })),
+            ...(q ? DB.where('entrenos', (e) => ok(`${e.titulo} ${U.fechaCorta(e.fecha)}`)).sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 5).map((e) => ({ ic: ICON.cal, t: e.titulo || 'Entreno', s: `${U.fechaCorta(e.fecha)} · ${Logic.eqDeEntreno(e).nombre}`, entreno: e.id })) : []),
+            ...PAGINAS.filter(([, t]) => ok(t)).slice(0, q ? 4 : 6).map(([go, t]) => ({ ic: ICON.right, t, s: 'Página', go })),
+          ];
+          sel = Math.min(sel, Math.max(0, items.length - 1));
+          out.innerHTML = items.map((x, i) => `<div class="list-item click ${i === sel ? 'on' : ''}" data-i="${i}" style="padding:9px 6px">${x.ic}<div class="grow"><b class="small">${esc(x.t)}</b><div class="xs muted">${esc(x.s)}</div></div></div>`).join('') || '<div class="small muted" style="padding:10px 6px">Nada con ese nombre.</div>';
+        };
+        const ir = (x) => { if (!x) return; close(); if (x.entreno) Coach.entrenoModal(x.entreno); else location.hash = x.go; };
+        inp.oninput = () => { sel = 0; pintar(); };
+        inp.onkeydown = (e) => {
+          if (e.key === 'ArrowDown') { sel = Math.min(items.length - 1, sel + 1); pintar(); e.preventDefault(); }
+          if (e.key === 'ArrowUp') { sel = Math.max(0, sel - 1); pintar(); e.preventDefault(); }
+          if (e.key === 'Enter') { ir(items[sel]); e.preventDefault(); }
+        };
+        U.on(out, 'click', '[data-i]', (e, b) => ir(items[Number(b.dataset.i)]));
+        pintar();
+        setTimeout(() => inp.focus(), 30);
+      },
+    });
+  }
+  document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); buscar(); } });
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-buscar]')) buscar(); });
+
+  /* ============================================================
+     Mover entrenos arrastrándolos a otro día (compu)
+     ============================================================ */
+  document.addEventListener('dragstart', (e) => {
+    const el = e.target.closest && e.target.closest('[data-arrastrar]');
+    if (!el) return;
+    e.dataTransfer.setData('text/plain', el.dataset.arrastrar);
+    e.dataTransfer.effectAllowed = 'move';
+    document.body.classList.add('arrastrando');
+  });
+  document.addEventListener('dragend', () => { document.body.classList.remove('arrastrando'); document.querySelectorAll('.soltar-aca').forEach((x) => x.classList.remove('soltar-aca')); });
+  document.addEventListener('dragover', (e) => {
+    const t = e.target.closest && e.target.closest('[data-soltar]');
+    if (!t || !document.body.classList.contains('arrastrando')) return;
+    e.preventDefault();
+    document.querySelectorAll('.soltar-aca').forEach((x) => x !== t && x.classList.remove('soltar-aca'));
+    t.classList.add('soltar-aca');
+  });
+  document.addEventListener('drop', async (e) => {
+    const t = e.target.closest && e.target.closest('[data-soltar]');
+    if (!t) return;
+    e.preventDefault();
+    const ent = DB.get('entrenos', e.dataTransfer.getData('text/plain'));
+    const fecha = t.dataset.soltar;
+    document.body.classList.remove('arrastrando');
+    if (!ent || ent.fecha === fecha) return;
+    const rs = DB.where('resultados', (r) => r.entrenoId === ent.id);
+    if (rs.length && !(await U.confirmar(`«${ent.titulo}» ya tiene ${rs.length} resultado${rs.length > 1 ? 's' : ''} anotado${rs.length > 1 ? 's' : ''}. Si lo movés al ${U.fechaCorta(fecha)}, también cambia la fecha de esos resultados. ¿Moverlo igual?`, { ok: 'Mover' }))) return;
+    const antes = ent.fecha;
+    DB.put('entrenos', { ...ent, fecha });
+    if (rs.length) await DB.guardarLote('resultados', rs.map((r) => ({ ...r, fecha })));
+    U.toast(`«${ent.titulo}» pasó del ${U.fechaCorta(antes)} al ${U.fechaCorta(fecha)}`, 'ok');
+    Coach.rerender();
+  });
+
+  /* ============================================================
+     Comparar dos deportistas lado a lado
+     ============================================================ */
+  V.comparar = (host) => {
+    const main = vista(host);
+    const todos = Logic.deportistasDe();
+    if (!st.cmpA && todos[0]) st.cmpA = todos[0].id;
+    if (!st.cmpB && todos[1]) st.cmpB = todos[1].id;
+    const hoy = U.hoy(), desde30 = U.addDias(hoy, -30);
+    const ficha = (id) => {
+      const d = DB.get('deportistas', id);
+      if (!d) return null;
+      const rs = Logic.resultadosDep(id);
+      const m = Logic.mejores(id);
+      const r30 = rs.filter((r) => r.fecha >= desde30);
+      const t = tendencia(id);
+      return { d, m, ses30: r30.length, metros30: r30.reduce((a, r) => a + (r.metros || 0), 0), z2: t.z2.ahora, z1: t.z1.ahora, estado: t.estado,
+        puntos: rs.filter((r) => r.tipo === 'ergo' && !r.incompleto && r.parcial && r.fecha >= U.addDias(hoy, -180)).map((r) => ({ fecha: r.fecha, y: r.parcial, txt: `${r.titulo} · ${U.fmtTiempo(r.parcial)}`, id: r.id })) };
+    };
+    const A = ficha(st.cmpA), B = ficha(st.cmpB);
+    const sel = (k, v) => `<select class="input" data-cmp="${k}">${todos.map((d) => `<option value="${esc(d.id)}" ${d.id === v ? 'selected' : ''}>${esc(d.nombre)}</option>`).join('')}</select>`;
+    const fila = (t, a, b, fmt, menor) => {
+      const ga = a != null && b != null && (menor ? a < b : a > b), gb = a != null && b != null && (menor ? b < a : b > a);
+      return `<tr><td class="muted small">${t}</td><td class="r mono ${ga ? 'green' : ''}">${a != null ? fmt(a) : '—'}</td><td class="r mono ${gb ? 'green' : ''}">${b != null ? fmt(b) : '—'}</td></tr>`;
+    };
+    const colA = '#4c8dff', colB = '#ff6b9d';
+    main.innerHTML = `<div class="page-head"><div><div class="eyebrow">Entrenador</div><h1>Comparar deportistas</h1></div></div>
+      <div class="grid2"><div class="field"><label><span class="dot round" style="background:${colA}"></span> Deportista A</label>${sel('A', st.cmpA)}</div><div class="field"><label><span class="dot round" style="background:${colB}"></span> Deportista B</label>${sel('B', st.cmpB)}</div></div>
+      ${A && B ? `<div class="table-wrap"><table class="t"><thead><tr><th></th><th class="r">${esc(A.d.nombre)}</th><th class="r">${esc(B.d.nombre)}</th></tr></thead><tbody>
+        ${fila('Mejor 2000 m', A.m.mejor2000, B.m.mejor2000, U.fmtTiempo, true)}
+        ${fila('Mejor /500', A.m.mejorParcial, B.m.mejorParcial, U.fmtTiempo, true)}
+        ${fila('Parcial Z2 (4 sem.)', A.z2, B.z2, U.fmtTiempo, true)}
+        ${fila('Parcial Z1 (4 sem.)', A.z1, B.z1, U.fmtTiempo, true)}
+        ${fila('Trabajos (30 días)', A.ses30, B.ses30, String, false)}
+        ${fila('Metros (30 días)', A.metros30, B.metros30, U.fmtKm, false)}
+        <tr><td class="muted small">Tendencia</td><td class="r"><span class="tag ${ESTADOS[A.estado][0]}">${ESTADOS[A.estado][1]}</span></td><td class="r"><span class="tag ${ESTADOS[B.estado][0]}">${ESTADOS[B.estado][1]}</span></td></tr>
+      </tbody></table></div>
+      <div class="card mt"><div class="eyebrow mb-s">Parcial /500 en el ergómetro · últimos 6 meses</div>
+        ${Charts.linea([{ nombre: A.d.nombre, color: colA, puntos: A.puntos }, { nombre: B.d.nombre, color: colB, puntos: B.puntos }], { invertir: true, fmt: (v) => U.fmtTiempo(v), puntos: true })}</div>` : '<div class="empty">Elegí dos deportistas.</div>'}`;
+    U.on(main, 'change', '[data-cmp]', (e, s2) => { st['cmp' + s2.dataset.cmp] = s2.value; V.comparar(host); });
+  };
+
+  Coach.extra = { resumen, buscar };
 })();

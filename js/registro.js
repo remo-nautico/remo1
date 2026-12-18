@@ -331,7 +331,8 @@ const Registro = (() => {
     estadoSesiones(estado);
     const l = delMedio(rs, estado);
     const n = (c) => l.filter((r) => catDe(r) === c).length;
-    const ops = [['', 'Todas', null, l.length], ...CAT_ORDEN.map((c) => [c, Logic.CATEGORIAS[c].nombre, Logic.CATEGORIAS[c].color, n(c)])];
+    // Las zonas sin trabajos no se muestran (salvo la que está elegida)
+    const ops = [['', 'Todas', null, l.length], ...CAT_ORDEN.filter((c) => n(c) || estado.cat === c).map((c) => [c, Logic.CATEGORIAS[c].nombre, Logic.CATEGORIAS[c].color, n(c)])];
     if (n('sin') || estado.cat === 'sin') ops.push(['sin', 'Sin categoría', Logic.infoCategoria(null).color, n('sin')]);
     const nInc = l.filter((r) => r.incompleto).length;
     // En el agua: filtro por tipo de bote (un single no se compara con un cuádruple)
