@@ -659,3 +659,8 @@ select.sel-no { border-color: rgba(255, 107, 94, .7); color: var(--red); }
 /* Cartelito de sincronización (sin conexión / cambios por subir) */
 #sync-estado{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 74px);z-index:60;background:#2a2412;color:#ffd27a;border:1px solid rgba(255,210,122,.4);border-radius:999px;padding:6px 14px;font-size:12px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.4);pointer-events:none;white-space:nowrap}
 @media (min-width:900px){#sync-estado{bottom:18px}}
+
+/* Seguimiento: carga semanal (barras apiladas por zona) */
+.carga{display:flex;gap:3px;align-items:flex-end;height:34px}
+.carga-bar{width:12px;height:100%;display:flex;flex-direction:column-reverse;background:rgba(255,255,255,.04);border-radius:3px;overflow:hidden}
+.carga-bar i{display:block;width:100%}

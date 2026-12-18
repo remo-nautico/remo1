@@ -1,0 +1,160 @@
+/* ============================================================
+   REMO · Para el deportista: avisos, notificaciones y objetivos
+   ------------------------------------------------------------
+   - Avisos del entrenador (colección "avisos"): por ejemplo
+     "te falta anotar el entreno del martes".
+   - Notificación del entreno del día con el bote y el asiento.
+     Sin servidor de notificaciones, aparece al abrir la app o al
+     volver a ella (no llega con la app cerrada del todo).
+   - Objetivos personales con barra de progreso (se guardan en la
+     ficha del deportista: los puede editar él mismo).
+   ============================================================ */
+const Metas = (() => {
+  const { esc, $ } = U;
+  const LS_VISTOS = 'remo-avisos-vistos';
+  const LS_NOTIF = 'remo-notif';
+
+  /* ---------------- Avisos del entrenador ---------------- */
+  const vistos = () => { try { return new Set(JSON.parse(localStorage.getItem(LS_VISTOS) || '[]')); } catch (e) { return new Set(); } };
+  function avisosPara(depId) {
+    const v = vistos();
+    const desde = U.addDias(U.hoy(), -7);
+    return DB.where('avisos', (a) => (a.para || []).includes(depId) && !v.has(a.id) && (a.creado || '').slice(0, 10) >= desde)
+      // Si ya anotó ese entreno, el aviso de "te falta anotar" no hace falta
+      .filter((a) => !(a.tipo === 'anotar' && a.entrenoId && Logic.resultadoDe(a.entrenoId, depId)))
+      .sort((a, b) => (b.creado || '').localeCompare(a.creado || ''));
+  }
+  function avisosHTML(depId) {
+    const l = avisosPara(depId);
+    return l.map((a) => `<div class="card tight mb-s aviso" data-aviso="${esc(a.id)}">
+      <div class="row gap"><span class="amber">${ICON.alert}</span><div class="grow"><div class="small">${esc(a.texto || '')}</div><div class="xs muted">${esc(a.autor || 'Tu entrenador')} · ${esc(U.fechaCorta((a.creado || U.hoy()).slice(0, 10)))}</div></div></div>
+      <div class="row gap end mt-s">${a.tipo === 'anotar' && a.entrenoId ? `<a class="btn sm primary" href="#/ergo/${esc(a.entrenoId)}">Anotar</a>` : ''}<button type="button" class="btn sm" data-aviso-ok="${esc(a.id)}">Listo</button></div></div>`).join('');
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-aviso-ok]');
+    if (!b) return;
+    const v = vistos(); v.add(b.dataset.avisoOk);
+    localStorage.setItem(LS_VISTOS, JSON.stringify([...v].slice(-200)));
+    const card = b.closest('[data-aviso]'); if (card) card.remove();
+  });
+
+  /* ---------------- Notificaciones ---------------- */
+  const soportadas = () => 'Notification' in window;
+  const activas = () => soportadas() && Notification.permission === 'granted' && localStorage.getItem(LS_NOTIF) === 'si';
+  async function activar() {
+    if (!soportadas()) { U.toast('Este navegador no permite notificaciones. En iPhone, primero agregá la app a la pantalla de inicio.', 'error'); return false; }
+    const p = await Notification.requestPermission();
+    if (p !== 'granted') { U.toast('No diste permiso para las notificaciones.', 'error'); return false; }
+    localStorage.setItem(LS_NOTIF, 'si');
+    notificar();
+    return true;
+  }
+  function desactivar() { localStorage.setItem(LS_NOTIF, 'no'); }
+  async function mostrar(titulo, cuerpo, tag) {
+    try {
+      const reg = navigator.serviceWorker && (await navigator.serviceWorker.getRegistration());
+      if (reg) await reg.showNotification(titulo, { body: cuerpo, tag, icon: 'icon.svg' });
+      else new Notification(titulo, { body: cuerpo, tag });
+    } catch (e) { console.warn('Notificación', e); }
+  }
+  // Una vez por entreno y por aviso: el entreno de hoy (con bote y asiento) y los avisos nuevos
+  function notificar() {
+    const s = DB.session;
+    if (!activas() || !s || s.rol !== 'deportista') return;
+    const me = DB.get('deportistas', s.userId);
+    if (!me) return;
+    const ya = new Set(JSON.parse(localStorage.getItem('remo-notif-hechas') || '[]'));
+    const hoy = U.hoy();
+    const eqs = Logic.equiposDe(me);
+    Logic.entrenosDia(hoy, eqs.length ? eqs : null).forEach((e) => {
+      const k = 'e:' + e.id;
+      if (ya.has(k) || Logic.resultadoDe(e.id, me.id)) return;
+      const mb = e.tipo === 'agua' ? Logic.miBote(e, me.id) : null;
+      mostrar(`Hoy ${e.hora || ''} · ${e.titulo || 'Entreno'}`.trim(), mb ? `Vas en ${mb.barco.nombre} (${mb.barco.clase}) · ${mb.asiento}` : ([U.descBloques(e.bloques), e.notas].find((x) => x && x !== e.titulo) || 'Tocá para ver el detalle.'), k);
+      ya.add(k);
+    });
+    avisosPara(me.id).forEach((a) => { const k = 'a:' + a.id; if (!ya.has(k)) { mostrar('Aviso de tu entrenador', a.texto || '', k); ya.add(k); } });
+    localStorage.setItem('remo-notif-hechas', JSON.stringify([...ya].slice(-300)));
+  }
+  function notifHTML() {
+    const on = activas();
+    return `<div class="list-item"><span>${ICON.clock}</span><div class="grow"><div>Avisarme el entreno del día</div><div class="xs muted">Con el bote y el asiento. Aparece al abrir la app.</div></div>
+      <label class="check"><input type="checkbox" data-notif ${on ? 'checked' : ''}></label></div>`;
+  }
+  document.addEventListener('change', async (e) => {
+    const c = e.target.closest('[data-notif]');
+    if (!c) return;
+    if (c.checked) c.checked = await activar(); else desactivar();
+  });
+
+  /* ---------------- Objetivos ---------------- */
+  const z2Actual = (depId) => {
+    const desde = U.addDias(U.hoy(), -28);
+    const l = Logic.resultadosDep(depId).filter((r) => r.tipo === 'ergo' && !r.incompleto && r.parcial && r.fecha >= desde && Logic.categoriaDe(r) === 'z2').map((r) => r.parcial);
+    return l.length ? l.reduce((a, b) => a + b, 0) / l.length : null;
+  };
+  const TIPOS = {
+    '2000': { nombre: 'Bajar mi 2000 m', unidad: 'tiempo', ej: '7:00.0', menor: true, actual: (id) => Logic.mejores(id).mejor2000 || null },
+    z2: { nombre: 'Parcial /500 en Z2 (ergo)', unidad: 'tiempo', ej: '2:00.0', menor: true, actual: z2Actual },
+    metros_mes: { nombre: 'Metros en el mes', unidad: 'metros', ej: '150000', menor: false, actual: (id) => Logic.metrosMes(id) },
+    sesiones_semana: { nombre: 'Entrenos por semana', unidad: 'n', ej: '6', menor: false, actual: (id) => { const l = U.lunes(U.hoy()); return new Set(Logic.resultadosDep(id).filter((r) => r.fecha >= l).map((r) => r.fecha + (r.entrenoId || r.id))).size; } },
+  };
+  const fmt = (t, v) => (v == null ? '—' : t.unidad === 'tiempo' ? U.fmtTiempo(v) : t.unidad === 'metros' ? U.fmtKm(v) : String(v));
+  function progreso(o, depId) {
+    const t = TIPOS[o.tipo];
+    if (!t) return null;
+    const actual = t.actual(depId);
+    let p = 0;
+    if (actual != null) {
+      if (t.menor) {
+        if (actual <= o.meta) p = 1;
+        else if (o.base && o.base > o.meta) p = Math.max(0, (o.base - actual) / (o.base - o.meta));
+      } else p = Math.min(1, actual / o.meta);
+    }
+    return { t, actual, p, logrado: p >= 1 };
+  }
+  function objetivosHTML(me) {
+    const l = me.objetivos || [];
+    return `<div class="row between mt-l mb-s"><span class="eyebrow">Mis objetivos</span><button type="button" class="btn sm" data-obj-nuevo>${ICON.plus} Nuevo</button></div>
+      ${l.map((o) => { const x = progreso(o, me.id); if (!x) return ''; return `<div class="card tight mb-s">
+        <div class="row gap"><b class="grow">${esc(x.t.nombre)}</b>${x.logrado ? '<span class="tag green">¡Logrado!</span>' : ''}<button type="button" class="icon-btn sm" data-obj-del="${esc(o.id)}" title="Borrar">${ICON.trash}</button></div>
+        <div class="row gap small mt-s"><span class="muted">Ahora</span><b class="mono">${fmt(x.t, x.actual)}</b><span class="grow"></span><span class="muted">Meta</span><b class="mono">${fmt(x.t, o.meta)}</b></div>
+        <div class="progress mt-s"><i style="width:${Math.round(x.p * 100)}%;${x.logrado ? 'background:var(--green)' : ''}"></i></div>
+        ${o.hasta ? `<div class="xs muted mt-s">Hasta el ${esc(U.fechaCorta(o.hasta))}${o.hasta < U.hoy() && !x.logrado ? ' · ya pasó la fecha' : ''}</div>` : ''}</div>`; }).join('') || '<div class="small muted">Poné una meta, por ejemplo bajar tu 2000 m o sumar metros en el mes, y seguí cuánto te falta.</div>'}`;
+  }
+  function nuevoObjetivo(me, alGuardar) {
+    U.modal({
+      titulo: 'Nuevo objetivo', ancho: 420,
+      html: `<form><div class="field"><label>Qué querés lograr</label><select name="tipo">${Object.entries(TIPOS).map(([k, t]) => `<option value="${k}">${esc(t.nombre)}</option>`).join('')}</select></div>
+        <div class="field"><label>Meta</label><input name="meta" required class="mono" placeholder="${esc(TIPOS['2000'].ej)}"><div class="hint" data-hint></div></div>
+        <div class="field"><label>Hasta (opcional)</label><input type="date" name="hasta"></div>
+        <div class="row gap end"><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn primary">Guardar</button></div></form>`,
+      onMount: (el, close) => {
+        const sel = $('[name=tipo]', el), inp = $('[name=meta]', el), hint = $('[data-hint]', el);
+        const pintar = () => { const t = TIPOS[sel.value]; inp.placeholder = t.ej; const a = t.actual(me.id); hint.textContent = `Ahora: ${fmt(t, a)}`; };
+        sel.onchange = pintar; pintar();
+        $('form', el).onsubmit = (e) => {
+          e.preventDefault();
+          const t = TIPOS[sel.value];
+          const meta = t.unidad === 'tiempo' ? U.parseTiempo(inp.value) : Number(String(inp.value).replace(/\./g, '').replace(',', '.'));
+          if (!meta || meta <= 0) { U.toast(t.unidad === 'tiempo' ? 'Escribí la meta como 7:00.0' : 'Escribí un número', 'error'); return; }
+          const o = { id: U.uid('obj_'), tipo: sel.value, meta, base: t.actual(me.id), hasta: $('[name=hasta]', el).value || null, creado: U.hoy() };
+          const yo = DB.get('deportistas', me.id) || me;
+          DB.put('deportistas', { ...yo, objetivos: [...(yo.objetivos || []), o] });
+          close(); alGuardar();
+        };
+      },
+    });
+  }
+  function bindObjetivos(main, me, alCambiar) {
+    U.on(main, 'click', '[data-obj-nuevo]', () => nuevoObjetivo(me, alCambiar));
+    U.on(main, 'click', '[data-obj-del]', async (e, b) => {
+      if (!(await U.confirmar('¿Borrar este objetivo?', { ok: 'Borrar', peligro: true }))) return;
+      const yo = DB.get('deportistas', me.id) || me;
+      DB.put('deportistas', { ...yo, objetivos: (yo.objetivos || []).filter((o) => o.id !== b.dataset.objDel) });
+      alCambiar();
+    });
+  }
+
+  return { avisosHTML, avisosPara, notificar, notifHTML, objetivosHTML, bindObjetivos, progreso, TIPOS };
+})();

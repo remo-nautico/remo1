@@ -33,3 +33,13 @@ self.addEventListener('fetch', (e) => {
     }
   })());
 });
+
+// Al tocar una notificación, abre (o trae al frente) la app
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const ventanas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (ventanas.length) return ventanas[0].focus();
+    return self.clients.openWindow('./');
+  })());
+});

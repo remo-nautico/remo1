@@ -12,12 +12,13 @@ const App = (() => {
     const path = location.hash || '';
     if (s.rol === 'entrenador') {
       document.body.classList.remove('ath');
-      if (!path || path === '#/' || !/^#\/(panel|calendario|plantillas|hangar|eventos|tecnico|solicitudes|club|calculadora|rankings|equipo|deportista|remeros|entrenamientos)/.test(path)) { history.replaceState(null, '', '#/panel'); }
+      if (!path || path === '#/' || !/^#\/(panel|calendario|plantillas|hangar|eventos|tecnico|solicitudes|club|calculadora|rankings|equipo|deportista|remeros|entrenamientos|agua|seguimiento)/.test(path)) { history.replaceState(null, '', '#/panel'); }
       Coach.render(root(), location.hash);
     } else {
       document.body.classList.add('ath');
       if (!/^#\/(semana|datos|ergo|tabla|perfil)/.test(path)) history.replaceState(null, '', '#/semana');
       Athlete.render(root(), location.hash);
+      Metas.notificar();
     }
   }
 

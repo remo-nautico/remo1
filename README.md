@@ -5,6 +5,12 @@ Web app (celular y compu) con dos caras:
 - **Entrenador** (escritorio): panel general de la semana, calendario de todos los equipos, plantillas de entrenos, programar (con repetición semanal y "copiar semana"), pasar lista, anotaciones de cada entreno, hangar (barcos, remos, incidencias), eventos y convocatorias con justificantes en PDF, tripulaciones con alineación por asiento, gráficas comparando deportistas, tests (2000 m, 6000 m…), asistencia por día/semana/mes con exportación a Excel, ficha de cada deportista, solicitudes de alta y ajustes del club.
 - **Deportista** (móvil): su semana con "¿Venís hoy?", anotar el entreno serie por serie **o sacándole una foto a la pantalla del ergómetro / cuenta remadas (Gemini lee los datos)**, energía y esfuerzo percibido, mis datos con evolución, calendario de competiciones, barcos del club e incidencias, calculadora de parcial y vatios.
 
+Además:
+
+- **Seguimiento** (entrenador): quién no anotó en los últimos días (con *Recordar*, al deportista le aparece un aviso), tendencias del parcial por zona con aviso si alguien se estanca o empeora, y carga semanal de metros por zona.
+- **Botes en el agua** (entrenador): completar qué bote del hangar y qué asiento tuvo cada uno, y comparar tripulaciones (filtrando por zona y viento).
+- **Objetivos** (deportista): metas con barra de progreso (2000 m, parcial en Z2, metros del mes, entrenos por semana) y aviso del entreno del día con el bote y el asiento.
+
 No necesita compilar nada: son archivos estáticos (HTML + CSS + JS).
 
 ## Probarla
@@ -62,7 +68,8 @@ js/store.js           datos y sesión (Supabase)
 js/gemini.js          lectura de fotos con IA
 js/charts.js          gráficos SVG
 js/registro.js        editor de resultados
-js/coach.js, coach2.js  panel del entrenador
+js/coach.js, coach2.js, coach3.js  panel del entrenador
+js/metas.js           avisos, notificaciones y objetivos del deportista
 js/athlete.js         app del deportista
 supabase/schema.sql   base de datos
 supabase/actualizar.sql  ajustes de seguridad y sincronización (correr al actualizar)

@@ -35,6 +35,8 @@ const Coach = (() => {
         ${navItem('#/plantillas', ICON.layers, 'Crear plantillas', path)}
         ${navItem('#/remeros', ICON.users, 'Remeros del club', path)}
         ${navItem('#/entrenamientos', ICON.ergo, 'Entrenamientos', path)}
+        ${navItem('#/seguimiento', ICON.chart, 'Seguimiento', path)}
+        ${navItem('#/agua', ICON.boat, 'Botes en el agua', path)}
         ${navItem('#/hangar', ICON.boat, 'Hangar', path)}
         ${navItem('#/eventos', ICON.flag, 'Eventos', path)}
         ${navItem('#/rankings', ICON.chart, 'Rankings', path)}

@@ -58,6 +58,7 @@ const Athlete = (() => {
         <div class="row between"><div class="eyebrow" style="color:#b9f5c9">${esc(DB.club.nombre)} · ${esc(Logic.nombresEquipos(me))}</div><span class="avatar" style="background:rgba(0,0,0,.25);border-color:rgba(106,242,143,.4)">${U.iniciales(me.nombre)}</span></div>
         <h1>Semana ${U.numSemana(sem[0])}</h1><div class="small" style="color:#b9d9c4">${U.parse(sem[0]).getDate()} de ${U.MESES[U.parse(sem[0]).getMonth()]} – ${U.parse(sem[6]).getDate()} de ${U.MESES[U.parse(sem[6]).getMonth()]}</div>
       </div>
+      ${(() => { const h = Metas.avisosHTML(me.id); return h ? `<div class="mt">${h}</div>` : ''; })()}
       <div class="row between mt mb-s"><button class="icon-btn" data-sem="-1">${ICON.left}</button><button class="link muted xs mono" data-sem="0" style="letter-spacing:.14em">${esEstaSemana ? 'ESTA SEMANA' : 'VOLVER A ESTA SEMANA'}</button><button class="icon-btn" data-sem="1">${ICON.right}</button></div>
       ${e && st.dia === hoy ? `<div class="time-big mb"><span class="cyan">${ICON.clock}</span><div><div class="eyebrow cyan">Hoy</div><div class="t">${esc(e.hora)}${e.horaFin ? ' – ' + esc(e.horaFin) : ''}</div></div></div>` : ''}
       <div class="days7">${sem.map((d) => {
@@ -186,6 +187,7 @@ const Athlete = (() => {
     U.on(main, 'click', '[data-met]', (e, b) => { st.metrica = b.dataset.met; vDatos(host); });
     U.on(main, 'click', '[data-cat]', (e, b) => { st.ses.cat = b.dataset.cat; vDatos(host); });
     U.on(main, 'click', '[data-clase]', (e, b) => { st.ses.clase = b.dataset.clase; vDatos(host); });
+    U.on(main, 'click', '[data-viento]', (e, b) => { st.ses.viento = b.dataset.viento; vDatos(host); });
     U.on(main, 'click', '[data-inc]', () => { st.ses.inc = !st.ses.inc; vDatos(host); });
     U.on(main, 'click', '[data-per]', (e, b) => { st.periodo = b.dataset.per; vDatos(host); });
     Registro.montarSesiones($('[data-sesiones]', main), todos, st.ses, (id) => detalleResultado(DB.get('resultados', id), () => vDatos(host)));
@@ -729,7 +731,9 @@ const Athlete = (() => {
       <div class="row gap-l mt"><span class="avatar lg" style="width:60px;height:60px;font-size:20px">${U.iniciales(me.nombre)}</span><div><h2>${esc(me.nombre)}</h2><div class="small muted">${esc(Logic.nombresEquipos(me) || 'Sin equipo')} · ${esc(DB.club.nombre)}</div></div></div>
       <div class="grid3 mt"><div class="kpi"><div class="lbl" style="font-size:9.5px">Mejor /500</div><div class="v">${(() => { const m = Logic.mejores(me.id); return m.mejorParcial ? U.fmtTiempo(m.mejorParcial) : '—'; })()}</div></div><div class="kpi"><div class="lbl" style="font-size:9.5px">Sesiones</div><div class="v">${Logic.resultadosDep(me.id).length}</div></div><div class="kpi"><div class="lbl" style="font-size:9.5px">Metros total</div><div class="v">${U.fmtKm(total)}</div></div></div>
       ${Wrapped.bannerHTML(me.id) ? `<div class="mt">${Wrapped.bannerHTML(me.id)}</div>` : ''}
+      ${Metas.objetivosHTML(me)}
       <div class="card flush list mt">
+        ${Metas.notifHTML()}
         <a class="list-item click" href="#/perfil/barcos" style="color:var(--text)">${ICON.boat}<span class="grow">Barcos del club</span><span class="dim">${ICON.right}</span></a>
         <div class="list-item click" data-inc>${ICON.alert}<span class="grow">Reportar una incidencia</span><span class="dim">${ICON.right}</span></div>
         <a class="list-item click" href="#/perfil/calculadora" style="color:var(--text)">${ICON.calc}<span class="grow">Calculadora de parcial y vatios</span><span class="dim">${ICON.right}</span></a>
@@ -750,6 +754,7 @@ const Athlete = (() => {
     };
     U.on(main, 'click', '[data-inc]', () => Coach.incidenciaModal({}, null));
     U.on(main, 'click', '[data-logout]', () => App.logout());
+    Metas.bindObjetivos(main, me, () => vPerfil(host));
   }
 
   return { render };
