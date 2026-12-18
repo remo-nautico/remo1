@@ -37,9 +37,15 @@ La clave de Gemini **no** está en la app ni en la base: la guarda Supabase como
 
 Los modelos que se prueban (y en qué orden) están en `js/config.js`.
 
+## Sin señal y caché en el celular
+
+La app guarda los datos del club en el celular (IndexedDB). Al abrir muestra lo guardado al instante y baja de Supabase solo lo que cambió. Sin señal se puede seguir usando: lo que se anota queda en una cola ("Sin conexión · N cambios por subir") y se sube solo cuando vuelve la conexión. Al cerrar sesión se borra la copia del celular.
+
+El entrenador puede bajar una **copia de seguridad** completa en *Club → Copia de seguridad*.
+
 ## Seguridad
 
-- Corré `supabase/seguridad.sql` en el SQL Editor: borra la clave vieja de Gemini de la base, bloquea crear clubes desde la app y cierra las tablas viejas que quedaron sin seguridad por filas. Al final muestra cómo quedó cada cosa.
+- Corré `supabase/actualizar.sql` en el SQL Editor: borra la clave vieja de Gemini de la base, bloquea crear clubes desde la app, cierra las tablas viejas que quedaron sin seguridad por filas y hace que la hora de cada cambio la ponga el servidor. Al final muestra cómo quedó cada cosa.
 - La librería de Supabase está copiada en `js/vendor/` (versión fija, licencia MIT), así no depende de un CDN.
 - `index.html` tiene una política de seguridad (CSP): solo corre el código de la app, aunque alguien escriba código en un comentario o un nombre.
 
@@ -59,6 +65,7 @@ js/registro.js        editor de resultados
 js/coach.js, coach2.js  panel del entrenador
 js/athlete.js         app del deportista
 supabase/schema.sql   base de datos
-supabase/seguridad.sql  revisión y ajustes de seguridad
+supabase/actualizar.sql  ajustes de seguridad y sincronización (correr al actualizar)
+sw.js                 la app abre sin señal
 supabase/functions/gemini/  función que llama a Gemini con la clave secreta
 ```

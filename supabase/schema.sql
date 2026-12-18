@@ -42,6 +42,13 @@ create table if not exists public.registros (
   primary key (club_id, coleccion, id)
 );
 
+-- La hora de cada cambio la pone el servidor (la app baja "lo que cambió desde…")
+create or replace function public.registros_hora() returns trigger language plpgsql as $$
+begin new.updated_at := now(); return new; end $$;
+drop trigger if exists registros_hora on public.registros;
+create trigger registros_hora before insert or update on public.registros for each row execute function public.registros_hora();
+create index if not exists registros_club_updated_idx on public.registros(club_id, updated_at);
+
 -- ---------- Funciones auxiliares (evitan recursión en las políticas) ----------
 create or replace function public.mi_rol(p_club uuid)
 returns text language sql stable security definer set search_path = public as $$

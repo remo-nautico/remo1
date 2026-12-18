@@ -22,7 +22,7 @@ const App = (() => {
   }
 
   async function logout() {
-    await DB.logout();
+    if ((await DB.logout()) === false) return;
     history.replaceState(null, '', '#/');
     root().innerHTML = '';
     route();
@@ -116,9 +116,22 @@ const App = (() => {
   async function iniciar() {
     buscarVersionNueva();
     root().innerHTML = '<div style="min-height:100vh;display:grid;place-items:center"><span class="spinner" style="width:28px;height:28px"></span></div>';
+    // Cuando termina de bajar lo nuevo en segundo plano, se redibuja la pantalla
+    // (salvo que haya algo abierto o se esté escribiendo, para no cortar nada)
+    DB.onSync(({ cambios, cambioRol }) => {
+      if (cambioRol) { route(); return; }
+      if (!cambios || document.querySelector('.modal-bg')) return;
+      const a = document.activeElement;
+      if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+      const y = window.scrollY;
+      route();
+      window.scrollTo(0, y);
+    });
     try { await DB.init(); }
     catch (e) { U.toast(e.message, 'error'); }
     route();
+    // Funciona sin señal: guarda los archivos de la app en el celular
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW', e));
     window.addEventListener('hashchange', route);
     // Al volver a la app, recargar datos de Supabase (lo que anotaron otros)
     let ultima = Date.now();
@@ -127,7 +140,7 @@ const App = (() => {
       if (document.visibilityState !== 'visible' || !DB.session || DB.session.modo !== 'supabase') return;
       if (Date.now() - ultima < 30000 || document.querySelector('.modal-bg')) return;
       ultima = Date.now();
-      try { await DB.recargar(); route(); } catch (e) { console.warn(e); }
+      try { await DB.recargar(); } catch (e) { console.warn(e); }
     });
   }
 
