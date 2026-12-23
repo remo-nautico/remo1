@@ -563,11 +563,11 @@ const Athlete = (() => {
   const fmtT = (s) => (s ? U.fmtTiempo(s, 0) : '0:00');
   function graficoRitmo(h) {
     const xs = h.slice(-80).filter((x) => x.ritmo && x.ritmo < 300);
-    if (xs.length < 2) return '<div class="xs dim" style="padding:20px 0;text-align:center">El gráfico aparece cuando empezás a remar</div>';
+    if (xs.length < 2) return '<div class="xs dim" style="margin:auto;text-align:center">El gráfico aparece cuando empezás a remar</div>';
     const W = 320, H = 90, min = Math.min(...xs.map((x) => x.ritmo)) - 2, max = Math.max(...xs.map((x) => x.ritmo)) + 2;
     const pts = xs.map((x, i) => `${((i / (xs.length - 1)) * W).toFixed(1)},${(((x.ritmo - min) / (max - min || 1)) * H).toFixed(1)}`).join(' ');
-    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:90px"><polyline points="${pts}" fill="none" stroke="var(--cyan)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
-      <div class="row between xs dim"><span>más rápido ${fmtR(min + 2)}</span><span>/500 por palada (arriba = más rápido)</span><span>${fmtR(max - 2)}</span></div>`;
+    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" class="vg-svg"><polyline points="${pts}" fill="none" stroke="var(--cyan)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
+      <div class="vg-pie"><span>${fmtR(min + 2)}</span><span>/500 por palada · arriba = más rápido</span><span>${fmtR(max - 2)}</span></div>`;
   }
   function pintarVivo(main, host) {
     const f = flow;
@@ -605,7 +605,7 @@ const Athlete = (() => {
     document.body.classList.add('vivo-on');
     main.innerHTML = cabFlow('', f.titulo ? f.titulo.toUpperCase() : 'Ergómetro en vivo') + `
       <div class="row gap mb-s"><span class="dot round" data-k="punto" style="background:var(--green)"></span><b class="small grow" data-k="nombre"></b><span class="tag" data-k="estado"></span><button type="button" class="btn sm" data-horizontal>${esHorizontal() ? 'Vertical' : '⟲ Horizontal'}</button><button type="button" class="btn sm" data-vivo-ajustes title="Elegir qué datos ver y de qué tamaño" aria-label="Elegir qué datos ver">⚙</button></div>
-      ${d.demo ? '<div class="vivo-demo mb-s"><b>Modo prueba</b> · datos inventados, 3 veces más rápido. Tocá ⚙ para elegir qué ver.</div>' : ''}
+      ${d.demo ? '<div class="vivo-demo mb-s"><b>Modo prueba</b> · datos inventados, 3× más rápido · ⚙ para elegir qué ver</div>' : ''}
       ${plan.length ? '<div class="vivo-plan mb-s"><div class="row between"><b data-k="serieTxt"></b><span class="mono small" data-k="objTxt"></span></div><div class="vivo-pasos" data-k="pasos"></div></div>' : ''}
       ${vivoCuerpo()}
       <div class="vivo-foot"><button class="btn" data-desc>Desconectar</button><button class="btn primary grow upper" data-fin>${d.demo ? 'Terminar prueba' : 'Terminar y anotar ›'}</button></div>`;
@@ -620,7 +620,7 @@ const Athlete = (() => {
       set('estado', enDescanso ? 'Descanso' : x.estadoTxt);
       const ps0 = x.parciales.filter((p) => p.metros && p.tiempo);
       const ult = ps0[ps0.length - 1];
-      const caja = $('[data-k="ritmo"]', main); const cajaMain = caja && caja.closest('.vivo-main'); if (cajaMain) cajaMain.classList.toggle('descanso', enDescanso);
+      const caja = $('[data-k="ritmo"]', main); const cajaT = caja && caja.closest('.vt'); if (cajaT) cajaT.classList.toggle('descanso', enDescanso);
       if (enDescanso) {
         // En el descanso: el tiempo de descanso grande, cómo salió la serie y cuál sigue
         set('ritmoLbl', 'Descanso');
@@ -653,7 +653,7 @@ const Athlete = (() => {
       if (graf && Date.now() - ultGraf > 900) { ultGraf = Date.now(); graf.innerHTML = graficoRitmo(x.historial); }
       const ps = x.parciales.filter((p) => p.metros && p.tiempo);
       const tablaPar = $('[data-k="parciales"]', main);
-      if (tablaPar) tablaPar.innerHTML = ps.length ? `<div class="eyebrow mt mb-s">${x.porIntervalos ? 'Intervalos' : 'Parciales'}</div><div class="table-wrap"><table class="t"><thead><tr><th>#</th><th class="r">Metros</th><th class="r">Tiempo</th><th class="r">/500</th><th class="r">Spm</th><th class="r">Ppm</th></tr></thead><tbody>${ps.map((p) => `<tr><td>${p.n}</td><td class="r num">${U.fmtMetros(p.metros)}</td><td class="r num">${fmtT(p.tiempo)}</td><td class="r num">${fmtR(U.parcialDe(p.metros, p.tiempo))}</td><td class="r num">${p.spm ?? ''}</td><td class="r num">${p.ppm ?? ''}</td></tr>`).join('')}</tbody></table></div>` : '';
+      if (tablaPar) tablaPar.innerHTML = `<span class="vt-l">${x.porIntervalos ? 'Intervalos' : 'Parciales'}</span><div class="vp-lista">${ps.length ? ps.slice(-4).map((p) => `<div><span>${p.n}</span><b class="mono">${fmtR(U.parcialDe(p.metros, p.tiempo))}</b></div>`).join('') : '<div class="dim">—</div>'}</div>`;
       const fin = $('[data-fin]', main);
       if (fin) { fin.disabled = !x.demo && !PM5.aSeries().length; fin.classList.toggle('pulse', [10, 11, 12].includes(x.estado)); }
     };
@@ -685,9 +685,9 @@ const Athlete = (() => {
   const VIVO_DATOS = [
     ['ritmo', '/500 ahora', 'g'], ['tiempo', 'Tiempo', 'm'], ['metros', 'Metros', 'm'], ['spm', 'Paladas/min', 'm'],
     ['vatios', 'Vatios', 'm'], ['ppm', 'Pulso', 'm'], ['cal', 'Calorías', 'm'], ['grafico', 'Gráfico del /500', 'g'],
-    ['ritmoProm', '/500 promedio', 'c'], ['vatiosProm', 'Vatios promedio', 'c'], ['distPalada', 'Metros por palada', 'c'],
-    ['paladas', 'Paladas', 'c'], ['fuerzaPico', 'Fuerza pico', 'c'], ['fuerzaProm', 'Fuerza media', 'c'], ['largo', 'Largo de palada', 'c'],
-    ['ratio', 'Ritmo drive : recup.', 'c'], ['drag', 'Drag factor', 'c'], ['proy', 'Proyectado', 'c'], ['parciales', 'Tabla de parciales', 'g'],
+    ['ritmoProm', '/500 promedio', 'c'], ['vatiosProm', 'Vatios promedio', 'x'], ['distPalada', 'Metros por palada', 'x'],
+    ['paladas', 'Paladas', 'x'], ['fuerzaPico', 'Fuerza pico', 'x'], ['fuerzaProm', 'Fuerza media', 'x'], ['largo', 'Largo de palada', 'x'],
+    ['ratio', 'Ritmo drive : recup.', 'x'], ['drag', 'Drag factor', 'x'], ['proy', 'Proyectado', 'c'], ['parciales', 'Tabla de parciales', 'g'],
   ];
   const VIVO_BLOQUES = ['grafico', 'parciales']; // solo se muestran u ocultan
   const VIVO_CLAVE = 'remo-vivo-vista';
@@ -702,34 +702,34 @@ const Athlete = (() => {
   }
   const guardarVivoConfig = (cfg) => { try { localStorage.setItem(VIVO_CLAVE, JSON.stringify(cfg)); } catch (e) { /* nada */ } };
 
-  // Arma el cuerpo de la pantalla respetando el orden: los grandes y medianos van en tarjetas, los chicos en una grilla de a dos
+  // Arma el cuerpo fijo de la pantalla: filas que reparten todo el alto disponible.
+  // Cada fila tiene un peso (los grandes pesan más) y los números se agrandan solos según su recuadro.
+  // En vertical va todo en una columna en el orden elegido; en horizontal, los grandes a la izquierda.
   function vivoCuerpo() {
     const cfg = vivoConfig().filter((x) => x.t !== 'x');
-    const tile = (k, t) => {
-      const r = k === 'ritmo';
-      if (t === 'g') return `<div class="vivo-xl${r ? ' vivo-ritmo' : ''}"><span class="eyebrow muted" data-k="${k}Lbl">${esc(nombreDato(k))}</span><b class="mono" data-k="${k}">—</b>${r ? '<div class="small muted" data-k="ritmoSub"></div>' : ''}</div>`;
-      if (t === 'm') return `<div class="${r ? 'vivo-ritmo' : ''}"><span class="eyebrow muted" data-k="${k}Lbl">${esc(nombreDato(k))}</span><b class="mono" data-k="${k}">—</b></div>`;
-      return `<div><span data-k="${k}Lbl">${esc(nombreDato(k))}</span><b class="mono" data-k="${k}">—</b></div>`;
-    };
-    const out = []; let card = null, chicos = null;
+    const tile = (k, t) => `<div class="vt vt-${t}${k === 'ritmo' ? ' vivo-ritmo' : ''}"><span class="vt-l" data-k="${k}Lbl">${esc(nombreDato(k))}</span><b class="mono vt-v" data-k="${k}">—</b>${k === 'ritmo' && t !== 'c' ? '<span class="vt-s" data-k="ritmoSub"></span>' : ''}</div>`;
+    const filas = []; // { col, peso, n, inner }
+    let grupo = null;
     const cerrar = () => {
-      if (card) {
-        let h = '', grid = [];
-        const vaciar = () => { if (grid.length) { h += `<div class="vivo-grid">${grid.join('')}</div>`; grid = []; } };
-        card.forEach(([k, t]) => { if (t === 'g') { vaciar(); h += tile(k, t); } else grid.push(tile(k, t)); });
-        vaciar();
-        out.push(`<div class="vivo-main card mt-s">${h}</div>`); card = null;
+      if (!grupo) return;
+      const n = grupo.t === 'm' ? 3 : 2;
+      for (let i = 0; i < grupo.ks.length; i += n) {
+        const ks = grupo.ks.slice(i, i + n);
+        filas.push({ col: 'der', peso: grupo.t === 'm' ? 1.6 : 0.75, n: ks.length, inner: ks.map((k) => tile(k, grupo.t)).join('') });
       }
-      if (chicos) { out.push(`<div class="vivo-mas mt-s">${chicos.join('')}</div>`); chicos = null; }
+      grupo = null;
     };
     cfg.forEach(({ k, t }) => {
-      if (k === 'grafico') { cerrar(); out.push('<div class="card tight mt-s" data-k="grafico"></div>'); return; }
-      if (k === 'parciales') { cerrar(); out.push('<div data-k="parciales"></div>'); return; }
-      if (t === 'c') { if (card) cerrar(); (chicos = chicos || []).push(tile(k, t)); }
-      else { if (chicos) cerrar(); (card = card || []).push([k, t]); }
+      if (k === 'grafico') { cerrar(); filas.push({ col: 'der', peso: 1.5, n: 1, inner: '<div class="vt vt-graf" data-k="grafico"></div>' }); return; }
+      if (k === 'parciales') { cerrar(); filas.push({ col: 'der', peso: 1.1, n: 1, inner: '<div class="vt vt-par" data-k="parciales"></div>' }); return; }
+      if (t === 'g') { cerrar(); filas.push({ col: 'izq', peso: k === 'ritmo' ? 3 : 2.3, n: 1, inner: tile(k, 'g') }); return; }
+      if (!grupo || grupo.t !== t) { cerrar(); grupo = { t, ks: [] }; }
+      grupo.ks.push(k);
     });
     cerrar();
-    return out.length ? out.join('') : '<div class="empty mt">No elegiste ningún dato. Tocá ⚙ para elegir qué ver.</div>';
+    if (!filas.length) return '<div class="vivo-cuerpo"><div class="empty" style="margin:auto">No elegiste ningún dato. Tocá ⚙ para elegir qué ver.</div></div>';
+    const col = (c) => filas.map((f, i) => f.col !== c ? '' : `<div class="vr" style="order:${i};flex-grow:${f.peso};grid-template-columns:repeat(${f.n},minmax(0,1fr))">${f.inner}</div>`).join('');
+    return `<div class="vivo-cuerpo"><div class="vc-col vc-izq">${col('izq')}</div><div class="vc-col vc-der">${col('der')}</div></div>`;
   }
 
   function ajustesVivo(host) {
