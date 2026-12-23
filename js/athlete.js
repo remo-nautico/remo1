@@ -9,7 +9,7 @@ const Athlete = (() => {
   let flow = null; // estado del registro en curso
 
   const yo = () => DB.get('deportistas', DB.session.userId) || { id: DB.session.userId, nombre: DB.session.nombre, equipoId: null };
-  const vista = (host) => { const v = document.createElement('div'); v.className = 'ath-page'; host.replaceChildren(v); return v; };
+  const vista = (host) => { document.body.classList.remove('vivo-on'); const v = document.createElement('div'); v.className = 'ath-page'; host.replaceChildren(v); return v; };
 
   function montar(root, tab) {
     if (!$('.ath-app', root)) {
@@ -218,6 +218,12 @@ const Athlete = (() => {
       idx: 0, paso: 'modo', energia: null, coste: null, comentario: '', fuente: 'manual', fotos: [], bote: null, condiciones: null, grupo: null, ...extra,
     };
   }
+  // Entrenos de ergo de los últimos días que todavía no anotó (para el modo en vivo)
+  function ergoPendientes() {
+    const me = yo(), hoy = U.hoy();
+    return DB.where('entrenos', (e) => e.tipo === 'ergo' && e.fecha <= hoy && e.fecha >= U.addDias(hoy, -4) && Logic.entrenoDeEquipo(e, misEquipos(me)) && !Logic.resultadoDe(e.id, me.id))
+      .sort((a, b) => b.fecha.localeCompare(a.fecha) || (a.hora || '').localeCompare(b.hora || ''));
+  }
   function vElegir(host) {
     const main = vista(host);
     const me = yo();
@@ -256,7 +262,7 @@ const Athlete = (() => {
       flow.series = plan.map((s2) => ({ metros: s2.tipo === 'dist' ? s2.valor : null, tiempo: s2.tipo === 'tiempo' ? s2.valor : null, spm: null, ppm: null }));
       pintarFlow(host);
     });
-    U.on(main, 'click', '[data-vivo]', () => { flow = nuevoFlow(pendientes.find((x) => x.fecha === hoy && x.tipo === 'ergo') || null, { paso: 'vivo', desde: 'elegir' }); pintarFlow(host); });
+    U.on(main, 'click', '[data-vivo]', () => { flow = nuevoFlow(ergoPendientes()[0] || null, { paso: 'vivo', desde: 'elegir' }); pintarFlow(host); });
     U.on(main, 'click', '[data-foto]', (e, b) => {
       $(`[data-in="${b.dataset.foto}"]`, main).click();
     });
@@ -527,14 +533,32 @@ const Athlete = (() => {
     };
     const salir = $('[data-salir]', main);
     if (salir) salir.onclick = async () => {
-      if (await U.confirmar('¿Salir sin guardar?', { ok: 'Salir', peligro: true })) { flow = null; location.hash = '#/semana'; }
+      if (await U.confirmar('¿Salir sin guardar?', { ok: 'Salir', peligro: true })) { if (flow && flow.paso === 'vivo') { PM5.desconectar(); soltarPantalla(); } document.body.classList.remove('vivo-on'); flow = null; location.hash = '#/semana'; }
     };
   }
   /* ---------------- Ergómetro en vivo (PM5 por Bluetooth) ---------------- */
   let wakeLock = null;
   let soltarVivo = null;
   async function mantenerPantalla() { try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { /* no disponible */ } }
-  function soltarPantalla() { try { if (wakeLock) wakeLock.release(); } catch (e) { /* nada */ } wakeLock = null; if (soltarVivo) { soltarVivo(); soltarVivo = null; } }
+  // Pantalla horizontal: pantalla completa + giro forzado (Android Chrome). En iPhone no se puede
+  // forzar: basta con girar el celular y el diseño se acomoda solo (CSS por orientación).
+  const esHorizontal = () => !!document.fullscreenElement;
+  async function ponerHorizontal() {
+    try {
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
+      if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape');
+      return true;
+    } catch (e) {
+      if (document.fullscreenElement) { try { await document.exitFullscreen(); } catch (x) { /* nada */ } }
+      return false;
+    }
+  }
+  async function salirHorizontal() {
+    try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) { /* nada */ }
+    try { if (document.fullscreenElement) await document.exitFullscreen(); } catch (e) { /* nada */ }
+  }
+  function soltarPantalla() {
+    salirHorizontal(); try { if (wakeLock) wakeLock.release(); } catch (e) { /* nada */ } wakeLock = null; if (soltarVivo) { soltarVivo(); soltarVivo = null; } }
   const fmtR = (s) => (s ? U.fmtTiempo(s) : '—');
   const fmtT = (s) => (s ? U.fmtTiempo(s, 0) : '0:00');
   function graficoRitmo(h) {
@@ -550,7 +574,13 @@ const Athlete = (() => {
     const d = PM5.estado();
     if (!d || !d.conectado) {
       const ios = PM5.esIOS();
+      // Si entró desde "Anotar", puede elegir qué entreno del plan va a remar
+      const opciones = f.desde === 'elegir' ? ergoPendientes() : [];
       main.innerHTML = cabFlow('Conectar al ergómetro', f.titulo ? f.titulo.toUpperCase() : 'EN VIVO') + `
+        ${opciones.length ? `<div class="field mt"><label>¿Qué entreno vas a remar?</label><select data-vivo-plan>
+          ${opciones.map((e) => `<option value="${esc(e.id)}" ${e.id === f.entrenoId ? 'selected' : ''}>${esc(U.cuando(e.fecha))} · ${esc(e.titulo)}</option>`).join('')}
+          <option value="" ${!f.entrenoId ? 'selected' : ''}>Remo libre (sin plan)</option></select>
+          <div class="hint">Con un entreno elegido, la app te va marcando la serie y el objetivo.</div></div>` : ''}
         <div class="photo-zone mt"><div class="ic">📶</div><b>Ergómetro Concept2 con monitor PM5</b>
           <div class="small muted mt-s">1. En el monitor tocá <b>Conectar</b> (o el ícono de Bluetooth) para que se pueda encontrar.<br>2. Tocá el botón de abajo y elegí el <b>PM5</b> en la lista.</div>
           ${PM5.soportado() ? '<button class="btn primary lg mt" data-conectar>📶 Buscar el ergómetro</button>' : `<div class="small amber mt">${ios ? 'En iPhone, Safari no permite Bluetooth en páginas web. Abrí la app con el navegador <b>Bluefy</b> (gratis en el App Store) y conectá desde ahí.' : 'Este navegador no tiene Bluetooth. Abrí la app en <b>Chrome</b>.'}</div>`}
@@ -558,6 +588,8 @@ const Athlete = (() => {
         </div>
         <div class="xs dim mt">Los datos se ven en vivo en el celular. Al terminar los pasás a tu entreno con un toque.</div>`;
       bindCab(main, host);
+      const sel = $('[data-vivo-plan]', main);
+      if (sel) sel.onchange = () => { flow = nuevoFlow(DB.get('entrenos', sel.value) || null, { paso: 'vivo', desde: 'elegir' }); pintarFlow(host); };
       const b = $('[data-conectar]', main);
       if (b) b.onclick = async () => {
         b.disabled = true; $('[data-estado]', main).textContent = 'Buscando…';
@@ -567,11 +599,12 @@ const Athlete = (() => {
       return;
     }
     const plan = f.plan || [];
-    main.innerHTML = cabFlow('', 'Ergómetro en vivo') + `
-      <div class="row gap mb-s"><span class="dot round" data-k="punto" style="background:var(--green)"></span><b class="small grow" data-k="nombre"></b><span class="tag" data-k="estado"></span></div>
-      ${plan.length ? '<div class="card tight mb-s small" data-k="objetivo"></div>' : ''}
-      <div class="vivo-main card">
-        <div class="vivo-ritmo"><span class="eyebrow muted">/500 ahora</span><b class="mono" data-k="ritmo">—</b></div>
+    document.body.classList.add('vivo-on');
+    main.innerHTML = cabFlow('', f.titulo ? f.titulo.toUpperCase() : 'Ergómetro en vivo') + `
+      <div class="row gap mb-s"><span class="dot round" data-k="punto" style="background:var(--green)"></span><b class="small grow" data-k="nombre"></b><span class="tag" data-k="estado"></span><button type="button" class="btn sm" data-horizontal>${esHorizontal() ? 'Vertical' : '⟲ Horizontal'}</button></div>
+      ${plan.length ? '<div class="vivo-plan mb-s"><div class="row between"><b data-k="serieTxt"></b><span class="mono small" data-k="objTxt"></span></div><div class="vivo-pasos" data-k="pasos"></div></div>' : ''}
+      <div class="vivo-main card" data-k="main">
+        <div class="vivo-ritmo"><span class="eyebrow muted" data-k="ritmoLbl">/500 ahora</span><b class="mono" data-k="ritmo">—</b><div class="small muted" data-k="ritmoSub"></div></div>
         <div class="vivo-grid">
           <div><span class="eyebrow muted">Tiempo</span><b class="mono" data-k="tiempo">0:00</b></div>
           <div><span class="eyebrow muted">Metros</span><b class="mono" data-k="metros">0</b></div>
@@ -595,7 +628,7 @@ const Athlete = (() => {
         <div><span>Proyectado</span><b class="mono" data-k="proy">—</b></div>
       </div>
       <div data-k="parciales"></div>
-      <div class="sticky-foot row gap"><button class="btn" data-desc>Desconectar</button><button class="btn primary grow upper" data-fin>Terminar y anotar ›</button></div>`;
+      <div class="vivo-foot"><button class="btn" data-desc>Desconectar</button><button class="btn primary grow upper" data-fin>Terminar y anotar ›</button></div>`;
     bindCab(main, host);
     const set = (k, v) => { const el = $(`[data-k="${k}"]`, main); if (el) el.textContent = v; };
     let ultGraf = 0;
@@ -603,8 +636,22 @@ const Athlete = (() => {
       if (!main.isConnected) return;
       set('nombre', x.nombre + (x.conectado ? '' : ' · desconectado'));
       $('[data-k="punto"]', main).style.background = x.conectado ? 'var(--green)' : 'var(--red)';
-      set('estado', x.porIntervalos && x.descanso ? 'Descanso' : x.estadoTxt);
-      set('ritmo', fmtR(x.ritmo)); set('tiempo', fmtT(x.tiempo)); set('metros', U.fmtMetros(x.metros));
+      const enDescanso = !!(x.porIntervalos && x.descanso);
+      set('estado', enDescanso ? 'Descanso' : x.estadoTxt);
+      const ps0 = x.parciales.filter((p) => p.metros && p.tiempo);
+      const ult = ps0[ps0.length - 1];
+      $('[data-k="main"]', main).classList.toggle('descanso', enDescanso);
+      if (enDescanso) {
+        // En el descanso: el tiempo de descanso grande, cómo salió la serie y cuál sigue
+        set('ritmoLbl', 'Descanso');
+        set('ritmo', x.restoDescanso ? fmtT(x.restoDescanso) : '—');
+        const sig = plan.length ? Math.min(plan.length, ps0.length + 1) : null;
+        const ps = sig ? plan[sig - 1] : null;
+        set('ritmoSub', [ult ? `Última serie: ${U.fmtTiempo(U.parcialDe(ult.metros, ult.tiempo))} /500` : '', ps && ps0.length < plan.length ? `Sigue la ${sig} de ${plan.length}: ${ps.tipo === 'dist' ? U.fmtMetros(ps.valor) + ' m' : U.fmtDuracion(ps.valor)}` : ''].filter(Boolean).join(' · '));
+      } else {
+        set('ritmoLbl', '/500 ahora'); set('ritmo', fmtR(x.ritmo)); set('ritmoSub', '');
+      }
+      set('tiempo', fmtT(x.tiempo)); set('metros', U.fmtMetros(x.metros));
       set('spm', x.spm ?? '—'); set('vatios', x.vatios ?? '—'); set('ppm', x.ppm ?? '—'); set('cal', x.calorias ?? '—');
       set('ritmoProm', fmtR(x.ritmoProm)); set('vatiosProm', x.vatiosProm ? x.vatiosProm + ' W' : '—');
       set('distPalada', x.distPalada ? x.distPalada.toFixed(1) + ' m' : '—'); set('paladas', x.paladas || 0);
@@ -614,9 +661,13 @@ const Athlete = (() => {
       set('drag', x.drag ?? '—');
       set('proy', x.proyectadoMetros ? `${U.fmtMetros(x.proyectadoMetros)} m` : x.proyectadoTiempo ? fmtT(x.proyectadoTiempo) : '—');
       if (plan.length) {
-        const i = Math.min(plan.length - 1, x.porIntervalos ? x.intervalo : 0);
+        // Serie actual: la siguiente a las que ya cerró el monitor
+        const hechas = x.porIntervalos ? ps0.length : (x.estado >= 10 ? 1 : 0);
+        const i = Math.min(plan.length - 1, enDescanso ? hechas : x.porIntervalos ? hechas : 0);
         const s = plan[i];
-        set('objetivo', `Serie ${i + 1} de ${plan.length} · objetivo ${s.tipo === 'dist' ? s.valor + ' m' : U.fmtDuracion(s.valor)}`);
+        set('serieTxt', hechas >= plan.length ? `¡Listo! ${plan.length} de ${plan.length}` : `Serie ${i + 1} de ${plan.length}`);
+        set('objTxt', `objetivo ${s.tipo === 'dist' ? U.fmtMetros(s.valor) + ' m' : U.fmtDuracion(s.valor)}`);
+        $('[data-k="pasos"]', main).innerHTML = plan.map((_, k) => `<i class="${k < hechas ? 'done' : k === i ? 'on' : ''}"></i>`).join('');
       }
       if (Date.now() - ultGraf > 900) { ultGraf = Date.now(); $('[data-k="grafico"]', main).innerHTML = graficoRitmo(x.historial); }
       const ps = x.parciales.filter((p) => p.metros && p.tiempo);
@@ -627,6 +678,13 @@ const Athlete = (() => {
     pintar(d);
     if (soltarVivo) soltarVivo();
     soltarVivo = PM5.escuchar(pintar);
+    $('[data-horizontal]', main).onclick = async (ev) => {
+      const b = ev.currentTarget;
+      if (esHorizontal()) { await salirHorizontal(); b.textContent = '⟲ Horizontal'; return; }
+      const ok = await ponerHorizontal();
+      b.textContent = ok ? 'Vertical' : '⟲ Horizontal';
+      if (!ok) U.toast('Girá el celular: la pantalla se acomoda sola en horizontal.', 'ok');
+    };
     $('[data-desc]', main).onclick = () => { PM5.desconectar(); soltarPantalla(); pintarFlow(host); };
     $('[data-fin]', main).onclick = () => {
       const series = PM5.aSeries();

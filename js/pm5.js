@@ -30,7 +30,7 @@ const PM5 = (() => {
       conectado: false, nombre: '', estado: 0, estadoTxt: 'Esperando', tipoEntreno: null, porIntervalos: false,
       tiempo: 0, metros: 0, ritmo: null, ritmoProm: null, spm: null, ppm: null, vatios: null, vatiosProm: null, calorias: null, drag: null,
       paladas: 0, distPalada: null, fuerzaPico: null, fuerzaProm: null, largoPalada: null, tiempoDrive: null, tiempoRecup: null,
-      intervalo: 0, descanso: false, parciales: [], historial: [], proyectadoMetros: null, proyectadoTiempo: null, ultimo: Date.now(),
+      intervalo: 0, descanso: false, restoDescanso: null, parciales: [], historial: [], proyectadoMetros: null, proyectadoTiempo: null, ultimo: Date.now(),
     };
   }
   const u8 = (v, o) => v.getUint8(o);
@@ -58,6 +58,8 @@ const PM5 = (() => {
         d.ppm = hr && hr !== 255 ? hr : null;
         const rit = u16(v, 7); d.ritmo = rit ? rit / 100 : null;
         const prom = u16(v, 9); d.ritmoProm = prom ? prom / 100 : null;
+        // Durante el descanso entre intervalos: tiempo de descanso que marca el monitor
+        if (v.byteLength >= 16) d.restoDescanso = u24(v, 13) / 100 || null;
         break;
       }
       case '0033': // estado adicional 2
