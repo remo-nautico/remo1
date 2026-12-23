@@ -601,33 +601,9 @@ const Athlete = (() => {
     const plan = f.plan || [];
     document.body.classList.add('vivo-on');
     main.innerHTML = cabFlow('', f.titulo ? f.titulo.toUpperCase() : 'Ergómetro en vivo') + `
-      <div class="row gap mb-s"><span class="dot round" data-k="punto" style="background:var(--green)"></span><b class="small grow" data-k="nombre"></b><span class="tag" data-k="estado"></span><button type="button" class="btn sm" data-horizontal>${esHorizontal() ? 'Vertical' : '⟲ Horizontal'}</button></div>
+      <div class="row gap mb-s"><span class="dot round" data-k="punto" style="background:var(--green)"></span><b class="small grow" data-k="nombre"></b><span class="tag" data-k="estado"></span><button type="button" class="btn sm" data-horizontal>${esHorizontal() ? 'Vertical' : '⟲ Horizontal'}</button><button type="button" class="btn sm" data-vivo-ajustes title="Elegir qué datos ver y de qué tamaño" aria-label="Elegir qué datos ver">⚙</button></div>
       ${plan.length ? '<div class="vivo-plan mb-s"><div class="row between"><b data-k="serieTxt"></b><span class="mono small" data-k="objTxt"></span></div><div class="vivo-pasos" data-k="pasos"></div></div>' : ''}
-      <div class="vivo-main card" data-k="main">
-        <div class="vivo-ritmo"><span class="eyebrow muted" data-k="ritmoLbl">/500 ahora</span><b class="mono" data-k="ritmo">—</b><div class="small muted" data-k="ritmoSub"></div></div>
-        <div class="vivo-grid">
-          <div><span class="eyebrow muted">Tiempo</span><b class="mono" data-k="tiempo">0:00</b></div>
-          <div><span class="eyebrow muted">Metros</span><b class="mono" data-k="metros">0</b></div>
-          <div><span class="eyebrow muted">Paladas/min</span><b class="mono" data-k="spm">—</b></div>
-          <div><span class="eyebrow muted">Vatios</span><b class="mono" data-k="vatios">—</b></div>
-          <div><span class="eyebrow muted">Pulso</span><b class="mono" data-k="ppm">—</b></div>
-          <div><span class="eyebrow muted">Calorías</span><b class="mono" data-k="cal">—</b></div>
-        </div>
-      </div>
-      <div class="card tight mt-s" data-k="grafico"></div>
-      <div class="vivo-mas mt-s">
-        <div><span>/500 promedio</span><b class="mono" data-k="ritmoProm">—</b></div>
-        <div><span>Vatios promedio</span><b class="mono" data-k="vatiosProm">—</b></div>
-        <div><span>Metros por palada</span><b class="mono" data-k="distPalada">—</b></div>
-        <div><span>Paladas</span><b class="mono" data-k="paladas">0</b></div>
-        <div><span>Fuerza pico</span><b class="mono" data-k="fuerzaPico">—</b></div>
-        <div><span>Fuerza media</span><b class="mono" data-k="fuerzaProm">—</b></div>
-        <div><span>Largo de palada</span><b class="mono" data-k="largo">—</b></div>
-        <div><span>Ritmo drive : recup.</span><b class="mono" data-k="ratio">—</b></div>
-        <div><span>Drag factor</span><b class="mono" data-k="drag">—</b></div>
-        <div><span>Proyectado</span><b class="mono" data-k="proy">—</b></div>
-      </div>
-      <div data-k="parciales"></div>
+      ${vivoCuerpo()}
       <div class="vivo-foot"><button class="btn" data-desc>Desconectar</button><button class="btn primary grow upper" data-fin>Terminar y anotar ›</button></div>`;
     bindCab(main, host);
     const set = (k, v) => { const el = $(`[data-k="${k}"]`, main); if (el) el.textContent = v; };
@@ -640,7 +616,7 @@ const Athlete = (() => {
       set('estado', enDescanso ? 'Descanso' : x.estadoTxt);
       const ps0 = x.parciales.filter((p) => p.metros && p.tiempo);
       const ult = ps0[ps0.length - 1];
-      $('[data-k="main"]', main).classList.toggle('descanso', enDescanso);
+      const caja = $('[data-k="ritmo"]', main); const cajaMain = caja && caja.closest('.vivo-main'); if (cajaMain) cajaMain.classList.toggle('descanso', enDescanso);
       if (enDescanso) {
         // En el descanso: el tiempo de descanso grande, cómo salió la serie y cuál sigue
         set('ritmoLbl', 'Descanso');
@@ -669,9 +645,11 @@ const Athlete = (() => {
         set('objTxt', `objetivo ${s.tipo === 'dist' ? U.fmtMetros(s.valor) + ' m' : U.fmtDuracion(s.valor)}`);
         $('[data-k="pasos"]', main).innerHTML = plan.map((_, k) => `<i class="${k < hechas ? 'done' : k === i ? 'on' : ''}"></i>`).join('');
       }
-      if (Date.now() - ultGraf > 900) { ultGraf = Date.now(); $('[data-k="grafico"]', main).innerHTML = graficoRitmo(x.historial); }
+      const graf = $('[data-k="grafico"]', main);
+      if (graf && Date.now() - ultGraf > 900) { ultGraf = Date.now(); graf.innerHTML = graficoRitmo(x.historial); }
       const ps = x.parciales.filter((p) => p.metros && p.tiempo);
-      $('[data-k="parciales"]', main).innerHTML = ps.length ? `<div class="eyebrow mt mb-s">${x.porIntervalos ? 'Intervalos' : 'Parciales'}</div><div class="table-wrap"><table class="t"><thead><tr><th>#</th><th class="r">Metros</th><th class="r">Tiempo</th><th class="r">/500</th><th class="r">Spm</th><th class="r">Ppm</th></tr></thead><tbody>${ps.map((p) => `<tr><td>${p.n}</td><td class="r num">${U.fmtMetros(p.metros)}</td><td class="r num">${fmtT(p.tiempo)}</td><td class="r num">${fmtR(U.parcialDe(p.metros, p.tiempo))}</td><td class="r num">${p.spm ?? ''}</td><td class="r num">${p.ppm ?? ''}</td></tr>`).join('')}</tbody></table></div>` : '';
+      const tablaPar = $('[data-k="parciales"]', main);
+      if (tablaPar) tablaPar.innerHTML = ps.length ? `<div class="eyebrow mt mb-s">${x.porIntervalos ? 'Intervalos' : 'Parciales'}</div><div class="table-wrap"><table class="t"><thead><tr><th>#</th><th class="r">Metros</th><th class="r">Tiempo</th><th class="r">/500</th><th class="r">Spm</th><th class="r">Ppm</th></tr></thead><tbody>${ps.map((p) => `<tr><td>${p.n}</td><td class="r num">${U.fmtMetros(p.metros)}</td><td class="r num">${fmtT(p.tiempo)}</td><td class="r num">${fmtR(U.parcialDe(p.metros, p.tiempo))}</td><td class="r num">${p.spm ?? ''}</td><td class="r num">${p.ppm ?? ''}</td></tr>`).join('')}</tbody></table></div>` : '';
       const fin = $('[data-fin]', main);
       if (fin) { fin.disabled = !PM5.aSeries().length; fin.classList.toggle('pulse', [10, 11, 12].includes(x.estado)); }
     };
@@ -685,6 +663,7 @@ const Athlete = (() => {
       b.textContent = ok ? 'Vertical' : '⟲ Horizontal';
       if (!ok) U.toast('Girá el celular: la pantalla se acomoda sola en horizontal.', 'ok');
     };
+    $('[data-vivo-ajustes]', main).onclick = () => ajustesVivo(host);
     $('[data-desc]', main).onclick = () => { PM5.desconectar(); soltarPantalla(); pintarFlow(host); };
     $('[data-fin]', main).onclick = () => {
       const series = PM5.aSeries();
@@ -695,6 +674,88 @@ const Athlete = (() => {
       f.paso = 'revisar';
       pintarFlow(host);
     };
+  }
+
+  /* Qué datos se ven en la pantalla en vivo y de qué tamaño (se guarda en este celular) */
+  const VIVO_DATOS = [
+    ['ritmo', '/500 ahora', 'g'], ['tiempo', 'Tiempo', 'm'], ['metros', 'Metros', 'm'], ['spm', 'Paladas/min', 'm'],
+    ['vatios', 'Vatios', 'm'], ['ppm', 'Pulso', 'm'], ['cal', 'Calorías', 'm'], ['grafico', 'Gráfico del /500', 'g'],
+    ['ritmoProm', '/500 promedio', 'c'], ['vatiosProm', 'Vatios promedio', 'c'], ['distPalada', 'Metros por palada', 'c'],
+    ['paladas', 'Paladas', 'c'], ['fuerzaPico', 'Fuerza pico', 'c'], ['fuerzaProm', 'Fuerza media', 'c'], ['largo', 'Largo de palada', 'c'],
+    ['ratio', 'Ritmo drive : recup.', 'c'], ['drag', 'Drag factor', 'c'], ['proy', 'Proyectado', 'c'], ['parciales', 'Tabla de parciales', 'g'],
+  ];
+  const VIVO_BLOQUES = ['grafico', 'parciales']; // solo se muestran u ocultan
+  const VIVO_CLAVE = 'remo-vivo-vista';
+  const nombreDato = (k) => (VIVO_DATOS.find((x) => x[0] === k) || [k, k])[1];
+  function vivoConfig() {
+    let guardada = [];
+    try { guardada = JSON.parse(localStorage.getItem(VIVO_CLAVE)) || []; } catch (e) { guardada = []; }
+    const validos = new Set(VIVO_DATOS.map((x) => x[0]));
+    const cfg = guardada.filter((x) => x && validos.has(x.k) && ['g', 'm', 'c', 'x'].includes(x.t));
+    VIVO_DATOS.forEach(([k, , t]) => { if (!cfg.some((x) => x.k === k)) cfg.push({ k, t }); }); // datos nuevos al final
+    return cfg;
+  }
+  const guardarVivoConfig = (cfg) => { try { localStorage.setItem(VIVO_CLAVE, JSON.stringify(cfg)); } catch (e) { /* nada */ } };
+
+  // Arma el cuerpo de la pantalla respetando el orden: los grandes y medianos van en tarjetas, los chicos en una grilla de a dos
+  function vivoCuerpo() {
+    const cfg = vivoConfig().filter((x) => x.t !== 'x');
+    const tile = (k, t) => {
+      const r = k === 'ritmo';
+      if (t === 'g') return `<div class="vivo-xl${r ? ' vivo-ritmo' : ''}"><span class="eyebrow muted" data-k="${k}Lbl">${esc(nombreDato(k))}</span><b class="mono" data-k="${k}">—</b>${r ? '<div class="small muted" data-k="ritmoSub"></div>' : ''}</div>`;
+      if (t === 'm') return `<div class="${r ? 'vivo-ritmo' : ''}"><span class="eyebrow muted" data-k="${k}Lbl">${esc(nombreDato(k))}</span><b class="mono" data-k="${k}">—</b></div>`;
+      return `<div><span data-k="${k}Lbl">${esc(nombreDato(k))}</span><b class="mono" data-k="${k}">—</b></div>`;
+    };
+    const out = []; let card = null, chicos = null;
+    const cerrar = () => {
+      if (card) {
+        let h = '', grid = [];
+        const vaciar = () => { if (grid.length) { h += `<div class="vivo-grid">${grid.join('')}</div>`; grid = []; } };
+        card.forEach(([k, t]) => { if (t === 'g') { vaciar(); h += tile(k, t); } else grid.push(tile(k, t)); });
+        vaciar();
+        out.push(`<div class="vivo-main card mt-s">${h}</div>`); card = null;
+      }
+      if (chicos) { out.push(`<div class="vivo-mas mt-s">${chicos.join('')}</div>`); chicos = null; }
+    };
+    cfg.forEach(({ k, t }) => {
+      if (k === 'grafico') { cerrar(); out.push('<div class="card tight mt-s" data-k="grafico"></div>'); return; }
+      if (k === 'parciales') { cerrar(); out.push('<div data-k="parciales"></div>'); return; }
+      if (t === 'c') { if (card) cerrar(); (chicos = chicos || []).push(tile(k, t)); }
+      else { if (chicos) cerrar(); (card = card || []).push([k, t]); }
+    });
+    cerrar();
+    return out.length ? out.join('') : '<div class="empty mt">No elegiste ningún dato. Tocá ⚙ para elegir qué ver.</div>';
+  }
+
+  function ajustesVivo(host) {
+    let cfg = vivoConfig();
+    const aplicar = () => { guardarVivoConfig(cfg); if (flow && flow.paso === 'vivo') pintarFlow(host); };
+    U.modal({
+      titulo: 'Qué ver mientras remás', sub: 'Pantalla en vivo', ancho: 460,
+      html: '<div class="small muted mb-s">Elegí el tamaño de cada dato o ocultalo. Con las flechas cambiás el orden. Se guarda en este celular.</div><div data-lista></div><div class="row gap end mt"><button class="btn ghost" data-reset>Restablecer</button><button class="btn primary" data-close>Listo</button></div>',
+      onMount: (wrap) => {
+        const lista = $('[data-lista]', wrap);
+        const pintarLista = () => {
+          lista.innerHTML = cfg.map((x, i) => {
+            const bloque = VIVO_BLOQUES.includes(x.k);
+            const ops = bloque ? [['g', 'Mostrar'], ['x', 'Oculto']] : [['g', 'Grande'], ['m', 'Mediano'], ['c', 'Chico'], ['x', 'Oculto']];
+            return `<div class="vivo-cfg${x.t === 'x' ? ' off' : ''}"><span class="grow">${esc(nombreDato(x.k))}</span>
+              <button class="icon-btn sm" data-mover="${i}" data-dir="-1" ${i === 0 ? 'disabled' : ''} aria-label="Subir">↑</button>
+              <button class="icon-btn sm" data-mover="${i}" data-dir="1" ${i === cfg.length - 1 ? 'disabled' : ''} aria-label="Bajar">↓</button>
+              <select class="input" data-tam="${i}" aria-label="Tamaño de ${esc(nombreDato(x.k))}">${ops.map(([v, t]) => `<option value="${v}" ${x.t === v || (bloque && v === 'g' && x.t !== 'x') ? 'selected' : ''}>${t}</option>`).join('')}</select></div>`;
+          }).join('');
+        };
+        pintarLista();
+        lista.addEventListener('change', (e) => { const sel = e.target.closest('[data-tam]'); if (!sel) return; cfg[+sel.dataset.tam].t = sel.value; pintarLista(); aplicar(); });
+        lista.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-mover]'); if (!b) return;
+          const i = +b.dataset.mover, j = i + +b.dataset.dir;
+          if (j < 0 || j >= cfg.length) return;
+          [cfg[i], cfg[j]] = [cfg[j], cfg[i]]; pintarLista(); aplicar();
+        });
+        $('[data-reset]', wrap).onclick = () => { try { localStorage.removeItem(VIVO_CLAVE); } catch (e) { /* nada */ } cfg = vivoConfig(); pintarLista(); aplicar(); };
+      },
+    });
   }
 
   function bindFotos(main, host) {
