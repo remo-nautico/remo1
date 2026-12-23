@@ -415,7 +415,7 @@ body.ath { background: #05070a; }
    Responsive
    ============================================================ */
 @media (max-width: 1100px) {
-  .dash { grid-template-columns: 1fr; }
+  .dash { grid-template-columns: minmax(0, 1fr); }
   .cal-layout { grid-template-columns: 1fr; }
 }
 @media (max-width: 860px) {
@@ -787,3 +787,45 @@ body.vivo-on .ath-page { padding-bottom: calc(96px + env(safe-area-inset-bottom)
 .logro.on { border-color: rgba(106, 242, 143, .4); background: var(--green-bg); color: var(--green); }
 .logro.on b { color: var(--text); }
 .logro i { position: absolute; left: 0; bottom: 0; height: 3px; width: var(--p); background: var(--green); opacity: .6; }
+
+/* ============================================================
+   Modo prueba del ergómetro
+   ============================================================ */
+.vivo-demo { border: 1px dashed rgba(255, 181, 71, .55); background: rgba(255, 181, 71, .07); color: var(--muted); border-radius: 10px; padding: 8px 12px; font-size: 13px; }
+.vivo-demo b { color: var(--amber); }
+
+/* ============================================================
+   Celular en horizontal (toda la app)
+   ============================================================ */
+@media (orientation: landscape) and (max-height: 600px) {
+  h1 { font-size: 26px; }
+  .modal-bg { padding: 12px 16px; }
+
+  /* Deportista: la barra de abajo pasa a ser una columna a la izquierda */
+  body.ath:not(.vivo-on) .ath-app { max-width: none; margin: 0 0 0 calc(88px + env(safe-area-inset-left)); padding-bottom: 0; border: 0; }
+  body.ath:not(.vivo-on) .ath-page { max-width: 980px; margin: 0 auto; padding: 14px 24px calc(20px + env(safe-area-inset-bottom)) 24px; }
+  .ath-page h1 { font-size: 26px; margin: 2px 0 8px; }
+  .hero-week h1 { font-size: 26px; }
+  body.ath .tabbar { left: 0; top: 0; bottom: 0; transform: none; width: calc(88px + env(safe-area-inset-left)); max-width: none; height: 100vh; height: 100dvh;
+    grid-template-columns: 1fr; grid-template-rows: repeat(5, 1fr); align-items: center;
+    padding: calc(6px + env(safe-area-inset-top)) 0 calc(6px + env(safe-area-inset-bottom)) env(safe-area-inset-left); border-top: 0; border-right: 1px solid var(--line); }
+  body.ath .tabbar a { padding: 4px 0; gap: 4px; }
+  body.ath .tabbar a.center .ic { margin-top: 0; width: 46px; height: 40px; }
+  body.ath .sticky-foot { bottom: 0; }
+  body.ath .toast { bottom: 16px; }
+
+  /* Entrenador en celular chico girado: barra de abajo más baja */
+  .coach-tabbar { padding-top: 4px; padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
+  .coach-tabbar a { padding: 3px 0; }
+}
+@media (orientation: landscape) and (max-height: 600px) and (min-width: 861px) {
+  /* Entrenador: menú lateral más angosto y contenido más compacto */
+  .coach { grid-template-columns: 196px minmax(0, 1fr); }
+  .coach > div { min-width: 0; }
+  .coach .side { padding: 10px 8px 16px; }
+  .coach .side .club { padding: 2px 8px 10px; }
+  .coach .nav-sec { padding: 10px 8px 4px; }
+  .coach .nav a, .coach .nav button.nav-a { padding: 6px 8px; font-size: 13px; gap: 8px; }
+  .main { padding: 16px 22px 40px; }
+  .page-head { margin-bottom: 14px; }
+}

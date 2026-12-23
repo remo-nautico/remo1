@@ -586,10 +586,13 @@ const Athlete = (() => {
           ${PM5.soportado() ? '<button class="btn primary lg mt" data-conectar>📶 Buscar el ergómetro</button>' : `<div class="small amber mt">${ios ? 'En iPhone, Safari no permite Bluetooth en páginas web. Abrí la app con el navegador <b>Bluefy</b> (gratis en el App Store) y conectá desde ahí.' : 'Este navegador no tiene Bluetooth. Abrí la app en <b>Chrome</b>.'}</div>`}
           <div class="small mt-s" data-estado></div>
         </div>
+        <button class="btn block mt" data-demo>▶ Probar sin ergómetro</button>
+        <div class="xs dim mt-s">Simula un PM5 remando${f.plan && f.plan.length ? ' el entreno elegido' : ''} para que veas la pantalla y elijas con ⚙ qué datos ver. No se guarda nada.</div>
         <div class="xs dim mt">Los datos se ven en vivo en el celular. Al terminar los pasás a tu entreno con un toque.</div>`;
       bindCab(main, host);
       const sel = $('[data-vivo-plan]', main);
       if (sel) sel.onchange = () => { flow = nuevoFlow(DB.get('entrenos', sel.value) || null, { paso: 'vivo', desde: 'elegir' }); pintarFlow(host); };
+      $('[data-demo]', main).onclick = () => { PM5.demo(f.plan || []); mantenerPantalla(); pintarFlow(host); };
       const b = $('[data-conectar]', main);
       if (b) b.onclick = async () => {
         b.disabled = true; $('[data-estado]', main).textContent = 'Buscando…';
@@ -602,9 +605,10 @@ const Athlete = (() => {
     document.body.classList.add('vivo-on');
     main.innerHTML = cabFlow('', f.titulo ? f.titulo.toUpperCase() : 'Ergómetro en vivo') + `
       <div class="row gap mb-s"><span class="dot round" data-k="punto" style="background:var(--green)"></span><b class="small grow" data-k="nombre"></b><span class="tag" data-k="estado"></span><button type="button" class="btn sm" data-horizontal>${esHorizontal() ? 'Vertical' : '⟲ Horizontal'}</button><button type="button" class="btn sm" data-vivo-ajustes title="Elegir qué datos ver y de qué tamaño" aria-label="Elegir qué datos ver">⚙</button></div>
+      ${d.demo ? '<div class="vivo-demo mb-s"><b>Modo prueba</b> · datos inventados, 3 veces más rápido. Tocá ⚙ para elegir qué ver.</div>' : ''}
       ${plan.length ? '<div class="vivo-plan mb-s"><div class="row between"><b data-k="serieTxt"></b><span class="mono small" data-k="objTxt"></span></div><div class="vivo-pasos" data-k="pasos"></div></div>' : ''}
       ${vivoCuerpo()}
-      <div class="vivo-foot"><button class="btn" data-desc>Desconectar</button><button class="btn primary grow upper" data-fin>Terminar y anotar ›</button></div>`;
+      <div class="vivo-foot"><button class="btn" data-desc>Desconectar</button><button class="btn primary grow upper" data-fin>${d.demo ? 'Terminar prueba' : 'Terminar y anotar ›'}</button></div>`;
     bindCab(main, host);
     const set = (k, v) => { const el = $(`[data-k="${k}"]`, main); if (el) el.textContent = v; };
     let ultGraf = 0;
@@ -651,7 +655,7 @@ const Athlete = (() => {
       const tablaPar = $('[data-k="parciales"]', main);
       if (tablaPar) tablaPar.innerHTML = ps.length ? `<div class="eyebrow mt mb-s">${x.porIntervalos ? 'Intervalos' : 'Parciales'}</div><div class="table-wrap"><table class="t"><thead><tr><th>#</th><th class="r">Metros</th><th class="r">Tiempo</th><th class="r">/500</th><th class="r">Spm</th><th class="r">Ppm</th></tr></thead><tbody>${ps.map((p) => `<tr><td>${p.n}</td><td class="r num">${U.fmtMetros(p.metros)}</td><td class="r num">${fmtT(p.tiempo)}</td><td class="r num">${fmtR(U.parcialDe(p.metros, p.tiempo))}</td><td class="r num">${p.spm ?? ''}</td><td class="r num">${p.ppm ?? ''}</td></tr>`).join('')}</tbody></table></div>` : '';
       const fin = $('[data-fin]', main);
-      if (fin) { fin.disabled = !PM5.aSeries().length; fin.classList.toggle('pulse', [10, 11, 12].includes(x.estado)); }
+      if (fin) { fin.disabled = !x.demo && !PM5.aSeries().length; fin.classList.toggle('pulse', [10, 11, 12].includes(x.estado)); }
     };
     pintar(d);
     if (soltarVivo) soltarVivo();
@@ -664,8 +668,9 @@ const Athlete = (() => {
       if (!ok) U.toast('Girá el celular: la pantalla se acomoda sola en horizontal.', 'ok');
     };
     $('[data-vivo-ajustes]', main).onclick = () => ajustesVivo(host);
-    $('[data-desc]', main).onclick = () => { PM5.desconectar(); soltarPantalla(); pintarFlow(host); };
+    $('[data-desc]', main).onclick = () => { const eraDemo = PM5.estado() && PM5.estado().demo; PM5.desconectar(); if (eraDemo) PM5.reiniciar(); soltarPantalla(); pintarFlow(host); };
     $('[data-fin]', main).onclick = () => {
+      if (PM5.estado() && PM5.estado().demo) { PM5.desconectar(); PM5.reiniciar(); soltarPantalla(); pintarFlow(host); return; }
       const series = PM5.aSeries();
       if (!series.length) { U.toast('Todavía no hay datos para anotar.', 'error'); return; }
       PM5.desconectar(); soltarPantalla();
