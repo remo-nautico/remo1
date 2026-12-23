@@ -133,7 +133,68 @@ const PM5 = (() => {
     emitir();
     return d;
   }
+  /* ---------- Modo prueba: un PM5 inventado para ver el diseño sin ergómetro ----------
+     Rema el plan elegido (o un remo continuo) 3 veces más rápido que el tiempo real. */
+  const VEL = 3;
+  let demoTimer = null;
+  function demo(plan) {
+    pararDemo();
+    const series = (plan || []).filter((s) => s && s.valor);
+    d = nuevoEstado();
+    Object.assign(d, { conectado: true, demo: true, nombre: 'PM5 de prueba', drag: 118, porIntervalos: series.length > 1, tipoEntreno: series.length > 1 ? 8 : 1, estado: 1, estadoTxt: 'Remando', ppm: 120 });
+    let idx = 0, fase = 'remo', t = 0, m = 0, ritmos = [], vats = [], sigPalada = 0, cal = 0, sigParcial = 500, tPar = 0, mPar = 0;
+    const objetivo = () => series[idx] || null;
+    const cerrarParcial = (metros, tiempo) => {
+      d.parciales.push({ n: d.parciales.length + 1, metros: Math.round(metros), tiempo: +tiempo.toFixed(1), spm: d.spm, ppm: d.ppm, vatios: d.vatios, descanso: 0 });
+    };
+    const tick = () => {
+      const dt = 0.25 * VEL;
+      if (fase === 'descanso') {
+        d.restoDescanso = Math.max(0, d.restoDescanso - dt);
+        d.ppm = Math.max(115, (d.ppm || 150) - dt * 0.9);
+        d.ppm = Math.round(d.ppm);
+        if (d.restoDescanso <= 0) { idx++; fase = 'remo'; t = 0; m = 0; ritmos = []; vats = []; Object.assign(d, { descanso: false, estado: 1, estadoTxt: 'Remando', restoDescanso: null, intervalo: idx }); }
+        emitir(); return;
+      }
+      if (fase !== 'remo') return;
+      // ritmo que va y viene alrededor de 1:50, con un poco de ruido
+      const ritmo = 110 + Math.sin((d.paladas || 0) / 6) * 1.8 + (Math.random() - .5) * 1.2 + (series.length > 1 ? idx * .25 : 0);
+      const vel = 500 / ritmo;
+      t += dt; m += vel * dt; tPar += dt; mPar += vel * dt;
+      const spm = Math.round(29 + Math.sin((d.paladas || 0) / 9) * 1.5);
+      const w = Math.round(2.8 / Math.pow(ritmo / 500, 3));
+      cal += (4 * w + 300) * dt / 3600;
+      ritmos.push(ritmo); vats.push(w);
+      Object.assign(d, {
+        tiempo: t, metros: m, ritmo, spm, vatios: w, calorias: Math.round(cal),
+        ppm: Math.round(Math.min(182, (d.ppm || 120) + dt * 0.6)),
+        ritmoProm: ritmos.reduce((a, b) => a + b, 0) / ritmos.length, vatiosProm: Math.round(vats.reduce((a, b) => a + b, 0) / vats.length),
+        distPalada: (vel * 60) / spm, largoPalada: 1.44 + Math.random() * .04, tiempoDrive: .74, tiempoRecup: 60 / spm - .74,
+        fuerzaPico: Math.round(780 + Math.random() * 60), fuerzaProm: Math.round(480 + Math.random() * 30),
+      });
+      sigPalada -= dt;
+      if (sigPalada <= 0) { sigPalada += 60 / spm; d.paladas++; d.historial.push({ palada: d.paladas, t, ritmo, spm, vatios: w, ppm: d.ppm }); if (d.historial.length > 600) d.historial.shift(); }
+      const o = objetivo();
+      if (o) {
+        if (o.tipo === 'dist') { d.proyectadoTiempo = t + (o.valor - m) / vel; d.proyectadoMetros = null; }
+        else { d.proyectadoMetros = m + vel * (o.valor - t); d.proyectadoTiempo = null; }
+        const listo = o.tipo === 'dist' ? m >= o.valor : t >= o.valor;
+        if (listo) {
+          cerrarParcial(o.tipo === 'dist' ? o.valor : m, o.tipo === 'dist' ? t - (m - o.valor) / vel : o.valor);
+          if (idx < series.length - 1) Object.assign(d, { descanso: true, estado: 3, estadoTxt: 'Descanso', restoDescanso: o.descanso || 60, ritmo: null, spm: 0, vatios: 0 }), fase = 'descanso';
+          else { Object.assign(d, { estado: 10, estadoTxt: 'Terminado', ritmo: null, spm: 0, vatios: 0 }); fase = 'fin'; pararDemo(); }
+        }
+      } else if (mPar >= sigParcial) { cerrarParcial(500, tPar - (mPar - 500) / vel); mPar -= 500; tPar = (mPar) / vel; }
+      emitir();
+    };
+    demoTimer = setInterval(tick, 250);
+    emitir();
+    return d;
+  }
+  function pararDemo() { if (demoTimer) { clearInterval(demoTimer); demoTimer = null; } }
+
   function desconectar() {
+    pararDemo();
     try { if (device && device.gatt.connected) device.gatt.disconnect(); } catch (e) { /* nada */ }
     device = null;
     if (d) d.conectado = false;
@@ -152,5 +213,5 @@ const PM5 = (() => {
   const estado = () => d;
   const reiniciar = () => { d = nuevoEstado(); };
 
-  return { soportado, esIOS, conectar, desconectar, escuchar, aSeries, estado, reiniciar, _procesar: procesar };
+  return { soportado, esIOS, conectar, desconectar, demo, escuchar, aSeries, estado, reiniciar, _procesar: procesar };
 })();
