@@ -354,7 +354,7 @@ const Athlete = (() => {
       const deTrip = f.tipo === 'agua' ? Logic.anotadoPorTripulacion(f.entrenoId, yo().id) : null;
       main.innerHTML = cabFlow(esc(f.titulo), U.cuando(f.fecha).toUpperCase()) + `
         <div class="small muted">${f.plan.length} serie${f.plan.length !== 1 ? 's' : ''} · anotás ${(f.anota || []).map((a) => Logic.ANOTA[a]).join(', ')}</div>
-        ${deTrip ? `<div class="card mt" style="border-color:rgba(61,214,208,.45);background:rgba(61,214,208,.06)"><div class="row gap"><span class="cyan">${ICON.boat}</span><div class="grow"><b>${esc(Logic.nombreDep(deTrip.deportistaId))} ya anotó este trabajo</b><div class="xs muted">${esc(Logic.boteTxt(deTrip))} · ${U.fmtMetros(deTrip.metros)} m · ${U.fmtTiempo(deTrip.parcial)} /500</div></div></div>
+        ${deTrip ? `<div class="card mt" style="border-color:rgba(61,214,208,.45);background:rgba(61,214,208,.06)"><div class="row gap"><span class="cyan">${ICON.boat}</span><div class="grow"><b>${esc(Logic.nombreDep(deTrip.deportistaId))} ya anotó este trabajo</b><div class="xs muted">${esc(Logic.boteTxt(deTrip))} · ${U.fmtM(deTrip.metros)} · ${U.fmtTiempo(deTrip.parcial)} /500</div></div></div>
           <button class="btn primary block mt-s" data-trip="${deTrip.id}">Usar sus series</button><div class="xs muted mt-s">Vas a poder revisarlas y agregar tu pulso.</div></div>` : ''}
         <div class="photo-zone mt">
           <div class="ic">${ICON.camera}</div><b>Con foto (recomendado)</b>
@@ -397,7 +397,7 @@ const Athlete = (() => {
             <input class="input sm-in" name="spm" inputmode="numeric" value="${s.spm ?? ''}" placeholder="spm">
             <input class="input sm-in" name="ppm" inputmode="numeric" value="${s.ppm ?? ''}" placeholder="ppm">
           </div></div>`).join('')}</div>
-        <div class="card mt row between"><span class="small muted">Total</span><span class="mono" data-tot>${U.fmtMetros(res.metros)} m · ${U.fmtTiempo(res.parcial)} /500</span></div>
+        <div class="card mt row between"><span class="small muted">Total</span><span class="mono" data-tot>${U.fmtM(res.metros)} · ${U.fmtTiempo(res.parcial)} /500</span></div>
         ${f.plan.length && f.plan.length !== f.series.length ? `<div class="small amber mt">El plan tenía ${f.plan.length} series y la foto ${f.series.length}. Revisá que esté bien.</div>` : ''}
         <div class="sticky-foot"><button class="btn primary block lg upper" data-ok>Todo bien ›</button></div>`;
       bindCab(main, host);
@@ -409,7 +409,7 @@ const Athlete = (() => {
           return s;
         });
         const r = Logic.armarResultado({ series: f.series.filter((s) => s.metros || s.tiempo) });
-        $('[data-tot]', main).textContent = `${U.fmtMetros(r.metros)} m · ${U.fmtTiempo(r.parcial)} /500`;
+        $('[data-tot]', main).textContent = `${U.fmtM(r.metros)} · ${U.fmtTiempo(r.parcial)} /500`;
         if (!f.entrenoId) f.titulo = $('[data-titulo]', main).value;
       };
       main.addEventListener('input', leer);
@@ -639,7 +639,7 @@ const Athlete = (() => {
       set('largo', x.largoPalada ? x.largoPalada.toFixed(2) + ' m' : '—');
       set('ratio', x.tiempoDrive && x.tiempoRecup ? `1 : ${(x.tiempoRecup / x.tiempoDrive).toFixed(1)}` : '—');
       set('drag', x.drag ?? '—');
-      set('proy', x.proyectadoMetros ? `${U.fmtMetros(x.proyectadoMetros)} m` : x.proyectadoTiempo ? fmtT(x.proyectadoTiempo) : '—');
+      set('proy', x.proyectadoMetros ? `${U.fmtM(x.proyectadoMetros)}` : x.proyectadoTiempo ? fmtT(x.proyectadoTiempo) : '—');
       if (plan.length) {
         // Serie actual: la siguiente a las que ya cerró el monitor
         const hechas = x.porIntervalos ? ps0.length : (x.estado >= 10 ? 1 : 0);
@@ -675,7 +675,7 @@ const Athlete = (() => {
       if (!series.length) { U.toast('Todavía no hay datos para anotar.', 'error'); return; }
       PM5.desconectar(); soltarPantalla();
       f.series = series; f.fuente = 'ergo'; f.fotos = [];
-      if (!f.entrenoId) { f.tipo = 'ergo'; f.titulo = series.length > 1 ? `${series.length} × ${U.fmtMetros(series[0].metros)} m` : `${U.fmtMetros(series[0].metros)} m`; }
+      if (!f.entrenoId) { f.tipo = 'ergo'; f.titulo = series.length > 1 ? `${series.length} × ${U.fmtM(series[0].metros)}` : `${U.fmtM(series[0].metros)}`; }
       f.paso = 'revisar';
       pintarFlow(host);
     };
@@ -814,8 +814,8 @@ const Athlete = (() => {
           <div class="eyebrow mb-s">${conParcial ? 'Ordenado por parcial /500' : 'Ordenado por metros'}</div>
           ${rs.map((r, i) => {
             const d = DB.get('deportistas', r.deportistaId) || { id: r.deportistaId, nombre: '—' };
-            const sub = [r.metros ? U.fmtMetros(r.metros) + ' m' : '', r.tiempo ? U.fmtTiempo(r.tiempo) : '', r.vatios ? r.vatios + ' W' : '', r.spm ? r.spm + ' spm' : ''].filter(Boolean).join(' · ');
-            return filaRank(i, d, me, conParcial ? (r.parcial ? U.fmtTiempo(r.parcial) : '—') : (r.metros ? U.fmtMetros(r.metros) + ' m' : '—'), sub, false);
+            const sub = [r.metros ? U.fmtM(r.metros) : '', r.tiempo ? U.fmtTiempo(r.tiempo) : '', r.vatios ? r.vatios + ' W' : '', r.spm ? r.spm + ' spm' : ''].filter(Boolean).join(' · ');
+            return filaRank(i, d, me, conParcial ? (r.parcial ? U.fmtTiempo(r.parcial) : '—') : (r.metros ? U.fmtM(r.metros) : '—'), sub, false);
           }).join('')}`;
       }
     } else if (st.tbModo === 'semana') {

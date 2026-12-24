@@ -94,6 +94,8 @@ const U = (() => {
   function parcialDeVatios(w) { if (!w) return null; return 500 * Math.cbrt(2.8 / w); }
   function parcialDe(metros, seg) { if (!metros || !seg) return null; return (seg / metros) * 500; }
   function fmtMetros(m) { if (m === null || m === undefined) return '—'; return m >= 10000 ? `${Math.round(m / 1000)} k` : `${Math.round(m).toLocaleString('es-AR')}`; }
+  // Metros con su unidad: "4.000 m" o "14 km" (evita "14 k m")
+  function fmtM(m) { const t = fmtMetros(m); return t === '—' ? t : t.endsWith(' k') ? t + 'm' : t + ' m'; }
   function fmtKm(m) { if (!m) return '0 k'; return m >= 1000 ? `${(m / 1000).toFixed(m >= 100000 ? 0 : 1).replace('.0', '')} k` : `${m} m`; }
 
   /* ---------- Descripción de entrenos ---------- */
@@ -241,7 +243,7 @@ const U = (() => {
     $, $$, esc, uid, pad, iso, parse, hoy, addDias, lunes, semanaDe, diaSemana, numSemana, difDias,
     fechaLarga, fechaCorta, fechaMedia, rangoSemana, mesTitulo, cuando,
     DIAS, DIAS_CORTO, DIAS_3, MESES, MESES_CORTO,
-    parseTiempo, fmtTiempo, fmtDuracion, vatiosDeParcial, parcialDeVatios, parcialDe, fmtMetros, fmtKm,
+    parseTiempo, fmtTiempo, fmtDuracion, vatiosDeParcial, parcialDeVatios, parcialDe, fmtMetros, fmtM, fmtKm,
     descBloques, metrosEstimados, seriesPlanas,
     on, iniciales, toast, modal, confirmar, formData, descargarCSV, imprimir, promedio,
   };

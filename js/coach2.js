@@ -1005,6 +1005,38 @@
      Rankings: el entrenador los crea y decide cuáles ven los deportistas
      ============================================================ */
   const medalla = (i) => ['🥇', '🥈', '🥉'][i] || String(i + 1);
+  // La misma tabla "Por entreno" que ven los deportistas, para el entrenador (todos los equipos)
+  function tablaEntrenoHTML() {
+    const hoy = U.hoy();
+    const eqs = Logic.equipos();
+    if (st.tbEq && !eqs.find((q) => q.id === st.tbEq)) st.tbEq = '';
+    const ents = DB.where('entrenos', (e) => e.fecha <= hoy && (!st.tbEq || Logic.entrenoDeEquipo(e, st.tbEq)))
+      .filter((e) => DB.where('resultados', (r) => r.entrenoId === e.id).length)
+      .sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.hora || '').localeCompare(a.hora || '')).slice(0, 60);
+    if (!ents.find((e) => e.id === st.tbEnt)) st.tbEnt = (ents[0] || {}).id || '';
+    const e = DB.get('entrenos', st.tbEnt);
+    let lista = '<div class="small muted" style="padding:10px 0">Todavía nadie anotó un entreno' + (st.tbEq ? ' de este equipo' : '') + '.</div>';
+    let resumen = '';
+    if (e) {
+      const rs = DB.where('resultados', (r) => r.entrenoId === e.id);
+      const conParcial = rs.some((r) => r.parcial);
+      rs.sort((a, b) => (conParcial ? (a.parcial || 1e9) - (b.parcial || 1e9) : (b.metros || 0) - (a.metros || 0)));
+      const ra = Logic.anotaronEntreno(e);
+      const varios = Logic.equiposEntreno(e).length !== 1;
+      resumen = `<div class="row between gap wrap mb-s"><span class="eyebrow">${conParcial ? 'Ordenado por parcial /500' : 'Ordenado por metros'}</span><span class="xs muted">${ra.anot}/${ra.total} anotaron</span></div>`;
+      lista = rs.map((r, i) => {
+        const d = DB.get('deportistas', r.deportistaId) || { id: r.deportistaId, nombre: '—' };
+        const sub = [varios ? esc(Logic.nombresEquipos(d) || '') : '', r.metros ? U.fmtM(r.metros) : '', r.tiempo ? U.fmtTiempo(r.tiempo) : '', r.vatios ? r.vatios + ' W' : '', r.spm ? r.spm + ' spm' : '', r.ppm ? r.ppm + ' ppm' : ''].filter(Boolean).join(' · ');
+        const val = conParcial ? (r.parcial ? U.fmtTiempo(r.parcial) : '—') : (r.metros ? U.fmtM(r.metros) : '—');
+        return `<div class="rank click" data-tb-dep="${d.id}"><span class="pos">${medalla(i)}</span><span class="avatar">${U.iniciales(d.nombre)}</span><div class="grow" style="min-width:0"><b class="small ellipsis" style="display:block">${esc(d.nombre)}${r.incompleto ? ' <span class="tag amber">incompleto</span>' : ''}</b>${sub ? `<div class="xs muted ellipsis">${sub}</div>` : ''}</div><span class="mono v">${val}</span></div>`;
+      }).join('');
+    }
+    return `<div class="card mb">
+      <div class="row between gap wrap mb-s"><div><h3>Tabla de cada entreno</h3><div class="xs muted">Lo mismo que ven los deportistas en Tabla → Por entreno.</div></div>${e ? `<button class="btn sm" data-tb-abrir="${e.id}">Ver entreno</button>` : ''}</div>
+      ${eqs.length > 1 ? `<div class="pills sueltas mb-s"><button class="pill ${!st.tbEq ? 'on solid' : ''}" data-tb-eq="">Todos</button>${eqs.map((q) => `<button class="pill ${st.tbEq === q.id ? 'on solid' : ''}" data-tb-eq="${q.id}">${esc(q.nombre)}</button>`).join('')}</div>` : ''}
+      ${ents.length ? `<div class="field"><select class="input" data-tb-ent>${ents.map((x) => `<option value="${x.id}" ${x.id === st.tbEnt ? 'selected' : ''}>${U.fechaCorta(x.fecha)} · ${esc(x.titulo)}${eqs.length > 1 && !st.tbEq ? ' · ' + esc(Logic.equiposEntreno(x).map((id) => Logic.equipo(id)?.nombre).filter(Boolean).join(', ') || 'Todos') : ''}</option>`).join('')}</select></div>` : ''}
+      ${resumen}<div style="max-height:460px;overflow:auto">${lista}</div></div>`;
+  }
   V.rankings = (host) => {
     const main = vista(host);
     const cfg = Logic.rankingsConfig();
@@ -1027,10 +1059,15 @@
       <div class="page-head"><div><div class="eyebrow">${esc(DB.club.nombre)}</div><h1>Rankings</h1><div class="sub">Vos armás los rankings y decidís cuáles ven los deportistas en su pestaña Tabla.</div></div>
         <div class="row gap wrap"><button class="btn primary upper" data-nuevo>${ICON.plus} Nuevo ranking</button></div></div>
       <div class="card tight mb"><label class="row gap" style="cursor:pointer"><input type="checkbox" data-comparar ${cfg.compararEntrenos ? 'checked' : ''}><div class="grow"><b class="small">Comparar cada entreno</b><div class="xs muted">Los deportistas ven cómo les fue en cada entreno al lado de sus compañeros de equipo.</div></div></label></div>
+      ${tablaEntrenoHTML()}
       ${rks.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px">${rks.map(tarjeta).join('')}</div>`
         : `<div class="empty">Todavía no creaste rankings, así que los deportistas no ven ninguno.<div class="row gap center mt wrap"><button class="btn" data-sugeridos>Crear rankings sugeridos</button><button class="btn primary" data-nuevo>${ICON.plus} Nuevo ranking</button></div></div>`}`;
     const re = () => V.rankings(host);
     U.on(main, 'click', '[data-nuevo]', () => rankingModal(null, re));
+    U.on(main, 'click', '[data-tb-eq]', (e, b) => { st.tbEq = b.dataset.tbEq; st.tbEnt = ''; re(); });
+    U.on(main, 'click', '[data-tb-abrir]', (e, b) => Coach.entrenoModal(b.dataset.tbAbrir, re));
+    U.on(main, 'click', '[data-tb-dep]', (e, b) => { location.hash = '#/deportista/' + b.dataset.tbDep; });
+    { const sel = $('[data-tb-ent]', main); if (sel) sel.onchange = () => { st.tbEnt = sel.value; re(); }; }
     U.on(main, 'click', '[data-rk]', (e, b) => rankingModal(DB.get('rankings', b.dataset.rk), re));
     U.on(main, 'click', '[data-vis]', (e, b) => {
       const rk = DB.get('rankings', b.dataset.vis);
