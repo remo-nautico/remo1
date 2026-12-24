@@ -189,7 +189,7 @@ const Registro = (() => {
         const total = () => {
           const ss = leerSeries(el);
           const res = Logic.armarResultado({ series: ss, tipo: selTipo.value });
-          U.$('[data-total]', el).textContent = res.metros ? `${U.fmtMetros(res.metros)} m · ${U.fmtTiempo(res.tiempo)} · ${U.fmtTiempo(res.parcial)} /500${res.vatios ? ` · ${res.vatios} W` : ''}` : '';
+          U.$('[data-total]', el).textContent = res.metros ? `${U.fmtM(res.metros)} · ${U.fmtTiempo(res.tiempo)} · ${U.fmtTiempo(res.parcial)} /500${res.vatios ? ` · ${res.vatios} W` : ''}` : '';
           U.$$('tr', tb).forEach((tr) => {
             const m = Number(U.$('[name=metros]', tr).value), t = U.parseTiempo(U.$('[name=tiempo]', tr).value);
             U.$('.parc', tr).textContent = m && t ? U.fmtTiempo(U.parcialDe(m, t)) : '—';

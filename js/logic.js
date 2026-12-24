@@ -117,7 +117,7 @@ const Logic = (() => {
     const lista = rs.filter((r) => !r.incompleto && (porParcial ? r.parcial : r.metros))
       .sort((a, b) => (porParcial ? a.parcial - b.parcial : b.metros - a.metros))
       .slice(0, n)
-      .map((r) => ({ d: DB.get('deportistas', r.deportistaId) || { id: r.deportistaId, nombre: '—' }, r, v: porParcial ? `${U.fmtTiempo(r.parcial)} /500` : `${U.fmtMetros(r.metros)} m` }));
+      .map((r) => ({ d: DB.get('deportistas', r.deportistaId) || { id: r.deportistaId, nombre: '—' }, r, v: porParcial ? `${U.fmtTiempo(r.parcial)} /500` : `${U.fmtM(r.metros)}` }));
     return { lista, porParcial, total: rs.length };
   }
   // Cuántos del club anotaron el trabajo de un entreno
