@@ -292,6 +292,7 @@ const Athlete = (() => {
       if (sesiones.length > 1) U.toast(`La IA encontró ${sesiones.length} sesiones; se carga la primera.`);
     } catch (err) {
       console.error(err);
+      if (err.sinFuncion && await Gemini.pedirClave({ motivo: 'La lectura de fotos todavía no está configurada en el servidor del club.' })) return leerFotos(host, files);
       U.toast('No se pudo leer la foto: ' + err.message, 'error');
       flow.paso = flow.plan.length ? 'modo' : 'libre';
     }
@@ -892,6 +893,7 @@ const Athlete = (() => {
         <a class="list-item click" href="#/perfil/barcos" style="color:var(--text)">${ICON.boat}<span class="grow">Barcos del club</span><span class="dim">${ICON.right}</span></a>
         <div class="list-item click" data-inc>${ICON.alert}<span class="grow">Reportar una incidencia</span><span class="dim">${ICON.right}</span></div>
         <a class="list-item click" href="#/perfil/calculadora" style="color:var(--text)">${ICON.calc}<span class="grow">Calculadora de parcial y vatios</span><span class="dim">${ICON.right}</span></a>
+        ${Gemini.tieneClave() ? `<div class="list-item click" data-clave-ia>${ICON.sparkle}<span class="grow">Clave temporal de Gemini<div class="xs muted">Guardada solo en este celular</div></span><span class="dim">${ICON.right}</span></div>` : ''}
       </div>
       <div class="eyebrow mt-l mb-s">Mis datos personales</div>
       <form class="card" data-f><div class="form-grid">
@@ -908,6 +910,7 @@ const Athlete = (() => {
       U.toast('Guardado', 'ok');
     };
     U.on(main, 'click', '[data-inc]', () => Coach.incidenciaModal({}, null));
+    U.on(main, 'click', '[data-clave-ia]', async () => { await Gemini.pedirClave(); vPerfil(host); });
     U.on(main, 'click', '[data-logout]', () => App.logout());
     Metas.bindObjetivos(main, me, () => vPerfil(host));
   }
