@@ -1032,7 +1032,7 @@
       }).join('');
     }
     return `<div class="card mb">
-      <div class="row between gap wrap mb-s"><div><h3>Tabla de cada entreno</h3><div class="xs muted">Lo mismo que ven los deportistas en Tabla → Por entreno.</div></div>${e ? `<button class="btn sm" data-tb-abrir="${e.id}">Ver entreno</button>` : ''}</div>
+      <div class="row between gap wrap mb-s"><div><h3>Tabla de cada entreno</h3><div class="xs muted">Elegí cualquier entreno. Los deportistas ven solo la del último.</div></div>${e ? `<button class="btn sm" data-tb-abrir="${e.id}">Ver entreno</button>` : ''}</div>
       ${eqs.length > 1 ? `<div class="pills sueltas mb-s"><button class="pill ${!st.tbEq ? 'on solid' : ''}" data-tb-eq="">Todos</button>${eqs.map((q) => `<button class="pill ${st.tbEq === q.id ? 'on solid' : ''}" data-tb-eq="${q.id}">${esc(q.nombre)}</button>`).join('')}</div>` : ''}
       ${ents.length ? `<div class="field"><select class="input" data-tb-ent>${ents.map((x) => `<option value="${x.id}" ${x.id === st.tbEnt ? 'selected' : ''}>${U.fechaCorta(x.fecha)} · ${esc(x.titulo)}${eqs.length > 1 && !st.tbEq ? ' · ' + esc(Logic.equiposEntreno(x).map((id) => Logic.equipo(id)?.nombre).filter(Boolean).join(', ') || 'Todos') : ''}</option>`).join('')}</select></div>` : ''}
       ${resumen}<div style="max-height:460px;overflow:auto">${lista}</div></div>`;
@@ -1046,22 +1046,21 @@
       const filas = Logic.tablaRanking(rk);
       return `<div class="card">
         <div class="row between top gap"><div style="min-width:0"><h3 class="ellipsis">${esc(rk.nombre)}</h3><div class="xs muted">${esc(Logic.descRanking(rk))}</div></div>
-          ${rk.visible ? '<span class="tag green">Visible</span>' : '<span class="tag">Oculto</span>'}</div>
+          </div>
         <div class="mt-s" style="max-height:330px;overflow:auto">${filas.map((x, i) => `<div class="rank"><span class="pos">${medalla(i)}</span><div class="grow" style="min-width:0"><b class="small ellipsis" style="display:block">${esc(x.d.nombre)}</b>${rk.equipoId ? '' : `<div class="xs muted">${esc(Logic.nombresEquipos(x.d))}</div>`}</div><span class="mono small v">${met.fmt(x.v)}</span></div>`).join('') || '<div class="small muted" style="padding:10px 0">Todavía nadie tiene datos en este período.</div>'}</div>
         <div class="row gap mt">
-          <button class="btn sm ${rk.visible ? '' : 'primary'}" data-vis="${rk.id}">${rk.visible ? 'Ocultar a los deportistas' : 'Publicar'}</button>
           <span class="grow"></span>
           <button class="btn sm" data-rk="${rk.id}">${ICON.edit} Editar</button>
         </div>
       </div>`;
     };
     main.innerHTML = `
-      <div class="page-head"><div><div class="eyebrow">${esc(DB.club.nombre)}</div><h1>Rankings</h1><div class="sub">Vos armás los rankings y decidís cuáles ven los deportistas en su pestaña Tabla.</div></div>
+      <div class="page-head"><div><div class="eyebrow">${esc(DB.club.nombre)}</div><h1>Rankings</h1><div class="sub">Los rankings de acá son para vos. Los deportistas, en su pestaña Tabla, ven solo los parciales del último entreno.</div></div>
         <div class="row gap wrap"><button class="btn primary upper" data-nuevo>${ICON.plus} Nuevo ranking</button></div></div>
-      <div class="card tight mb"><label class="row gap" style="cursor:pointer"><input type="checkbox" data-comparar ${cfg.compararEntrenos ? 'checked' : ''}><div class="grow"><b class="small">Comparar cada entreno</b><div class="xs muted">Los deportistas ven cómo les fue en cada entreno al lado de sus compañeros de equipo.</div></div></label></div>
+      <div class="card tight mb"><label class="row gap" style="cursor:pointer"><input type="checkbox" data-comparar ${cfg.compararEntrenos ? 'checked' : ''}><div class="grow"><b class="small">Tabla del último entreno</b><div class="xs muted">Los deportistas ven el ranking de parciales /500 del último entreno de su equipo, chicas y chicos por separado.</div></div></label></div>
       ${tablaEntrenoHTML()}
       ${rks.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px">${rks.map(tarjeta).join('')}</div>`
-        : `<div class="empty">Todavía no creaste rankings, así que los deportistas no ven ninguno.<div class="row gap center mt wrap"><button class="btn" data-sugeridos>Crear rankings sugeridos</button><button class="btn primary" data-nuevo>${ICON.plus} Nuevo ranking</button></div></div>`}`;
+        : `<div class="empty">Todavía no creaste rankings.<div class="row gap center mt wrap"><button class="btn" data-sugeridos>Crear rankings sugeridos</button><button class="btn primary" data-nuevo>${ICON.plus} Nuevo ranking</button></div></div>`}`;
     const re = () => V.rankings(host);
     U.on(main, 'click', '[data-nuevo]', () => rankingModal(null, re));
     U.on(main, 'click', '[data-tb-eq]', (e, b) => { st.tbEq = b.dataset.tbEq; st.tbEnt = ''; re(); });
@@ -1075,7 +1074,7 @@
       U.toast(rk.visible ? 'Ranking oculto' : 'Ranking publicado: ya lo ven los deportistas', rk.visible ? undefined : 'ok');
       re();
     });
-    $('[data-comparar]', main).onchange = (e) => { DB.put('rankings', { ...cfg, compararEntrenos: e.target.checked }); U.toast(e.target.checked ? 'Pueden comparar cada entreno' : 'Comparar entrenos desactivado'); };
+    $('[data-comparar]', main).onchange = (e) => { DB.put('rankings', { ...cfg, compararEntrenos: e.target.checked }); U.toast(e.target.checked ? 'Los deportistas ven la tabla del último entreno' : 'Tabla desactivada para los deportistas'); };
     U.on(main, 'click', '[data-sugeridos]', () => {
       [['Metros del mes', 'metros', 'mes'], ['Mejor /500 de la temporada', 'parcial', 'temp']]
         .forEach(([nombre, metrica, periodo], i) => DB.put('rankings', { nombre, metrica, periodo, equipoId: '', visible: false, orden: i + 1 }));

@@ -56,7 +56,22 @@ const Athlete = (() => {
     const proxEv = Logic.eventosDe(eqF).filter((x) => (x.fechaFin || x.fecha) >= hoy).slice(0, 2);
     const esEstaSemana = sem.includes(hoy);
 
-    const res = e ? Logic.resultadoDe(e.id, me.id) : null;
+    // El próximo entreno después de hoy (aunque sea de la semana que viene)
+    let prox = null;
+    for (let k = 1; k <= 30 && !prox; k++) prox = Logic.entrenosDia(U.addDias(hoy, k), eqF)[0] || null;
+    const tarjeta = (e, etiqueta, extra = '') => {
+      const res = Logic.resultadoDe(e.id, me.id);
+      return `<div class="work-card ${extra}" data-detalle="${e.id}" style="cursor:pointer">
+          <div class="row between"><span class="eyebrow">${etiqueta}${e.hora ? ` · <span class="mono cyan" style="font-size:15px">${esc(e.hora)}${e.horaFin ? '–' + esc(e.horaFin) : ''}</span>` : ''}</span><span class="tag">${(Logic.TIPOS[e.tipo] || {}).corto || ''}</span></div>
+          <div class="row between"><div class="t">${esc(e.titulo)}</div>${e.bloques && e.bloques.length ? `<span class="mono small muted">${U.fmtM(U.metrosEstimados(e.bloques))}</span>` : ''}</div>
+          ${(() => { const mb = Logic.miBote(e, me.id); return mb ? `<div class="card tight mt-s" style="background:rgba(61,214,208,.08);border-color:rgba(61,214,208,.35)"><div class="small">${ICON.boat} Vas en <b>${esc(mb.barco.nombre)}</b> <span class="xs muted">${esc(mb.barco.clase)}${mb.sinBote ? ' · bote a confirmar' : ''}</span> · <b>${esc(mb.asiento)}</b></div>${mb.companeros.length ? `<div class="xs muted mt-s">Con ${esc(mb.companeros.join(', '))}</div>` : ''}</div>` : Logic.botesDe(e).length ? `<div class="small mt-s">${ICON.boat} Botes: <b>${esc(Logic.botesTxt(e))}</b>${e.tipo === 'agua' ? ' <span class="xs muted">· todavía no te asignaron bote</span>' : ''}</div>` : ''; })()}
+          ${e.bloques && (e.bloques.length > 1 || (e.bloques[0] && e.bloques[0].reps > 1)) && U.descBloques(e.bloques) !== e.titulo ? `<div class="small mt-s">${esc(U.descBloques(e.bloques))}</div>` : ''}
+          ${e.notas ? `<div class="small muted mt-s">${esc(e.notas)}</div>` : ''}
+          <div class="xs cyan mt-s">Tocá para ver el entreno completo ›</div>
+          ${res ? `<div class="row gap mt" style="border-top:1px solid var(--line);padding-top:10px"><span class="green">${ICON.check}</span><span class="small grow">Anotado · <b class="mono">${U.fmtTiempo(res.parcial)}</b> /500</span><span class="small green" data-go="#/ergo/${e.id}">Ver ›</span></div>`
+          : e.anota && e.anota.length && e.fecha <= hoy ? `<button class="btn primary block upper mt" data-go="#/ergo/${e.id}">${ICON.plus} Anotar resultados</button>` : e.anota && e.anota.length ? '<div class="xs muted mt-s">Ese día vas a anotar tus datos acá.</div>' : ''}
+        </div>`;
+    };
     main.innerHTML = `
       <div class="row between"><div class="eyebrow">${esc(Logic.nombresEquipos(me) || DB.club.nombre)}</div>${Metas.rachaHTML(me.id)}</div>
       <div class="sem-nav mt-s"><button class="icon-btn" data-sem="-1" aria-label="Semana anterior">${ICON.left}</button>
@@ -69,15 +84,10 @@ const Athlete = (() => {
       }).join('')}</div>
       <div class="row gap-l xs muted mt-s"><span>— Entreno</span><span class="amber">— Test</span><span class="red">■ Competición</span></div>
       <div class="col gap mt">
-        ${e ? `<div class="work-card" data-detalle="${e.id}" style="cursor:pointer">
-          <div class="row between"><span class="eyebrow">${st.dia === hoy ? 'Hoy' : `${U.DIAS[U.diaSemana(e.fecha)]} ${U.parse(e.fecha).getDate()}`}${e.hora ? ` · <span class="mono cyan" style="font-size:15px">${esc(e.hora)}${e.horaFin ? '–' + esc(e.horaFin) : ''}</span>` : ''}</span><span class="tag">${(Logic.TIPOS[e.tipo] || {}).corto || ''}</span></div>
-          <div class="row between"><div class="t">${esc(e.titulo)}</div>${e.bloques && e.bloques.length ? `<span class="mono small muted">${U.fmtMetros(U.metrosEstimados(e.bloques))} m</span>` : ''}</div>
-          ${(() => { const mb = Logic.miBote(e, me.id); return mb ? `<div class="card tight mt-s" style="background:rgba(61,214,208,.08);border-color:rgba(61,214,208,.35)"><div class="small">${ICON.boat} Vas en <b>${esc(mb.barco.nombre)}</b> <span class="xs muted">${esc(mb.barco.clase)}${mb.sinBote ? ' · bote a confirmar' : ''}</span> · <b>${esc(mb.asiento)}</b></div>${mb.companeros.length ? `<div class="xs muted mt-s">Con ${esc(mb.companeros.join(', '))}</div>` : ''}</div>` : Logic.botesDe(e).length ? `<div class="small mt-s">${ICON.boat} Botes: <b>${esc(Logic.botesTxt(e))}</b>${e.tipo === 'agua' ? ' <span class="xs muted">· todavía no te asignaron bote</span>' : ''}</div>` : ''; })()}
-          ${e.notas ? `<div class="small muted mt-s">${esc(e.notas)}</div>` : ''}
-          <div class="xs cyan mt-s">Tocá para ver el entreno completo ›</div>
-          ${res ? `<div class="row gap mt" style="border-top:1px solid var(--line);padding-top:10px"><span class="green">${ICON.check}</span><span class="small grow">Anotado · <b class="mono">${U.fmtTiempo(res.parcial)}</b> /500</span><span class="small green" data-go="#/ergo/${e.id}">Ver ›</span></div>`
-          : e.anota && e.anota.length && e.fecha <= hoy ? `<button class="btn primary block upper mt" data-go="#/ergo/${e.id}">${ICON.plus} Anotar resultados</button>` : e.anota && e.anota.length ? '<div class="xs muted mt-s">Ese día vas a anotar tus datos acá.</div>' : ''}
-        </div>` : `<div class="empty small">${U.DIAS[U.diaSemana(st.dia)]}: sin entreno programado.</div>`}
+        ${st.dia === hoy ? `
+          ${e ? tarjeta(e, 'Hoy') : ''}
+          ${prox ? `${e ? '' : '<div class="small muted">Hoy no tenés entreno.</div>'}${tarjeta(prox, `Próximo entreno · ${prox.fecha === U.addDias(hoy, 1) ? 'mañana' : U.DIAS[U.diaSemana(prox.fecha)].toLowerCase() + ' ' + U.parse(prox.fecha).getDate()}`, 'prox')}` : e ? '' : '<div class="empty small">No hay entrenos programados por ahora.</div>'}`
+        : e ? tarjeta(e, `${U.DIAS[U.diaSemana(e.fecha)]} ${U.parse(e.fecha).getDate()}`) : `<div class="empty small">${U.DIAS[U.diaSemana(st.dia)]}: sin entreno programado.</div>`}
         ${ents.length > 1 ? ents.slice(1).map((x) => `<div class="card tight click" data-detalle="${x.id}"><b>${esc(x.titulo)}</b> <span class="xs muted">${esc(x.hora)} · ${esc(Logic.eqDeEntreno(x).nombre)}</span></div>`).join('') : ''}
       </div>
       ${proxEv.length ? `<div class="eyebrow mt-l mb-s">Próximos</div>${proxEv.map(evRow).join('')}` : ''}`;
@@ -111,12 +121,12 @@ const Athlete = (() => {
         ${e.esTest ? '<span class="tag amber">Test</span>' : ''}
       </div>
       ${bloques.length ? seccion('Plan', `<div class="card tight">${bloques.map((b, i) => `<div class="row gap" style="padding:6px 0;${i ? 'border-top:1px solid var(--line)' : ''}"><span class="mono xs muted" style="width:18px">${i + 1}</span><b class="grow">${esc(U.descBloques([b]))}</b>${b.reps > 1 ? `<span class="xs muted">${b.reps} series</span>` : ''}</div>`).join('')}
-        <div class="row gap wrap xs muted mt-s" style="border-top:1px solid var(--line);padding-top:8px"><span>Total ~<b class="mono">${U.fmtMetros(U.metrosEstimados(bloques))} m</b></span>${durMin && bloques.every((x) => x.tipo === 'tiempo') ? `<span>Duración con pausas ~<b class="mono">${esc(U.fmtDuracion(durMin))}</b></span>` : ''}</div></div>`) : ''}
+        <div class="row gap wrap xs muted mt-s" style="border-top:1px solid var(--line);padding-top:8px"><span>Total ~<b class="mono">${U.fmtM(U.metrosEstimados(bloques))}</b></span>${durMin && bloques.every((x) => x.tipo === 'tiempo') ? `<span>Duración con pausas ~<b class="mono">${esc(U.fmtDuracion(durMin))}</b></span>` : ''}</div></div>`) : ''}
       ${e.notas ? seccion('Notas del entrenador', `<div class="card tight small" style="white-space:pre-wrap">${esc(e.notas)}</div>`) : ''}
       ${e.anota && e.anota.length ? seccion('Qué anotás', `<div class="row gap-s wrap">${e.anota.map((k) => `<span class="tag">${esc(Logic.ANOTA[k] || k)}</span>`).join('')}${e.conComentario ? '<span class="tag">comentario</span>' : ''}</div>`) : ''}
       ${e.tipo === 'agua' ? seccion('Botes', `${mb ? `<div class="card tight mb-s" style="background:rgba(61,214,208,.08);border-color:rgba(61,214,208,.35)"><div class="small">${ICON.boat} Vas en <b>${esc(mb.barco.nombre)}</b> <span class="xs muted">${esc(mb.barco.clase)}${mb.sinBote ? ' · bote a confirmar' : ''}</span> · <b>${esc(mb.asiento)}</b></div></div>` : '<div class="small muted mb-s">Todavía no te asignaron bote.</div>'}
         ${botes.length ? `<div class="grid2" style="gap:8px">${botes.map((x) => `<div class="card tight"><b class="small">${esc(x.barco ? x.barco.nombre : x.nombre)} <span class="xs muted">${esc(x.clase)}</span></b><div class="xs mt-s">${x.asientos.map((d, i) => `<div><span class="muted">${Logic.nombreAsiento(x.clase, i)}:</span> ${d ? `<span class="${d === me.id ? 'cyan' : ''}">${esc(Logic.nombreDep(d))}${d === me.id ? ' (vos)' : ''}</span>` : '<span class="dim">vacío</span>'}</div>`).join('')}</div></div>`).join('')}</div>` : ''}`) : ''}
-      ${res ? seccion('Tu resultado', `<div class="card tight row gap wrap"><span class="green">${ICON.check}</span>${res.metros ? `<span class="small"><b class="mono">${U.fmtMetros(res.metros)}</b> m</span>` : ''}${res.tiempo ? `<span class="small"><b class="mono">${esc(U.fmtDuracion(res.tiempo))}</b></span>` : ''}${res.parcial ? `<span class="small"><b class="mono">${U.fmtTiempo(res.parcial)}</b> /500</span>` : ''}</div>`) : ''}
+      ${res ? seccion('Tu resultado', `<div class="card tight row gap wrap"><span class="green">${ICON.check}</span>${res.metros ? `<span class="small"><b class="mono">${U.fmtM(res.metros)}</b></span>` : ''}${res.tiempo ? `<span class="small"><b class="mono">${esc(U.fmtDuracion(res.tiempo))}</b></span>` : ''}${res.parcial ? `<span class="small"><b class="mono">${U.fmtTiempo(res.parcial)}</b> /500</span>` : ''}</div>`) : ''}
       <div class="row gap end mt">
         <button type="button" class="btn ghost" data-close>Cerrar</button>
         ${res ? `<button type="button" class="btn" data-ir="#/ergo/${e.id}">Ver mi resultado</button>` : e.anota && e.anota.length && e.fecha <= hoy ? `<button type="button" class="btn primary" data-ir="#/ergo/${e.id}">${ICON.plus} Anotar resultados</button>` : ''}
@@ -806,76 +816,47 @@ const Athlete = (() => {
 
   /* ---------------- Tabla: comparar con los demás ---------------- */
   const medalla = (i) => ['🥇', '🥈', '🥉'][i] || String(i + 1);
-  function filaRank(i, d, me, valor, sub, conEquipo) {
-    return `<div class="rank ${d.id === me.id ? 'yo' : ''}"><span class="pos">${medalla(i)}</span><span class="avatar">${U.iniciales(d.nombre)}</span>
-      <div class="grow" style="min-width:0"><b class="ellipsis" style="display:block">${esc(d.nombre)}${d.id === me.id ? ' <span class="tag cyan">Vos</span>' : ''}</b>${sub || conEquipo ? `<div class="xs muted ellipsis">${conEquipo ? esc(Logic.nombresEquipos(d) || 'Sin equipo') : ''}${sub && conEquipo ? ' · ' : ''}${sub || ''}</div>` : ''}</div>
-      <div class="mono v">${valor}</div></div>`;
-  }
   function vTabla(host) {
     const main = vista(host);
     const me = yo();
     const hoy = U.hoy();
-    // Lo que se ve acá lo decide el entrenador (página Rankings)
-    const comparar = Logic.rankingsConfig().compararEntrenos;
-    const rks = Logic.rankingsLista().filter((r) => r.visible && true);
-    const modos = [comparar && ['entreno', 'Por entreno'], comparar && ['semana', 'Semana'], rks.length && ['ranking', 'Ranking']].filter(Boolean);
-    if (!modos.find(([k]) => k === st.tbModo)) st.tbModo = modos.length ? modos[0][0] : '';
-    let cuerpo = '';
-    if (st.tbModo === 'entreno') {
-      // Entrenos de mi equipo que ya tienen resultados anotados
-      const ents = DB.where('entrenos', (e) => e.fecha <= hoy && Logic.entrenoDeEquipo(e, misEquipos(me)))
-        .filter((e) => DB.where('resultados', (r) => r.entrenoId === e.id).length)
-        .sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.hora || '').localeCompare(a.hora || '')).slice(0, 40);
-      if (!ents.find((e) => e.id === st.tbEnt)) st.tbEnt = (ents.find((e) => Logic.resultadoDe(e.id, me.id)) || ents[0] || {}).id || '';
-      const e = DB.get('entrenos', st.tbEnt);
-      if (!e) cuerpo = '<div class="empty">Todavía nadie de tu equipo anotó un entreno. Cuando anoten, vas a poder comparar acá.</div>';
-      else {
-        const rs = DB.where('resultados', (r) => r.entrenoId === e.id);
-        const conParcial = rs.some((r) => r.parcial);
-        rs.sort((a, b) => (conParcial ? (a.parcial || 1e9) - (b.parcial || 1e9) : (b.metros || 0) - (a.metros || 0)));
-        const mio = rs.findIndex((r) => r.deportistaId === me.id);
-        const primero = rs[0];
-        const dif = mio > 0 && conParcial && rs[mio].parcial && primero.parcial ? rs[mio].parcial - primero.parcial : null;
-        cuerpo = `<div class="field"><select class="input" data-ent>${ents.map((x) => `<option value="${x.id}" ${x.id === e.id ? 'selected' : ''}>${U.fechaCorta(x.fecha)} · ${esc(x.titulo)}${Logic.resultadoDe(x.id, me.id) ? '' : ' (no anotaste)'}</option>`).join('')}</select></div>
-          <div class="card tight mb">${mio >= 0 ? `<div class="row gap"><span class="big-num" style="font-size:30px">${mio + 1}º</span><div class="grow small">de ${rs.length} que anotaron${dif !== null ? `<div class="xs muted">a <b class="mono">${dif.toFixed(1)} s</b> /500 del primero</div>` : mio === 0 ? '<div class="xs green">¡Sos el mejor de este entreno!</div>' : ''}</div></div>` : `<div class="small muted">No anotaste este entreno. ${rs.length} ${rs.length === 1 ? 'compañero lo anotó' : 'compañeros lo anotaron'}.</div>`}</div>
-          <div class="eyebrow mb-s">${conParcial ? 'Ordenado por parcial /500' : 'Ordenado por metros'}</div>
-          ${rs.map((r, i) => {
-            const d = DB.get('deportistas', r.deportistaId) || { id: r.deportistaId, nombre: '—' };
-            const sub = [r.metros ? U.fmtM(r.metros) : '', r.tiempo ? U.fmtTiempo(r.tiempo) : '', r.vatios ? r.vatios + ' W' : '', r.spm ? r.spm + ' spm' : ''].filter(Boolean).join(' · ');
-            return filaRank(i, d, me, conParcial ? (r.parcial ? U.fmtTiempo(r.parcial) : '—') : (r.metros ? U.fmtM(r.metros) : '—'), sub, false);
-          }).join('')}`;
-      }
-    } else if (st.tbModo === 'semana') {
-      // Metros de esta semana (lunes a hoy) entre los compañeros de equipo
-      const l = U.lunes(hoy);
-      const filas = Logic.deportistasDe(misEquipos(me)).map((d) => {
-        const rs = Logic.resultadosDep(d.id).filter((r) => r.fecha >= l && r.fecha <= hoy);
-        return { d, m: rs.reduce((a, r) => a + (r.metros || 0), 0), n: rs.length };
-      }).filter((x) => x.n).sort((a, b) => b.m - a.m);
-      const mio = filas.findIndex((x) => x.d.id === me.id);
-      cuerpo = `<div class="xs muted mb">Metros desde el lunes ${U.parse(l).getDate()} entre tus compañeros de equipo.</div>
-        ${mio >= 0 ? `<div class="card tight mb"><div class="row gap"><span class="big-num" style="font-size:30px">${mio + 1}º</span><div class="grow small">de ${filas.length}<div class="xs muted">Llevás <b class="mono">${U.fmtKm(filas[mio].m)}</b> en ${filas[mio].n} ${filas[mio].n === 1 ? 'trabajo' : 'trabajos'}</div></div></div></div>` : '<div class="card tight mb small muted">Esta semana todavía no anotaste nada.</div>'}
-        ${filas.map((x, i) => filaRank(i, x.d, me, U.fmtKm(x.m), `${x.n} ${x.n === 1 ? 'trabajo' : 'trabajos'}`, false)).join('') || '<div class="empty small">Nadie anotó esta semana todavía.</div>'}`;
-    } else if (st.tbModo === 'ranking') {
-      if (!rks.find((r) => r.id === st.tbRk)) st.tbRk = rks[0].id;
-      const rk = rks.find((r) => r.id === st.tbRk);
-      const met = Logic.RANK_METRICAS[rk.metrica] || Logic.RANK_METRICAS.metros;
-      const filas = Logic.tablaRanking(rk);
-      const mio = filas.findIndex((x) => x.d.id === me.id);
-      cuerpo = `${rks.length > 1 ? `<div class="pills sueltas mb-s">${rks.map((r) => `<button class="pill ${r.id === rk.id ? 'on solid' : ''}" data-rk="${r.id}">${esc(r.nombre)}</button>`).join('')}</div>` : `<h2 class="mb-s">${esc(rk.nombre)}</h2>`}
-        <div class="xs muted mb">${esc(Logic.descRanking(rk))}</div>
-        ${mio >= 0 ? `<div class="card tight mb"><div class="row gap"><span class="big-num" style="font-size:30px">${mio + 1}º</span><div class="grow small">de ${filas.length}<div class="xs muted">Tu marca: <b class="mono">${met.fmt(filas[mio].v)}</b></div></div></div></div>` : '<div class="card tight mb small muted">Todavía no tenés datos en este ranking.</div>'}
-        ${filas.map((x, i) => filaRank(i, x.d, me, met.fmt(x.v), '', !rk.equipoId)).join('') || '<div class="empty small">Nadie tiene datos todavía.</div>'}`;
-    } else {
-      cuerpo = '<div class="empty">Tu entrenador todavía no publicó rankings. Cuando lo haga, los vas a ver acá.</div>';
+    const eqs = misEquipos(me);
+    // El último entreno de mi equipo que tiene parciales anotados
+    const ult = DB.where('entrenos', (e) => e.fecha <= hoy && (e.tipo === 'ergo' || e.tipo === 'agua') && Logic.entrenoDeEquipo(e, eqs))
+      .sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.hora || '').localeCompare(a.hora || ''))
+      .find((e) => DB.where('resultados', (r) => r.entrenoId === e.id && r.parcial).length);
+    let cuerpo;
+    if (!Logic.rankingsConfig().compararEntrenos) cuerpo = '<div class="empty">Tu entrenador desactivó la tabla por ahora.</div>';
+    else if (!ult) cuerpo = '<div class="empty">Cuando tu equipo anote un entreno de ergómetro o de agua, acá vas a ver la tabla de parciales.</div>';
+    else {
+      const rs = DB.where('resultados', (r) => r.entrenoId === ult.id && r.parcial && !r.incompleto)
+        .map((r) => ({ r, d: DB.get('deportistas', r.deportistaId) || { id: r.deportistaId, nombre: '—' } }))
+        .sort((a, b) => a.r.parcial - b.r.parcial);
+      const grupos = [['F', 'Chicas'], ['M', 'Chicos'], ['', 'Sin dato de sexo']]
+        .map(([k, t]) => ({ k, t, l: rs.filter((x) => (x.d.sexo || '') === k) }))
+        .filter((g) => g.l.length);
+      // Mi grupo primero
+      grupos.sort((a, b) => (b.k === (me.sexo || '') ? 1 : 0) - (a.k === (me.sexo || '') ? 1 : 0));
+      const fila = (x, i, l) => {
+        const yoMismo = x.d.id === me.id;
+        const dif = i ? x.r.parcial - l[0].r.parcial : 0;
+        const sub = [x.r.metros ? U.fmtM(x.r.metros) : '', x.r.tiempo ? U.fmtTiempo(x.r.tiempo) : '', x.r.spm ? Math.round(x.r.spm) + ' spm' : '', x.r.vatios ? x.r.vatios + ' W' : ''].filter(Boolean).join(' · ');
+        return `<div class="rank ${yoMismo ? 'yo' : ''}"><span class="pos">${medalla(i)}</span><span class="avatar">${U.iniciales(x.d.nombre)}</span>
+          <div class="grow" style="min-width:0"><b class="ellipsis" style="display:block">${esc(x.d.nombre)}${yoMismo ? ' <span class="tag cyan">Vos</span>' : ''}</b>${sub ? `<div class="xs muted ellipsis">${sub}</div>` : ''}</div>
+          <div style="text-align:right"><div class="mono v">${U.fmtTiempo(x.r.parcial)}</div>${i ? `<div class="xs mono muted">+${dif.toFixed(1)} s</div>` : '<div class="xs green">mejor</div>'}</div></div>`;
+      };
+      const mio = rs.find((x) => x.d.id === me.id);
+      const miGrupo = mio ? grupos.find((g) => g.l.includes(mio)) : null;
+      const pos = miGrupo ? miGrupo.l.indexOf(mio) : -1;
+      cuerpo = `<div class="card tight mb">
+          <div class="xs muted">${esc(U.cuando(ult.fecha))} · ${esc(U.fechaCorta(ult.fecha))}</div>
+          <h2 style="margin:2px 0">${esc(ult.titulo)}</h2>
+          ${mio ? `<div class="row gap mt-s"><span class="big-num" style="font-size:30px">${pos + 1}º</span><div class="grow small">${miGrupo.l.length === 1 ? (miGrupo.k === 'M' ? 'Único en anotar' : 'Única en anotar') : `de ${miGrupo.l.length} ${esc(miGrupo.t.toLowerCase())}`} · tu parcial <b class="mono">${U.fmtTiempo(mio.r.parcial)}</b>${pos > 0 ? `<div class="xs muted">a <b class="mono">${(mio.r.parcial - miGrupo.l[0].r.parcial).toFixed(1)} s</b> /500 del primero</div>` : miGrupo.l.length > 1 ? '<div class="xs green">¡Tenés el mejor parcial!</div>' : ''}</div></div>` : '<div class="small muted mt-s">No anotaste este entreno.</div>'}
+        </div>
+        <div class="xs muted mb">Ordenado por parcial /500 promedio: cuanto más bajo, más rápido.</div>
+        ${grupos.map((g) => `<div class="row between mt mb-s"><span class="eyebrow">${g.t}</span><span class="xs muted">${g.l.length}</span></div>${g.l.map((x, i) => fila(x, i, g.l)).join('')}`).join('')}`;
     }
-    main.innerHTML = `<div class="eyebrow">${esc(Logic.nombresEquipos(me))}</div><h1>Tabla</h1>
-      ${modos.length > 1 ? `<div class="seg mb" style="display:flex">${modos.map(([k, t]) => `<button style="flex:1" class="${st.tbModo === k ? 'on' : ''}" data-modo="${k}">${t}</button>`).join('')}</div>` : ''}
-      ${cuerpo}`;
-    U.on(main, 'click', '[data-modo]', (e, b) => { st.tbModo = b.dataset.modo; vTabla(host); });
-    U.on(main, 'click', '[data-rk]', (e, b) => { st.tbRk = b.dataset.rk; vTabla(host); });
-    const sel = $('[data-ent]', main);
-    if (sel) sel.onchange = () => { st.tbEnt = sel.value; vTabla(host); };
+    main.innerHTML = `<div class="eyebrow">${esc(Logic.nombresEquipos(me))}</div><h1>Tabla</h1><div class="small muted mb">Parciales del último entreno</div>${cuerpo}`;
   }
 
   /* ---------------- Perfil ---------------- */
@@ -910,16 +891,12 @@ const Athlete = (() => {
       <div class="row gap-l mt"><span class="avatar lg" style="width:60px;height:60px;font-size:20px">${U.iniciales(me.nombre)}</span><div><h2>${esc(me.nombre)}</h2><div class="small muted">${esc(Logic.nombresEquipos(me) || 'Sin equipo')} · ${esc(DB.club.nombre)}</div></div></div>
       <div class="grid3 mt"><div class="kpi"><div class="lbl" style="font-size:9.5px">Mejor /500</div><div class="v">${(() => { const m = Logic.mejores(me.id); return m.mejorParcial ? U.fmtTiempo(m.mejorParcial) : '—'; })()}</div></div><div class="kpi"><div class="lbl" style="font-size:9.5px">Sesiones</div><div class="v">${Logic.resultadosDep(me.id).length}</div></div><div class="kpi"><div class="lbl" style="font-size:9.5px">Metros total</div><div class="v">${U.fmtKm(total)}</div></div></div>
       ${Wrapped.bannerHTML(me.id) ? `<div class="mt">${Wrapped.bannerHTML(me.id)}</div>` : ''}
-      ${Metas.objetivosHTML(me)}
       ${Metas.logrosHTML(me.id)}
-      <div class="eyebrow mt-l mb-s">Club y ajustes</div>
+      <div class="eyebrow mt-l mb-s">Ajustes</div>
       <div class="card flush list">
         ${Metas.instalarHTML()}
         ${Metas.notifHTML()}
         ${App.temaHTML()}
-        <a class="list-item click" href="#/perfil/barcos" style="color:var(--text)">${ICON.boat}<span class="grow">Barcos del club</span><span class="dim">${ICON.right}</span></a>
-        <div class="list-item click" data-inc>${ICON.alert}<span class="grow">Reportar una incidencia</span><span class="dim">${ICON.right}</span></div>
-        <a class="list-item click" href="#/perfil/calculadora" style="color:var(--text)">${ICON.calc}<span class="grow">Calculadora de parcial y vatios</span><span class="dim">${ICON.right}</span></a>
       </div>
       <details class="plegable card mt-l"><summary><span class="grow">Mis datos personales</span><span class="xs muted">${[me.peso ? me.peso + ' kg' : '', me.altura ? me.altura + ' cm' : ''].filter(Boolean).join(' · ') || 'Completalos'}</span></summary>
       <form class="mt" data-f><div class="form-grid">
@@ -935,9 +912,7 @@ const Athlete = (() => {
       DB.put('deportistas', { ...me, ...f, peso: f.peso ? Number(String(f.peso).replace(',', '.')) : null, altura: f.altura ? Number(f.altura) : null });
       U.toast('Guardado', 'ok');
     };
-    U.on(main, 'click', '[data-inc]', () => Coach.incidenciaModal({}, null));
     U.on(main, 'click', '[data-logout]', () => App.logout());
-    Metas.bindObjetivos(main, me, () => vPerfil(host));
   }
 
   return { render };
