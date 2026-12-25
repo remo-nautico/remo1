@@ -457,6 +457,9 @@ const DB = (() => {
     all, get, where, put, putMuchos, guardarLote, del,
     guardarClub, token, aprobarSolicitud, rechazarSolicitud, quitarMiembro,
     supabaseDisponible,
+    // Mail con el que entra cada miembro (los usuarios creados a mano tienen usuario@remo.local)
+    email: (userId) => ((miembrosCache.find((m) => m.user_id === userId) || {}).email || ''),
+    tieneCuenta: (userId) => miembrosCache.some((m) => m.user_id === userId),
     onChange: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
     onSync: (fn) => { alSincronizar.add(fn); return () => alSincronizar.delete(fn); },
     get pendientes() { return cola.size; },

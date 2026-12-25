@@ -529,7 +529,7 @@
       (deps.length ? `<div class="table-wrap"><table class="t"><thead><tr><th>Nombre</th><th>Edad</th><th class="r">Peso</th><th class="r">Sesiones 30 d</th><th class="r">Mejor 2000 m</th><th class="r">Mejor /500</th><th class="r">Metros mes</th><th class="r">Últ. sesión</th></tr></thead><tbody>
       ${deps.map((d) => {
         const m = Logic.mejores(d.id); const n30 = sesionesDias(d.id); const ult = Logic.resultadosDep(d.id).slice(-1)[0];
-        return `<tr class="click" data-dep="${d.id}"><td><div class="row gap"><span class="avatar">${U.iniciales(d.nombre)}</span><b>${esc(d.nombre)}</b></div></td><td>${edad(d.nacimiento) ?? '—'}</td><td class="r num">${d.peso ? d.peso + ' kg' : '—'}</td>
+        return `<tr class="click" data-dep="${d.id}"><td><div class="row gap"><span class="avatar">${U.iniciales(d.nombre)}</span><div style="min-width:0"><b>${esc(d.nombre)}</b>${cuentaHTML(d.id)}</div></div></td><td>${edad(d.nacimiento) ?? '—'}</td><td class="r num">${d.peso ? d.peso + ' kg' : '—'}</td>
           <td class="r num ${n30 ? '' : 'dim'}">${n30 || '—'}</td>
           <td class="r num">${m.mejor2000 ? U.fmtTiempo(m.mejor2000) : '—'}</td><td class="r num">${m.mejorParcial ? U.fmtTiempo(m.mejorParcial) : '—'}</td><td class="r num">${U.fmtKm(Logic.metrosMes(d.id))}</td><td class="r small muted">${ult ? U.cuando(ult.fecha) : '—'}</td></tr>`;
       }).join('')}</tbody></table></div>` : '<div class="empty">Este equipo todavía no tiene deportistas. Aprobalos desde Solicitudes o añadilos a mano.</div>');
@@ -706,13 +706,13 @@
     const deps = DB.all('deportistas').sort((x, y) => x.nombre.localeCompare(y.nombre));
     const sol = opts.destino && DB.get('solicitudes', opts.destino);
     const nombreDe = (id) => (DB.get('deportistas', id) || DB.get('solicitudes', id) || {}).nombre || '—';
-    const opcion = (d) => `<option value="${d.id}">${esc(d.nombre)}${d.retirado ? ' (antiguo)' : ''}${Logic.nombresEquipos(d) ? ' · ' + esc(Logic.nombresEquipos(d)) : ''}</option>`;
+    const opcion = (d) => `<option value="${d.id}">${esc(d.nombre)}${cuentaDe(d.id).txt ? ' — ' + esc(cuentaDe(d.id).sin ? 'sin cuenta' : cuentaDe(d.id).txt) : ''}${d.retirado ? ' (antiguo)' : ''}${Logic.nombresEquipos(d) ? ' · ' + esc(Logic.nombresEquipos(d)) : ''}</option>`;
     U.modal({
       titulo: 'Vincular cuentas', sub: 'Pasar todos los datos de una cuenta vieja a la nueva', ancho: 540,
       html: `<form class="col gap">
         <div class="small muted">Usalo cuando alguien <b>se creó su propia cuenta</b> y ya tenía una armada por vos. Sus entrenamientos, ausencias, fotos, botes y datos pasan a la cuenta nueva, y la vieja se quita del club.</div>
         <div class="field"><label>Cuenta vieja <span class="muted">(la que tiene los datos)</span></label>
-          ${opts.origen ? `<div class="card tight"><b>${esc(nombreDe(opts.origen))}</b></div>` : `<select name="origen" required><option value="">Elegí…</option>${deps.filter((d) => d.id !== opts.destino).map(opcion).join('')}</select>`}</div>
+          ${opts.origen ? `<div class="card tight"><b>${esc(nombreDe(opts.origen))}</b>${cuentaHTML(opts.origen)}</div>` : `<select name="origen" required><option value="">Elegí…</option>${deps.filter((d) => d.id !== opts.destino).map(opcion).join('')}</select>`}</div>
         <div class="muted" style="text-align:center">↓</div>
         <div class="field"><label>Cuenta nueva <span class="muted">(con la que entra ahora)</span></label>
           ${opts.destino ? `<div class="card tight"><b>${esc(nombreDe(opts.destino))}</b>${sol && sol.email ? `<div class="xs muted">${esc(sol.email)}</div>` : ''}</div>` : `<select name="destino" required><option value="">Elegí…</option>${deps.filter((d) => d.id !== opts.origen).map(opcion).join('')}</select>`}</div>
@@ -755,6 +755,16 @@
   /* ============================================================
      Remeros del club: todos los deportistas, con buscador y filtros
      ============================================================ */
+  // Cómo entra a la app: su mail, o su usuario si la cuenta la creó el entrenador (usuario@remo.local)
+  const cuentaDe = (id) => {
+    const m = (DB.email(id) || '').toLowerCase();
+    if (!m) return DB.tieneCuenta(id) ? { txt: '', mail: '' } : { txt: 'sin cuenta (lo cargaste vos)', mail: '', sin: true };
+    if (m.endsWith('@remo.local')) return { txt: 'usuario: ' + m.slice(0, -11), mail: '', usuario: m.slice(0, -11) };
+    return { txt: m, mail: m };
+  };
+  const cuentaHTML = (id, cls = 'xs muted') => { const c = cuentaDe(id); return c.txt ? `<div class="${cls} ellipsis${c.sin ? ' dim' : ''}" title="${esc(c.txt)}">${c.mail ? '✉ ' : ''}${esc(c.txt)}</div>` : ''; };
+  Coach.cuentaDe = cuentaDe;
+
   V.remeros = (host) => {
     const main = vista(host);
     st.rem = st.rem || { q: '', eq: '', orden: 'nombre' };
@@ -778,7 +788,7 @@
         <div class="row gap wrap"><button class="btn" data-csv>${ICON.download} Excel</button><button class="btn" data-integrantes>${ICON.users} Equipos de cada uno</button><button class="btn primary upper" data-nuevo>${ICON.plus} Añadir</button></div></div>
       ${nAnt ? `<div class="pills mb"><button class="pill ${R.ant ? '' : 'on solid'}" data-rant="0">Activos (${Logic.activos().length})</button><button class="pill ${R.ant ? 'on solid' : ''}" data-rant="1">Antiguos remeros (${nAnt})</button></div>` : ''}
       <div class="filtros-ses mb">
-        <div class="buscador">${ICON.search}<input class="input" type="search" data-rq placeholder="Buscar remero…" value="${esc(R.q)}"></div>
+        <div class="buscador">${ICON.search}<input class="input" type="search" data-rq placeholder="Buscar remero o mail…" value="${esc(R.q)}"></div>
         <select class="input" data-req><option value="">Todos los equipos</option>${eqs.map((q) => `<option value="${q.id}" ${R.eq === q.id ? 'selected' : ''}>${esc(q.nombre)}</option>`).join('')}<option value="sin" ${R.eq === 'sin' ? 'selected' : ''}>Sin equipo</option></select>
         <select class="input" data-rorden>${[['nombre', 'Nombre A-Z'], ['ult', 'Última sesión'], ['n30', 'Más sesiones (30 d)'], ['mes', 'Más metros del mes'], ['t2000', 'Mejor 2000 m'], ['parcial', 'Mejor /500']].map(([k, t]) => `<option value="${k}" ${R.orden === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
       </div>
@@ -786,7 +796,7 @@
     const sinAc = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const pintar = () => {
       const q = sinAc(R.q).trim();
-      let l = datos.filter((x) => (!q || sinAc(x.d.nombre).includes(q)) && (!R.eq || (R.eq === 'sin' ? !Logic.equiposDe(x.d).length : Logic.enEquipo(x.d, R.eq))));
+      let l = datos.filter((x) => (!q || sinAc(x.d.nombre).includes(q) || sinAc(DB.email(x.d.id)).includes(q)) && (!R.eq || (R.eq === 'sin' ? !Logic.equiposDe(x.d).length : Logic.enEquipo(x.d, R.eq))));
       const ord = {
         nombre: (a, b) => a.d.nombre.localeCompare(b.d.nombre),
         ult: (a, b) => ((b.ult && b.ult.fecha) || '').localeCompare((a.ult && a.ult.fecha) || ''),
@@ -798,12 +808,12 @@
       l = [...l].sort(ord);
       $('[data-rlista]', main).innerHTML = l.length ? `<div class="xs muted mb-s">${l.length === datos.length ? `${l.length} remeros` : `${l.length} de ${datos.length} remeros`}</div>
         <div class="table-wrap rem-tabla"><table class="t"><thead><tr><th>Remero</th><th>Equipos</th><th class="r">Sesiones 30 d</th><th class="r">Ergo · Agua</th><th class="r">Metros mes</th><th class="r">Mejor 2000 m</th><th class="r">Mejor /500</th><th class="r">Últ. sesión</th></tr></thead><tbody>
-        ${l.map((x) => `<tr class="click" data-dep="${x.d.id}"><td><div class="row gap"><span class="avatar">${U.iniciales(x.d.nombre)}</span><div><b>${esc(x.d.nombre)}</b>${x.d.retirado ? `<div class="xs amber">${esc(txtRetiro(x.d))}</div>` : edad(x.d.nacimiento) ? `<div class="xs muted">${edad(x.d.nacimiento)} años</div>` : ''}</div></div></td>
+        ${l.map((x) => `<tr class="click" data-dep="${x.d.id}"><td><div class="row gap"><span class="avatar">${U.iniciales(x.d.nombre)}</span><div style="min-width:0"><b>${esc(x.d.nombre)}</b>${x.d.retirado ? `<div class="xs amber">${esc(txtRetiro(x.d))}</div>` : ''}${cuentaHTML(x.d.id)}</div></div></td>
           <td>${Logic.equiposDe(x.d).map((id) => { const q = Logic.equipo(id); return q ? `<span class="tag" style="color:${q.color};border-color:${q.color}">${esc(q.nombre)}</span>` : ''; }).join(' ') || '<span class="xs dim">Sin equipo</span>'}</td>
           <td class="r num ${x.n30 ? '' : 'dim'}">${x.n30 || '—'}</td><td class="r num small">${x.ergo} · ${x.agua}</td><td class="r num">${x.mes ? U.fmtKm(x.mes) : '—'}</td>
           <td class="r num">${x.m.mejor2000 ? U.fmtTiempo(x.m.mejor2000) : '—'}</td><td class="r num green">${x.m.mejorParcial ? U.fmtTiempo(x.m.mejorParcial) : '—'}</td><td class="r small muted">${x.ult ? U.cuando(x.ult.fecha) : '—'}</td></tr>`).join('')}
         </tbody></table></div>
-        <div class="rem-lista">${l.map((x) => `<div class="sess-row" data-dep="${x.d.id}"><span class="avatar">${U.iniciales(x.d.nombre)}</span><div class="grow" style="min-width:0"><b>${esc(x.d.nombre)}</b>${x.d.retirado ? `<div class="xs amber ellipsis">${esc(txtRetiro(x.d))}</div>` : ''}<div class="xs muted ellipsis">${esc(Logic.nombresEquipos(x.d) || 'Sin equipo')}${edad(x.d.nacimiento) ? ' · ' + edad(x.d.nacimiento) + ' años' : ''}</div><div class="xs muted">${x.n30} sesiones 30 d · ${x.ergo} ergo · ${x.agua} agua${x.ult ? ' · ' + esc(U.cuando(x.ult.fecha)) : ''}</div></div>
+        <div class="rem-lista">${l.map((x) => `<div class="sess-row" data-dep="${x.d.id}"><span class="avatar">${U.iniciales(x.d.nombre)}</span><div class="grow" style="min-width:0"><b>${esc(x.d.nombre)}</b>${x.d.retirado ? `<div class="xs amber ellipsis">${esc(txtRetiro(x.d))}</div>` : ''}${cuentaHTML(x.d.id)}<div class="xs muted ellipsis">${esc(Logic.nombresEquipos(x.d) || 'Sin equipo')}${edad(x.d.nacimiento) ? ' · ' + edad(x.d.nacimiento) + ' años' : ''}</div><div class="xs muted">${x.n30} sesiones 30 d · ${x.ergo} ergo · ${x.agua} agua${x.ult ? ' · ' + esc(U.cuando(x.ult.fecha)) : ''}</div></div>
           <div style="text-align:right"><div class="mono green">${x.m.mejorParcial ? U.fmtTiempo(x.m.mejorParcial) : '—'}</div><div class="xs muted">${x.m.mejor2000 ? '2k ' + U.fmtTiempo(x.m.mejor2000) : ''}</div></div></div>`).join('')}</div>` : `<div class="empty">${datos.length ? 'Ningún remero coincide con la búsqueda.' : R.ant ? 'No hay antiguos remeros.' : 'Todavía no hay remeros en el club.'}</div>`;
     };
     pintar();
@@ -816,8 +826,8 @@
     U.on(main, 'click', '[data-nuevo]', () => deportistaModal(null, R.eq && R.eq !== 'sin' ? R.eq : '', re));
     U.on(main, 'click', '[data-integrantes]', () => integrantesModal('', re));
     U.on(main, 'click', '[data-csv]', () => {
-      U.descargarCSV(R.ant ? 'antiguos-remeros' : 'remeros-del-club', [['Nombre', 'Equipos', 'Sexo', 'Nacimiento', 'Peso', 'Altura', 'Sesiones 30 d', 'Sesiones ergo', 'Sesiones agua', 'Metros mes', 'Mejor 2000', 'Mejor /500'],
-        ...datos.map((x) => [x.d.nombre, Logic.nombresEquipos(x.d), x.d.sexo, x.d.nacimiento, x.d.peso, x.d.altura, x.n30, x.ergo, x.agua, x.mes, x.m.mejor2000 ? U.fmtTiempo(x.m.mejor2000) : '', x.m.mejorParcial ? U.fmtTiempo(x.m.mejorParcial) : ''])]);
+      U.descargarCSV(R.ant ? 'antiguos-remeros' : 'remeros-del-club', [['Nombre', 'Mail', 'Usuario', 'Equipos', 'Sexo', 'Nacimiento', 'Peso', 'Altura', 'Sesiones 30 d', 'Sesiones ergo', 'Sesiones agua', 'Metros mes', 'Mejor 2000', 'Mejor /500'],
+        ...datos.map((x) => [x.d.nombre, cuentaDe(x.d.id).mail, cuentaDe(x.d.id).usuario || '', Logic.nombresEquipos(x.d), x.d.sexo, x.d.nacimiento, x.d.peso, x.d.altura, x.n30, x.ergo, x.agua, x.mes, x.m.mejor2000 ? U.fmtTiempo(x.m.mejor2000) : '', x.m.mejorParcial ? U.fmtTiempo(x.m.mejorParcial) : ''])]);
     });
   };
 
@@ -897,7 +907,7 @@
     main.innerHTML = `
       <div class="page-head"><div class="row gap-l">
         <span class="avatar lg">${U.iniciales(d.nombre)}</span>
-        <div><a href="${eq.id && !d.retirado ? `#/equipo/${eq.id}/deportistas` : '#/remeros'}" class="eyebrow" style="color:${d.retirado ? 'var(--amber)' : eq.color}" ${d.retirado ? 'data-ir-antiguos' : ''}>‹ ${esc(d.retirado ? 'Antiguos remeros' : eq.id ? eq.nombre : 'Remeros del club')}</a><h1>${esc(d.nombre)}</h1><div class="sub">${[Logic.equiposDe(d).length > 1 ? esc(Logic.nombresEquipos(d)) : '', edad(d.nacimiento) ? edad(d.nacimiento) + ' años' : '', d.peso ? d.peso + ' kg' : '', d.altura ? d.altura + ' cm' : ''].filter(Boolean).join(' · ') || '—'}</div></div></div>
+        <div><a href="${eq.id && !d.retirado ? `#/equipo/${eq.id}/deportistas` : '#/remeros'}" class="eyebrow" style="color:${d.retirado ? 'var(--amber)' : eq.color}" ${d.retirado ? 'data-ir-antiguos' : ''}>‹ ${esc(d.retirado ? 'Antiguos remeros' : eq.id ? eq.nombre : 'Remeros del club')}</a><h1>${esc(d.nombre)}</h1>${cuentaHTML(d.id, 'small muted mb-s')}<div class="sub">${[Logic.equiposDe(d).length > 1 ? esc(Logic.nombresEquipos(d)) : '', edad(d.nacimiento) ? edad(d.nacimiento) + ' años' : '', d.peso ? d.peso + ' kg' : '', d.altura ? d.altura + ' cm' : ''].filter(Boolean).join(' · ') || '—'}</div></div></div>
         <div class="row gap wrap">${Wrapped.anioPorDefecto(id) ? `<button class="btn" data-wrapped="${Wrapped.anioPorDefecto(id)}" data-dep="${id}">${ICON.sparkle} Temporada ${Wrapped.anioPorDefecto(id)}</button>` : ''}<button class="btn" data-edit>${ICON.edit} Editar</button><button class="btn ghost" data-vincular title="Pasar sus datos a otra cuenta">${ICON.users} Vincular cuenta</button>${d.retirado ? '' : `<button class="btn ghost" data-retiro>${ICON.logout} Dejó el remo</button><button class="btn primary upper" data-anotar>${ICON.plus} Anotar sesión</button>`}</div></div>
       ${d.retirado ? `<div class="card tight mb row gap wrap" style="border-color:rgba(255,213,74,.45);background:rgba(255,213,74,.07)"><span class="amber">${ICON.logout}</span><div class="grow"><b>Antiguo remero</b><div class="small muted">${esc(txtRetiro(d))}${d.retiroNota ? ' · ' + esc(d.retiroNota) : ''}</div></div><button class="btn sm" data-retiro>Volver a activo</button></div>` : ''}
       <div class="grid3" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
