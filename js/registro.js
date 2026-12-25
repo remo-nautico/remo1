@@ -141,7 +141,7 @@ const Registro = (() => {
             </select></div>
           <div class="field full"><label>Descripción</label><input name="titulo" value="${esc(r.titulo || (e && e.titulo) || opts.titulo || '')}" placeholder="Ej: 8 × 500 m r 2'"></div>
           <label class="check full mb-s"><input type="checkbox" name="incompleto" ${r.incompleto ? 'checked' : ''}> No lo terminé <span class="xs muted">(queda anotado pero no cuenta para marcas ni rankings)</span></label>
-          <div class="field full"><label>Categoría</label><select name="categoria">${selectCategoria(r.categoria, r.id ? Logic.categoriaDe({ ...r, categoria: null }) : null)}</select></div>
+          ${DB.session.rol === 'entrenador' ? `<div class="field full"><label>Zona</label><select name="categoria">${selectCategoria(r.catEntrenador ? Logic.normZona(r.categoria) : '', Logic.categoriaDe({ ...r, categoria: null, catEntrenador: false, entrenoId: r.entrenoId || (e && e.id) || null }), 'Como el entreno / automática')}</select></div>` : ''}
         </div>
         <div class="bote-box mb" data-bote-wrap ${tipo === 'agua' ? '' : 'hidden'}>
           <div class="lbl mb-s">${ICON.boat} Bote</div>
@@ -171,6 +171,7 @@ const Registro = (() => {
       ancho: 680,
       html,
       onMount: (el, close) => {
+        el.querySelectorAll('.thumbs img').forEach((img) => { img.onclick = () => Fotos.verGrande(img.src); });
         const tb = U.$('tbody[data-series]', el);
         const selTipo = U.$('[name=tipo]', el);
         // Bote: se muestra solo para el agua
@@ -229,7 +230,7 @@ const Registro = (() => {
             deportistaId: opts.deportistaId,
             entrenoId: f.entrenoId || null,
             fecha: f.fecha, tipo: f.tipo, titulo: f.titulo || U.descBloques([]) || 'Sesión',
-            categoria: f.categoria === 'prueba' && !Logic.esPieza2000({ tipo: f.tipo, titulo: f.titulo, series: ss }) ? null : f.categoria || null,
+            ...(DB.session.rol === 'entrenador' ? { categoria: f.categoria || null, catEntrenador: !!f.categoria } : {}),
             incompleto: !!f.incompleto,
             series: ss,
             energia: f.energia ? Number(f.energia) : null,
@@ -247,8 +248,9 @@ const Registro = (() => {
           if (enAgua && companeros.length && f.a_tripulacion && DB.session.rol === 'entrenador') {
             companeros.forEach((d) => { DB.put('resultados', resultadoCompanero(res, d, existenteDe(res, d))); nTrip++; });
           }
+          if (typeof Fotos !== 'undefined') Fotos.resolver(opts.deportistaId, res.entrenoId);
           close();
-          U.toast(f.categoria === 'prueba' && !res.categoria ? 'Guardado. Prueba es solo para un 2000 m: quedó en automática' : nTrip ? `Resultado guardado para toda la tripulación (${nTrip + 1})` : 'Resultado guardado', 'ok');
+          U.toast(nTrip ? `Resultado guardado para toda la tripulación (${nTrip + 1})` : 'Resultado guardado', 'ok');
           if (opts.onGuardado) opts.onGuardado(res);
         };
       },
@@ -286,7 +288,7 @@ const Registro = (() => {
     const kpi = (l, v, c = '') => `<div class="kpi"><div class="lbl">${l}</div><div class="v ${c}" style="font-size:18px">${v}</div></div>`;
     U.modal({
       titulo: r.titulo || 'Sesión', sub: [dep, U.fechaLarga(r.fecha), tipo].filter(Boolean).join(' · '), ancho: 560,
-      html: `<div class="row gap wrap mb-s">${tagCategoria(r, true)}${r.incompleto ? '<span class="tag red">No terminado</span>' : ''}<label class="row gap-s xs muted" style="margin-left:auto;max-width:100%;min-width:0">Categoría <select class="input sm" data-cat-rapida style="width:auto;max-width:100%;min-width:0;flex:1;padding:4px 8px">${selectCategoria(r.categoria, Logic.categoriaDe({ ...r, categoria: null }), Logic.esPieza2000(r))}</select></label></div>${r.tipo === 'agua' ? boteDetalle(r) : ''}<div class="grid3 mb">${kpi('Metros', r.metros ?? '—')}${kpi('Tiempo', U.fmtTiempo(r.tiempo))}${kpi('/500', U.fmtTiempo(r.parcial), 'green')}${kpi('Vatios', r.vatios ?? '—')}${kpi('Spm', r.spm ?? '—')}${kpi('Pulso', r.ppm ?? '—')}</div>
+      html: `<div class="row gap wrap mb-s">${tagCategoria(r, true)}${r.incompleto ? '<span class="tag red">No terminado</span>' : ''}${DB.session.rol === 'entrenador' ? `<label class="row gap-s xs muted" style="margin-left:auto;max-width:100%;min-width:0">Zona <select class="input sm" data-cat-rapida style="width:auto;max-width:100%;min-width:0;flex:1;padding:4px 8px">${selectCategoria(r.catEntrenador ? Logic.normZona(r.categoria) : '', Logic.categoriaDe({ ...r, categoria: null, catEntrenador: false }), 'Como el entreno / automática')}</select></label>` : ''}</div>${r.tipo === 'agua' ? boteDetalle(r) : ''}<div class="grid3 mb">${kpi('Metros', r.metros ?? '—')}${kpi('Tiempo', U.fmtTiempo(r.tiempo))}${kpi('/500', U.fmtTiempo(r.parcial), 'green')}${kpi('Vatios', r.vatios ?? '—')}${kpi('Spm', r.spm ?? '—')}${kpi('Pulso', r.ppm ?? '—')}</div>
         ${r.series && r.series.length ? tablaSeries(r) : ''}
         <div class="small muted mt">${[r.energia ? `Energía ${r.energia}/5` : '', r.coste ? `Coste ${r.coste}/10` : ''].filter(Boolean).join(' · ')}${r.comentario ? `<br>“${e(r.comentario)}”` : ''}</div>
         <div class="row gap end mt wrap"><button class="btn ${r.incompleto ? '' : 'ghost'}" data-incompleto>${r.incompleto ? `${ICON.check} Marcar como terminado` : `${ICON.x} No terminado`}</button><span class="grow"></span><button class="btn" data-edit>${ICON.edit} Editar</button><button class="btn primary" data-close>Cerrar</button></div>`,
@@ -296,9 +298,10 @@ const Registro = (() => {
           close(); U.toast(nuevo.incompleto ? 'Marcado como no terminado' : 'Marcado como terminado', 'ok');
           if (opts.onGuardado) opts.onGuardado(nuevo); else App.route();
         };
-        el.querySelector('[data-cat-rapida]').onchange = (ev) => {
-          const nuevo = DB.put('resultados', { ...r, categoria: ev.target.value || null });
-          close(); U.toast('Categoría guardada', 'ok');
+        const selCat = el.querySelector('[data-cat-rapida]');
+        if (selCat) selCat.onchange = (ev) => {
+          const nuevo = DB.put('resultados', { ...r, categoria: ev.target.value || null, catEntrenador: !!ev.target.value });
+          close(); U.toast('Zona guardada', 'ok');
           if (opts.onGuardado) opts.onGuardado(nuevo); else App.route();
         };
         el.querySelector('[data-edit]').onclick = () => { close(); editorModal({ deportistaId: r.deportistaId, resultado: r, entreno: r.entrenoId ? DB.get('entrenos', r.entrenoId) : null, onGuardado: opts.onGuardado }); }; },
@@ -312,13 +315,24 @@ const Registro = (() => {
   function estadoSesiones(e) {
     return Object.assign(e, { medio: e.medio || 'ergo', q: e.q || '', per: e.per || 'todo', orden: e.orden || 'nuevo', cat: e.cat || '', inc: e.inc || false, clase: e.clase || '', viento: e.viento || '' });
   }
-  /* ---------- Categorías (Z1, Z2, sprints, pruebas) ---------- */
-  const CAT_ORDEN = ['z1', 'z2', 'sprint', 'prueba'];
+  /* ---------- Zonas (Z1 a Z6) ---------- */
+  const CAT_ORDEN = Logic.ZONAS;
   const catDe = (r) => Logic.categoriaDe(r) || 'sin';
-  // conPrueba = false → la opción Prueba aparece deshabilitada (solo vale para un 2000 m)
-  function selectCategoria(sel, auto, conPrueba = true) {
+  // Opciones de zona para un <select>. auto = la zona que queda si no se elige ninguna
+  function selectCategoria(sel, auto, txtVacio = 'Automática') {
+    sel = Logic.normZona(sel);
     const ai = auto ? Logic.infoCategoria(auto).nombre : '';
-    return `<option value="">Automática${ai ? ` (${ai})` : ''}</option>` + CAT_ORDEN.map((c) => `<option value="${c}" ${sel === c && (c !== 'prueba' || conPrueba) ? 'selected' : ''} ${c === 'prueba' && !conPrueba ? 'disabled' : ''}>${Logic.CATEGORIAS[c].nombre} · ${Logic.CATEGORIAS[c].desc}${Logic.rangoTxt(c) ? ` (${Logic.rangoTxt(c)})` : ''}</option>`).join('');
+    return `<option value="">${txtVacio}${ai ? ` (${ai})` : ''}</option>` + CAT_ORDEN.map((c) => `<option value="${c}" ${sel === c ? 'selected' : ''}>${Logic.CATEGORIAS[c].nombre} · ${Logic.CATEGORIAS[c].desc}</option>`).join('');
+  }
+  // Botones Z1…Z6 para que el entrenador elija la zona al programar (radio "categoria")
+  function zonaPicker(sel, txtAuto = 'Auto') {
+    sel = Logic.normZona(sel) || '';
+    const op = (v, t, d, col) => `<label class="zona-op" ${col ? `style="--c:${col}"` : ''} title="${esc(d)}"><input type="radio" name="categoria" value="${v}" ${sel === v ? 'checked' : ''}><b>${t}</b><small>${esc(d)}</small></label>`;
+    return `<div class="zona-picker">${CAT_ORDEN.map((c) => op(c, Logic.CATEGORIAS[c].nombre, Logic.CATEGORIAS[c].desc, Logic.CATEGORIAS[c].color)).join('')}${op('', txtAuto, 'La detecta la app', '')}</div>`;
+  }
+  function setZona(el, v) {
+    v = Logic.normZona(v) || '';
+    U.$$('[name=categoria]', el).forEach((i) => { i.checked = i.value === v; });
   }
   function tagCategoria(r, largo) {
     const c = Logic.categoriaDe(r);
@@ -333,7 +347,7 @@ const Registro = (() => {
     const n = (c) => l.filter((r) => catDe(r) === c).length;
     // Las zonas sin trabajos no se muestran (salvo la que está elegida)
     const ops = [['', 'Todas', null, l.length], ...CAT_ORDEN.filter((c) => n(c) || estado.cat === c).map((c) => [c, Logic.CATEGORIAS[c].nombre, Logic.CATEGORIAS[c].color, n(c)])];
-    if (n('sin') || estado.cat === 'sin') ops.push(['sin', 'Sin categoría', Logic.infoCategoria(null).color, n('sin')]);
+    if (n('sin') || estado.cat === 'sin') ops.push(['sin', 'Sin zona', Logic.infoCategoria(null).color, n('sin')]);
     const nInc = l.filter((r) => r.incompleto).length;
     // En el agua: filtro por tipo de bote (un single no se compara con un cuádruple)
     let clases = '';
@@ -433,5 +447,5 @@ const Registro = (() => {
     lista.addEventListener('click', (e) => { if (e.target.closest('[data-ver-todo]')) { estado.verTodo = true; pintar(); return; } const r = e.target.closest('[data-res]'); if (r) onAbrir(r.dataset.res); });
   }
 
-  return { montarBote, botePropuesto, boteDetalle, editorModal, tablaSeries, detalleModal, toggleMedio, delMedio, medioDe, montarSesiones, chipsCategoria, delCat, seriesCategoria, selectCategoria, tagCategoria };
+  return { montarBote, botePropuesto, boteDetalle, editorModal, tablaSeries, detalleModal, toggleMedio, delMedio, medioDe, montarSesiones, chipsCategoria, delCat, seriesCategoria, selectCategoria, zonaPicker, setZona, tagCategoria };
 })();

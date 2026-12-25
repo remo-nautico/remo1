@@ -1,0 +1,234 @@
+/* ============================================================
+   REMO · Tutorial de la primera entrada
+   ------------------------------------------------------------
+   La primera vez que alguien entra (deportista o entrenador):
+   1. bienvenida;
+   2. sus datos personales (solo deportistas: sexo, nacimiento,
+      peso y altura);
+   3. cambiar la contraseña provisoria (opcional);
+   4. recorrido por la app, resaltando cada parte.
+   Se marca como visto en su ficha (deportistas) o en ajustes
+   (entrenadores), así no se repite en otro celular. Se puede
+   volver a ver desde Perfil (deportista) o Club (entrenador).
+   ============================================================ */
+const Tutorial = (() => {
+  const { esc } = U;
+  const VERSION = 1;
+  let abierto = false;
+
+  const esCoach = () => DB.session && DB.session.rol === 'entrenador';
+  const lsKey = () => 'remo-tutorial:' + DB.session.userId;
+  const ficha = () => DB.get('deportistas', DB.session.userId) || { id: DB.session.userId, nombre: DB.session.nombre, equipoId: null };
+  function visto() {
+    if (!DB.session || !DB.session.userId) return true;
+    try { if (localStorage.getItem(lsKey())) return true; } catch (e) { /* nada */ }
+    if (esCoach()) return !!DB.get('ajustes', 'tutorial_' + DB.session.userId);
+    return (ficha().tutorial || 0) >= VERSION;
+  }
+  function marcarVisto() {
+    try { localStorage.setItem(lsKey(), String(VERSION)); } catch (e) { /* nada */ }
+    if (esCoach()) DB.put('ajustes', { id: 'tutorial_' + DB.session.userId, version: VERSION, fecha: U.hoy() });
+    else if ((ficha().tutorial || 0) < VERSION) DB.put('deportistas', { ...ficha(), tutorial: VERSION });
+  }
+
+  /* ---------------- Pasos del recorrido ---------------- */
+  // sel: lo que se resalta (el primero visible); ir: a qué pantalla se pasa antes
+  const PASOS_DEP = [
+    { ir: '#/semana', sel: ['[data-tab=semana]'], titulo: 'Semana', txt: 'Acá ves <b>el entreno de hoy y el próximo</b>, con el horario, el plan, la zona (Z1 a Z6) y en qué bote vas. Tocá un día para ver ese entreno, y tocá la tarjeta para ver el detalle completo.' },
+    { ir: '#/ergo', sel: ['[data-tab=ergo]'], titulo: 'Anotar', txt: 'Después de entrenar anotás tu trabajo de tres formas:<br>📷 <b>Foto</b>: le sacás una foto a la pantalla del ergómetro o del cuenta remadas y la IA lee los datos.<br>📶 <b>En vivo</b>: remás conectado al PM5 por Bluetooth.<br>✏️ <b>A mano</b>: cargás serie por serie.<br>Si la foto no se puede leer, queda guardada y el entrenador la carga.' },
+    { ir: '#/datos', sel: ['[data-tab=datos]'], titulo: 'Mis datos', txt: 'Tus números: metros, mejores parciales, tu 2000 y la lista de todos tus entrenamientos, con gráficos para ver cómo vas mejorando.' },
+    { ir: '#/tabla', sel: ['[data-tab=tabla]'], titulo: 'Tabla', txt: 'La tabla del <b>último entreno</b> de tu equipo: el parcial de cada 500 de todos, separada en chicas y chicos.' },
+    { ir: '#/perfil', sel: ['[data-tab=perfil]'], titulo: 'Perfil', txt: 'Tus datos personales, el modo claro u oscuro, los avisos y cerrar sesión. Desde acá podés <b>volver a ver este tutorial</b> cuando quieras.' },
+  ];
+  const PASOS_COACH = [
+    { ir: '#/panel', sel: ['.side a[href="#/panel"]', '[data-ctab=panel]'], titulo: 'Panel general', txt: 'Lo de <b>hoy</b> y la semana: los entrenos de cada equipo, quién anotó, los mejores parciales y lo pendiente (solicitudes, quién no anotó, fotos para revisar, incidencias).' },
+    { sel: ['[data-ctab=programar]', '.main [data-programar]'], titulo: 'Programar entrenos', txt: 'Armá el entreno: equipos, horario, series, qué anotan los deportistas y la <b>zona del trabajo (Z1 a Z6)</b>. Podés usar plantillas y repetirlo cada semana.' },
+    { ir: '#/calendario', sel: ['.side a[href="#/calendario"]', '[data-ctab=calendario]'], titulo: 'Calendario', txt: 'Todos los entrenos y eventos del mes. Desde acá los movés o copiás.' },
+    { ir: '#/remeros', sel: ['.side a[href="#/remeros"]', '[data-ctab=remeros]'], titulo: 'Remeros del club', txt: 'Cada deportista con sus datos, resultados y evolución. También armás los equipos.' },
+    { ir: '#/fotos', sel: ['.side a[href="#/fotos"]', '[data-ctab=mas]'], titulo: 'Fotos para revisar', txt: 'Las fotos que la IA no pudo leer. Las leés con IA desde acá o cargás los datos a mano, y el trabajo queda anotado.' },
+    { ir: '#/seguimiento', sel: ['.side a[href="#/seguimiento"]', '[data-ctab=mas]'], titulo: 'Seguimiento y rankings', txt: 'Quién mejora y quién está estancado, la carga semanal por zona, comparar deportistas y los rankings del club.' },
+    { ir: '#/club', sel: ['.side a[href="#/club"]', '[data-ctab=mas]'], titulo: 'Club', txt: 'Datos del club, el código para sumarse, la IA, los rangos de paladas de cada zona, los equipos y la copia de seguridad. Desde acá podés <b>volver a ver este tutorial</b>.' },
+  ];
+
+  /* ---------------- Capa ---------------- */
+  let capa = null, alCerrar = null;
+  function crearCapa() {
+    cerrarCapa();
+    capa = document.createElement('div');
+    capa.className = 'tuto';
+    capa.innerHTML = '<div class="tuto-hueco" hidden></div><div class="tuto-fondo"></div><div class="tuto-card" role="dialog" aria-modal="true"></div>';
+    document.body.appendChild(capa);
+    document.body.classList.add('tuto-on');
+    return capa;
+  }
+  function cerrarCapa() {
+    if (capa) capa.remove();
+    capa = null;
+    document.body.classList.remove('tuto-on');
+    window.removeEventListener('resize', reubicar);
+  }
+  const card = () => capa.querySelector('.tuto-card');
+  const puntos = (n, i) => `<div class="tuto-puntos">${Array.from({ length: n }, (_, k) => `<i class="${k === i ? 'on' : k < i ? 'ok' : ''}"></i>`).join('')}</div>`;
+
+  // Tarjeta centrada (sin resaltar nada)
+  function centrada(html) {
+    capa.querySelector('.tuto-hueco').hidden = true;
+    capa.querySelector('.tuto-fondo').hidden = false;
+    const c = card();
+    c.className = 'tuto-card centro';
+    c.style.cssText = '';
+    c.innerHTML = html;
+    return c;
+  }
+
+  /* ---------------- Pasos ---------------- */
+  function bienvenida(sig) {
+    const n = (DB.session.nombre || '').split(' ')[0];
+    const c = centrada(`<div class="tuto-ic">${ICON.oar}</div>
+      <h2>¡Hola${n ? ', ' + esc(n) : ''}!</h2>
+      <p>Te damos la bienvenida a <b>REMO</b>, la app de entrenamiento ${((n) => (/^club\b/i.test(n) ? 'del ' : 'de ') + esc(n))(DB.club.nombre || 'tu club')}.</p>
+      <p class="muted">En un minuto ${esCoach() ? 'cambiás tu contraseña si querés y te mostramos dónde está cada cosa' : 'completás tus datos, cambiás tu contraseña si querés y te mostramos dónde está cada cosa'}.</p>
+      <button class="btn primary block lg mt" data-sig>Empezar</button>
+      <button class="link-btn xs mt-s" data-saltar>Saltar el tutorial</button>`);
+    c.querySelector('[data-sig]').onclick = sig;
+    c.querySelector('[data-saltar]').onclick = terminar;
+  }
+
+  function datos(sig) {
+    const me = ficha();
+    const c = centrada(`<div class="eyebrow">Paso 1 · Tus datos</div>
+      <h2>Contanos sobre vos</h2>
+      <p class="muted small">Se usan para tu categoría, la tabla de chicas y chicos y los vatios por kilo. Solo los ven tus entrenadores.</p>
+      <form data-f class="mt">
+        <div class="field"><label>Sexo</label><div class="tuto-opciones">
+          <label class="tuto-op"><input type="radio" name="sexo" value="F" ${me.sexo === 'F' ? 'checked' : ''}><span>Femenino</span></label>
+          <label class="tuto-op"><input type="radio" name="sexo" value="M" ${me.sexo === 'M' ? 'checked' : ''}><span>Masculino</span></label></div></div>
+        <div class="field"><label>Fecha de nacimiento</label><input type="date" name="nacimiento" value="${esc(me.nacimiento || '')}" max="${U.hoy()}"></div>
+        <div class="row gap"><div class="field grow"><label>Peso (kg)</label><input name="peso" inputmode="decimal" placeholder="Ej: 68,5" value="${esc(me.peso || '')}"></div>
+          <div class="field grow"><label>Altura (cm)</label><input name="altura" inputmode="numeric" placeholder="Ej: 175" value="${esc(me.altura || '')}"></div></div>
+        <button class="btn primary block lg">Guardar y seguir</button>
+        <button type="button" class="link-btn xs mt-s" data-despues>Completar después</button>
+      </form>`);
+    c.querySelector('[data-despues]').onclick = sig;
+    c.querySelector('[data-f]').onsubmit = (e) => {
+      e.preventDefault();
+      const f = U.formData(e.target);
+      const peso = f.peso ? Number(String(f.peso).replace(',', '.')) : null;
+      const altura = f.altura ? Number(String(f.altura).replace(',', '.')) : null;
+      if (!f.sexo || !f.nacimiento) { U.toast('Elegí el sexo y la fecha de nacimiento (o tocá Completar después).', 'error'); return; }
+      if (peso != null && (!(peso >= 25) || peso > 200)) { U.toast('Revisá el peso: va en kilos, por ejemplo 68,5.', 'error'); return; }
+      if (altura != null && (!(altura >= 100) || altura > 230)) { U.toast('Revisá la altura: va en centímetros, por ejemplo 175.', 'error'); return; }
+      DB.put('deportistas', { ...ficha(), sexo: f.sexo, nacimiento: f.nacimiento, peso, altura });
+      U.toast('Datos guardados', 'ok');
+      sig();
+    };
+  }
+
+  function contrasena(sig, nPaso) {
+    const c = centrada(`<div class="eyebrow">Paso ${nPaso} · Contraseña</div>
+      <h2>¿Cambiás tu contraseña?</h2>
+      <p class="muted small">La que te dieron es provisoria. Si querés, poné una nueva que solo sepas vos (mínimo 6 caracteres).</p>
+      <form data-f class="mt">
+        <div class="field"><label>Contraseña nueva</label><input type="password" name="p1" autocomplete="new-password" minlength="6"></div>
+        <div class="field"><label>Repetila</label><input type="password" name="p2" autocomplete="new-password" minlength="6"></div>
+        <label class="check xs muted mb"><input type="checkbox" data-ver> Mostrar</label>
+        <button class="btn primary block lg">Cambiar contraseña</button>
+        <button type="button" class="btn ghost block mt-s" data-no>Ahora no, seguir</button>
+      </form>`);
+    c.querySelector('[data-no]').onclick = sig;
+    c.querySelector('[data-ver]').onchange = (e) => { c.querySelectorAll('input[name^=p]').forEach((i) => { i.type = e.target.checked ? 'text' : 'password'; }); };
+    c.querySelector('[data-f]').onsubmit = async (e) => {
+      e.preventDefault();
+      const f = U.formData(e.target);
+      if ((f.p1 || '').length < 6) { U.toast('La contraseña tiene que tener al menos 6 caracteres.', 'error'); return; }
+      if (f.p1 !== f.p2) { U.toast('Las dos contraseñas no coinciden.', 'error'); return; }
+      const b = e.target.querySelector('button.primary');
+      b.disabled = true; b.textContent = 'Cambiando…';
+      try { await DB.cambiarPass(f.p1); U.toast('Contraseña cambiada. Usala la próxima vez que entres.', 'ok'); sig(); }
+      catch (err) { U.toast(err.message, 'error'); b.disabled = false; b.textContent = 'Cambiar contraseña'; }
+    };
+  }
+
+  // Recorrido: resalta cada parte de la app
+  let pasoActual = null;
+  function visible(el) { if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; }
+  function buscar(sels) { for (const s of sels || []) { const el = [...document.querySelectorAll(s)].find(visible); if (el) return el; } return null; }
+  function reubicar() {
+    if (!capa || !pasoActual) return;
+    const el = buscar(pasoActual.sel);
+    const h = capa.querySelector('.tuto-hueco'), c = card(), fondo = capa.querySelector('.tuto-fondo');
+    if (!el) { h.hidden = true; fondo.hidden = false; c.className = 'tuto-card centro'; c.style.cssText = ''; return; }
+    let r = el.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > window.innerHeight) { el.scrollIntoView({ block: 'center' }); r = el.getBoundingClientRect(); }
+    const pad = 6;
+    h.hidden = false; fondo.hidden = true;
+    Object.assign(h.style, { left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + pad * 2 + 'px', height: r.height + pad * 2 + 'px' });
+    c.className = 'tuto-card flota';
+    const W = window.innerWidth, H = window.innerHeight;
+    const cw = Math.min(380, W - 24);
+    c.style.width = cw + 'px';
+    const ch = c.offsetHeight;
+    let left = Math.min(Math.max(12, r.left + r.width / 2 - cw / 2), W - cw - 12);
+    if (W > 800 && r.left < W / 3 && r.width < W / 3 && r.right + 16 + cw < W) left = r.right + 16; // al costado (barra lateral)
+    let top = r.bottom + 14;
+    if (left === r.right + 16) top = Math.max(12, Math.min(r.top - 10, H - ch - 12));
+    else if (top + ch > H - 12) top = Math.max(12, r.top - ch - 14);
+    c.style.left = left + 'px'; c.style.top = top + 'px';
+  }
+  function recorrido(pasos, i, fin) {
+    const p = pasos[i];
+    pasoActual = p;
+    const pintar = () => {
+      if (!capa) return;
+      const c = card();
+      c.innerHTML = `${puntos(pasos.length, i)}<h3>${p.titulo}</h3><p class="small">${p.txt}</p>
+        <div class="row gap mt"><button class="btn ghost sm" data-ant ${i ? '' : 'hidden'}>${ICON.left} Atrás</button><span class="grow"></span><button class="link-btn xs" data-saltar>Saltar</button><button class="btn primary sm" data-sig>${i === pasos.length - 1 ? 'Terminar' : 'Siguiente ›'}</button></div>`;
+      c.querySelector('[data-sig]').onclick = () => (i === pasos.length - 1 ? fin() : recorrido(pasos, i + 1, fin));
+      c.querySelector('[data-ant]').onclick = () => recorrido(pasos, i - 1, fin);
+      c.querySelector('[data-saltar]').onclick = fin;
+      reubicar();
+    };
+    if (p.ir && location.hash !== p.ir) { location.hash = p.ir; setTimeout(pintar, 250); } else pintar();
+  }
+
+  function final() {
+    pasoActual = null;
+    const c = centrada(`<div class="tuto-ic">${ICON.check}</div>
+      <h2>¡Listo!</h2>
+      <p>${esCoach() ? 'Ya conocés la app. Empezá programando el primer entreno de la semana.' : 'Ya conocés la app. Después de cada entreno, tocá <b>Anotar</b> y listo. 💪'}</p>
+      <p class="muted small">Podés volver a ver este tutorial desde ${esCoach() ? '<b>Club</b>' : '<b>Perfil</b>'}.</p>
+      <button class="btn primary block lg mt" data-fin>Empezar a usar REMO</button>`);
+    c.querySelector('[data-fin]').onclick = terminar;
+  }
+
+  function terminar() {
+    marcarVisto();
+    cerrarCapa();
+    abierto = false;
+    pasoActual = null;
+    location.hash = esCoach() ? '#/panel' : '#/semana';
+    if (alCerrar) { const f = alCerrar; alCerrar = null; f(); }
+  }
+
+  // Arranca el tutorial completo. repetir = lo abrió a mano (sin los datos ni la contraseña)
+  function abrir({ repetir = false } = {}) {
+    if (abierto || !DB.session) return;
+    abierto = true;
+    crearCapa();
+    window.addEventListener('resize', reubicar);
+    const pasos = esCoach() ? PASOS_COACH : PASOS_DEP;
+    const tour = () => { crearCapa(); window.addEventListener('resize', reubicar); recorrido(pasos, 0, final); };
+    if (repetir) return tour();
+    const conDatos = !esCoach();
+    bienvenida(() => (conDatos ? datos(() => contrasena(tour, 2)) : contrasena(tour, 1)));
+  }
+
+  // Se llama después de cada pantalla: lo abre solo la primera vez
+  function quizas() {
+    if (abierto || !DB.session || !DB.session.rol || DB.session.rol === 'pendiente') return;
+    if (visto()) return;
+    setTimeout(() => { if (!visto()) abrir(); }, 300);
+  }
+
+  return { quizas, abrir, visto };
+})();

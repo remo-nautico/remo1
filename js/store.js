@@ -42,7 +42,12 @@ const DB = (() => {
   const CFG = window.REMO_CONFIG || {};
   const LS_SESION = 'remo-sesion-v1';
   const COLECCIONES = ['equipos', 'deportistas', 'plantillas', 'entrenos', 'resultados', 'eventos',
-    'barcos', 'remos', 'incidencias', 'tripulaciones', 'rankings', 'entrenadores', 'solicitudes', 'ajustes', 'avisos'];
+    'barcos', 'remos', 'incidencias', 'tripulaciones', 'rankings', 'entrenadores', 'solicitudes', 'ajustes', 'avisos', 'fotos'];
+  // Las fotos que la IA no pudo leer se guardan en Supabase como filas de "resultados" con id "fot_…":
+  // así el deportista las puede subir con los permisos que ya tiene (sus propios resultados)
+  // sin tocar la base. En la app viven aparte, en la colección "fotos".
+  const colRemota = (col) => (col === 'fotos' ? 'resultados' : col);
+  const colLocal = (coleccion, id) => (coleccion === 'resultados' && String(id).startsWith('fot_') ? 'fotos' : coleccion);
 
   let sb = null;
   let session = null;   // { modo, userId, nombre, rol, clubId }
@@ -62,7 +67,7 @@ const DB = (() => {
   const claveSnap = () => 'snap:' + session.userId;
   const claveCola = () => 'cola:' + session.userId;
 
-  const COLS_REMOTAS = COLECCIONES.filter((c) => c !== 'entrenadores' && c !== 'solicitudes');
+  const COLS_REMOTAS = COLECCIONES.filter((c) => c !== 'entrenadores' && c !== 'solicitudes' && c !== 'fotos');
   const vacio = () => Object.fromEntries(COLECCIONES.map((c) => [c, new Map()]));
 
   function supabaseDisponible() {
@@ -83,7 +88,7 @@ const DB = (() => {
   function armarCache(filas, miembros) {
     cache = vacio();
     derivados = new Set();
-    filas.forEach((r) => { if (cache[r.coleccion]) cache[r.coleccion].set(r.id, { ...r.data, id: r.id }); });
+    filas.forEach((r) => { const col = colLocal(r.coleccion, r.id); if (cache[col]) cache[col].set(r.id, { ...r.data, id: r.id }); });
     aplicarMiembros(miembros);
   }
   function aplicarMiembros(miembros) {
@@ -185,11 +190,12 @@ const DB = (() => {
         const desde = new Date(new Date(marca).getTime() - MARGEN_MS).toISOString();
         const nuevas = await paginar(() => c.from('registros').select('coleccion,id,data,updated_at').eq('club_id', mem.club_id).gte('updated_at', desde).order('updated_at').order('id'));
         nuevas.forEach((r) => {
-          if (!cache[r.coleccion] || cola.has(r.coleccion + '\u0001' + r.id)) return;
-          const viejo = cache[r.coleccion].get(r.id);
+          const col = colLocal(r.coleccion, r.id);
+          if (!cache[col] || cola.has(col + '\u0001' + r.id)) return;
+          const viejo = cache[col].get(r.id);
           if (viejo && !derivados.has(r.id)) { const { id: _, ...d } = viejo; if (JSON.stringify(d) === JSON.stringify(r.data)) return; }
           cambios++;
-          cache[r.coleccion].set(r.id, { ...r.data, id: r.id });
+          cache[col].set(r.id, { ...r.data, id: r.id });
           if (r.coleccion === 'deportistas') derivados.delete(r.id);
         });
         marca = masNueva(nuevas, marca);
@@ -199,7 +205,7 @@ const DB = (() => {
         const locales = filasDeCache();
         if (count !== locales.length) {
           const ids = await paginar(() => c.from('registros').select('coleccion,id').eq('club_id', mem.club_id).in('coleccion', COLS_REMOTAS).order('coleccion').order('id'));
-          const hay = new Set(ids.map((r) => r.coleccion + '\u0001' + r.id));
+          const hay = new Set(ids.map((r) => colLocal(r.coleccion, r.id) + '\u0001' + r.id));
           locales.forEach((r) => { const k = r.coleccion + '\u0001' + r.id; if (!hay.has(k) && !cola.has(k)) { cache[r.coleccion].delete(r.id); cambios++; } });
         }
         if (JSON.stringify(miembros) !== JSON.stringify(miembrosCache)) cambios++;
@@ -231,8 +237,8 @@ const DB = (() => {
         let error;
         try {
           ({ error } = x.op === 'put'
-            ? await cliente().from('registros').upsert({ club_id: session.clubId, coleccion: x.col, id: x.id, data: x.data, updated_at: new Date().toISOString() })
-            : await cliente().from('registros').delete().match({ club_id: session.clubId, coleccion: x.col, id: x.id }));
+            ? await cliente().from('registros').upsert({ club_id: session.clubId, coleccion: colRemota(x.col), id: x.id, data: x.data, updated_at: new Date().toISOString() })
+            : await cliente().from('registros').delete().match({ club_id: session.clubId, coleccion: colRemota(x.col), id: x.id }));
         } catch (e) { error = e; }
         if (error && esErrorDeRed(error)) break; // sigue sin señal: se reintenta después
         if (error) { console.error(error); U.toast('No se pudo guardar un cambio hecho sin conexión: ' + traducirError(error).message, 'error'); }
@@ -272,7 +278,7 @@ const DB = (() => {
     guardarSnap();
     if (cola.size || !navigator.onLine) { encolar('put', col, id, data); subirCola(); return; }
     let error;
-    try { ({ error } = await cliente().from('registros').upsert({ club_id: session.clubId, coleccion: col, id, data, updated_at: new Date().toISOString() })); } catch (e) { error = e; }
+    try { ({ error } = await cliente().from('registros').upsert({ club_id: session.clubId, coleccion: colRemota(col), id, data, updated_at: new Date().toISOString() })); } catch (e) { error = e; }
     if (error && esErrorDeRed(error)) { encolar('put', col, id, data); return; }
     if (error) { console.error(error); U.toast('No se pudo guardar: ' + traducirError(error).message, 'error'); }
   }
@@ -280,7 +286,7 @@ const DB = (() => {
     guardarSnap();
     if (cola.size || !navigator.onLine) { encolar('del', col, id); subirCola(); return; }
     let error;
-    try { ({ error } = await cliente().from('registros').delete().match({ club_id: session.clubId, coleccion: col, id })); } catch (e) { error = e; }
+    try { ({ error } = await cliente().from('registros').delete().match({ club_id: session.clubId, coleccion: colRemota(col), id })); } catch (e) { error = e; }
     if (error && esErrorDeRed(error)) { encolar('del', col, id); return; }
     if (error) { console.error(error); U.toast('No se pudo borrar: ' + traducirError(error).message, 'error'); }
   }
@@ -309,6 +315,18 @@ const DB = (() => {
     session = { modo: 'supabase', userId: data.user.id };
     await cargarSupabase();
     return session;
+  }
+
+  // Cambia la contraseña del usuario que está adentro
+  async function cambiarPass(nueva) {
+    const c = cliente();
+    if (!c) throw new Error('Supabase no está configurado.');
+    if (!navigator.onLine) throw new Error('Sin conexión: probá cuando tengas señal.');
+    const { error } = await c.auth.updateUser({ password: nueva });
+    if (error) {
+      if (/different from the old|same/i.test(error.message || '')) throw new Error('La contraseña nueva tiene que ser distinta de la actual.');
+      throw traducirError(error);
+    }
   }
 
   async function registrar({ nombre, usuario, pass, rolPedido }) {
@@ -358,6 +376,7 @@ const DB = (() => {
     if (!cache[col]) throw new Error('Colección desconocida: ' + col);
     const o = { ...obj };
     if (!o.id) o.id = U.uid(col.slice(0, 3) + '_');
+    if (col === 'fotos' && !String(o.id).startsWith('fot_')) o.id = 'fot_' + o.id;
     o.actualizado = new Date().toISOString();
     cache[col].set(o.id, o);
     if (col === 'deportistas') derivados.delete(o.id);
@@ -373,7 +392,7 @@ const DB = (() => {
     const os = arr.map((o) => ({ ...o, actualizado: ahora }));
     os.forEach((o) => cache[col].set(o.id, o));
     for (let i = 0; i < os.length; i += 500) {
-      const filas = os.slice(i, i + 500).map(({ id, ...data }) => ({ club_id: session.clubId, coleccion: col, id, data, updated_at: ahora }));
+      const filas = os.slice(i, i + 500).map(({ id, ...data }) => ({ club_id: session.clubId, coleccion: colRemota(col), id, data, updated_at: ahora }));
       const { error } = await cliente().from('registros').upsert(filas);
       if (error) throw traducirError(error);
       if (alAvanzar) alAvanzar(Math.min(i + 500, os.length), os.length);
@@ -434,7 +453,7 @@ const DB = (() => {
 
 
   return {
-    init, login, registrar, logout, recargar,
+    init, login, registrar, cambiarPass, logout, recargar,
     all, get, where, put, putMuchos, guardarLote, del,
     guardarClub, token, aprobarSolicitud, rechazarSolicitud, quitarMiembro,
     supabaseDisponible,

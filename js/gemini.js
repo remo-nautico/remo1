@@ -58,25 +58,87 @@ Reglas:
   // La clave NO está en el navegador: la app le pide a la función "gemini"
   // de Supabase que llame a Gemini (ver supabase/functions/gemini).
   const URL_FUNCION = `${(CFG.SUPABASE_URL || '').replace(/\/$/, '')}/functions/v1/gemini`;
+  const SIN_FUNCION = 'Falta instalar la función "gemini" en Supabase (ver README → Foto + IA).';
+
+  // ---- Solución temporal: clave propia guardada SOLO en este dispositivo ----
+  // Mientras la función de Supabase no esté instalada (responde 404), la app
+  // puede llamar a Gemini directo con una clave que la persona pega en su
+  // celular. No se sube a la base ni se comparte con nadie.
+  const CLAVE_LS = 'remo-gemini-clave';
+  const claveLocal = () => { try { return (localStorage.getItem(CLAVE_LS) || '').trim(); } catch (e) { return ''; } };
+  const guardarClave = (k) => { try { k ? localStorage.setItem(CLAVE_LS, k.trim()) : localStorage.removeItem(CLAVE_LS); } catch (e) { /* nada */ } };
+  let directo = false; // ya se vio que la función no existe en esta sesión
+
+  function sinFuncion() { const e = new Error(SIN_FUNCION); e.sinFuncion = true; return e; }
+
+  async function llamarDirecto(payload) {
+    if (payload.ping) return new Response(JSON.stringify({ ok: true, configurada: true, temporal: true }), { headers: { 'Content-Type': 'application/json' } });
+    return fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(payload.modelo)}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': claveLocal() },
+      body: JSON.stringify(payload.cuerpo),
+    });
+  }
+
   async function llamar(payload) {
+    if (directo && claveLocal()) return llamarDirecto(payload);
     const token = await DB.token();
-    if (!token) throw new Error('Tu sesión venció: volvé a entrar.');
-    return fetch(URL_FUNCION, {
+    if (!token) {
+      if (claveLocal()) return llamarDirecto(payload);
+      throw new Error('Tu sesión venció: volvé a entrar.');
+    }
+    const res = await fetch(URL_FUNCION, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, apikey: CFG.SUPABASE_KEY },
       body: JSON.stringify(payload),
     });
+    if (res.status === 404 && claveLocal()) { directo = true; return llamarDirecto(payload); }
+    return res;
   }
-  const SIN_FUNCION = 'Falta instalar la función "gemini" en Supabase (ver README → Foto + IA).';
+
+  // Modal para pegar la clave temporal. Devuelve true si se guardó una clave.
+  function pedirClave({ motivo = '' } = {}) {
+    return new Promise((resolve) => {
+      let ok = false;
+      const hay = !!claveLocal();
+      U.modal({
+        titulo: 'Clave temporal de Gemini',
+        sub: 'Foto + IA',
+        ancho: 460,
+        html: `${motivo ? `<p class="small" style="margin-top:0">${U.esc(motivo)}</p>` : ''}
+          <p class="small muted" style="margin-top:0">Mientras no esté lista la función de Supabase, podés pegar una clave de Gemini para usar las fotos <b>en este dispositivo</b>. Se guarda solo acá: no se sube a la base ni la ve nadie más.</p>
+          <ol class="small muted" style="padding-left:18px;margin:0 0 12px">
+            <li>Entrá a <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> y tocá <b>Create API key</b> (es gratis).</li>
+            <li>Copiala y pegala acá abajo.</li>
+          </ol>
+          <div class="field"><label>Clave</label><input class="input mono" data-clave autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza…" value="${U.esc(claveLocal())}"></div>
+          <div class="row gap end mt">
+            ${hay ? '<button class="btn ghost danger" data-borrar>Borrar clave</button>' : ''}
+            <button class="btn ghost" data-close>Cancelar</button>
+            <button class="btn primary" data-ok>Guardar</button></div>`,
+        onMount: (el, close) => {
+          const inp = el.querySelector('[data-clave]');
+          el.querySelector('[data-ok]').onclick = () => {
+            const k = inp.value.trim();
+            if (!/^[A-Za-z0-9_\-]{20,}$/.test(k)) { U.toast('Esa clave no parece válida: copiala completa desde AI Studio.', 'error'); return; }
+            guardarClave(k); ok = true; U.toast('Clave guardada en este dispositivo', 'ok'); close();
+          };
+          const b = el.querySelector('[data-borrar]');
+          if (b) b.onclick = () => { guardarClave(''); directo = false; U.toast('Clave borrada', 'ok'); close(); };
+        },
+        onClose: () => resolve(ok),
+      });
+    });
+  }
 
   // Para el entrenador: ¿la IA está lista? → { ok, configurada } o { ok: false, motivo }
   async function estado() {
     try {
       const res = await llamar({ ping: true });
-      if (res.status === 404) return { ok: false, motivo: SIN_FUNCION };
+      if (res.status === 404) return { ok: false, sinFuncion: true, motivo: SIN_FUNCION };
       const j = await res.json().catch(() => ({}));
       if (!res.ok) return { ok: false, motivo: j.error?.message || `La función respondió ${res.status}.` };
-      return { ok: true, configurada: !!j.configurada };
+      return { ok: true, configurada: !!j.configurada, temporal: !!j.temporal };
     } catch (e) {
       return { ok: false, motivo: 'No se pudo conectar con Supabase.' };
     }
@@ -134,7 +196,7 @@ Reglas:
           continue modelos;
         }
         if (res.ok) { data = await res.json(); break modelos; }
-        if (res.status === 404) throw new Error(SIN_FUNCION);
+        if (res.status === 404 && !directo) throw sinFuncion();
         let detalle = '', propio = false;
         try { const j = await res.json(); detalle = j.error?.message || ''; propio = !!j.remo; } catch (e) { /* nada */ }
         // Errores de la función (sesión, permisos, falta la clave): no tiene sentido reintentar
@@ -186,5 +248,5 @@ Reglas:
     };
   }
 
-  return { analizar, estado, MAX_FOTOS };
+  return { analizar, estado, pedirClave, tieneClave: () => !!claveLocal(), MAX_FOTOS };
 })();

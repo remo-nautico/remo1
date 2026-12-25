@@ -62,7 +62,7 @@ const Athlete = (() => {
     const tarjeta = (e, etiqueta, extra = '') => {
       const res = Logic.resultadoDe(e.id, me.id);
       return `<div class="work-card ${extra}" data-detalle="${e.id}" style="cursor:pointer">
-          <div class="row between"><span class="eyebrow">${etiqueta}${e.hora ? ` · <span class="mono cyan" style="font-size:15px">${esc(e.hora)}${e.horaFin ? '–' + esc(e.horaFin) : ''}</span>` : ''}</span><span class="tag">${(Logic.TIPOS[e.tipo] || {}).corto || ''}</span></div>
+          <div class="row between"><span class="eyebrow">${etiqueta}${e.hora ? ` · <span class="mono cyan" style="font-size:15px">${esc(e.hora)}${e.horaFin ? '–' + esc(e.horaFin) : ''}</span>` : ''}</span><span class="row gap-s">${((z) => (z ? `<span class="cat-tag" style="--c:${Logic.CATEGORIAS[z].color};margin:0">${Logic.CATEGORIAS[z].nombre}</span>` : ''))(Logic.normZona(e.categoria))}<span class="tag">${(Logic.TIPOS[e.tipo] || {}).corto || ''}</span></span></div>
           <div class="row between"><div class="t">${esc(e.titulo)}</div>${e.bloques && e.bloques.length ? `<span class="mono small muted">${U.fmtM(U.metrosEstimados(e.bloques))}</span>` : ''}</div>
           ${(() => { const mb = Logic.miBote(e, me.id); return mb ? `<div class="card tight mt-s" style="background:rgba(61,214,208,.08);border-color:rgba(61,214,208,.35)"><div class="small">${ICON.boat} Vas en <b>${esc(mb.barco.nombre)}</b> <span class="xs muted">${esc(mb.barco.clase)}${mb.sinBote ? ' · bote a confirmar' : ''}</span> · <b>${esc(mb.asiento)}</b></div>${mb.companeros.length ? `<div class="xs muted mt-s">Con ${esc(mb.companeros.join(', '))}</div>` : ''}</div>` : Logic.botesDe(e).length ? `<div class="small mt-s">${ICON.boat} Botes: <b>${esc(Logic.botesTxt(e))}</b>${e.tipo === 'agua' ? ' <span class="xs muted">· todavía no te asignaron bote</span>' : ''}</div>` : ''; })()}
           ${e.bloques && (e.bloques.length > 1 || (e.bloques[0] && e.bloques[0].reps > 1)) && U.descBloques(e.bloques) !== e.titulo ? `<div class="small mt-s">${esc(U.descBloques(e.bloques))}</div>` : ''}
@@ -119,6 +119,7 @@ const Athlete = (() => {
         <span class="tag">${ICON.clock} ${esc(e.hora || '')}${e.horaFin ? '–' + esc(e.horaFin) : ''}</span>
         <span class="tag" style="color:${eq.color};border-color:${eq.color}">${esc(eq.nombre)}</span>
         ${e.esTest ? '<span class="tag amber">Test</span>' : ''}
+        ${((z) => (z ? `<span class="cat-tag" style="--c:${Logic.CATEGORIAS[z].color};font-size:12px;padding:2px 7px">${Logic.CATEGORIAS[z].nombre} · ${esc(Logic.CATEGORIAS[z].desc)}</span>` : ''))(Logic.normZona(e.categoria))}
       </div>
       ${bloques.length ? seccion('Plan', `<div class="card tight">${bloques.map((b, i) => `<div class="row gap" style="padding:6px 0;${i ? 'border-top:1px solid var(--line)' : ''}"><span class="mono xs muted" style="width:18px">${i + 1}</span><b class="grow">${esc(U.descBloques([b]))}</b>${b.reps > 1 ? `<span class="xs muted">${b.reps} series</span>` : ''}</div>`).join('')}
         <div class="row gap wrap xs muted mt-s" style="border-top:1px solid var(--line);padding-top:8px"><span>Total ~<b class="mono">${U.fmtM(U.metrosEstimados(bloques))}</b></span>${durMin && bloques.every((x) => x.tipo === 'tiempo') ? `<span>Duración con pausas ~<b class="mono">${esc(U.fmtDuracion(durMin))}</b></span>` : ''}</div></div>`) : ''}
@@ -269,6 +270,7 @@ const Athlete = (() => {
       <div class="small" data-estado></div>
       ${otros.length ? `<div class="eyebrow mt-l mb-s">También sin anotar</div>
         <div class="card flush list">${otros.map((e) => item(`data-ent="${e.id}"`, ICON.cal, esc(e.titulo), `${esc(U.cuando(e.fecha))} · ${esc((Logic.TIPOS[e.tipo] || {}).nombre || '')}`)).join('')}</div>` : ''}
+      ${Fotos.listaDepHTML(me.id)}
       <div class="eyebrow mt-l mb-s">Otro trabajo</div>
       <div class="card flush list">
         ${item('data-vivo', `<span class="cyan">${ICON.bt || '📶'}</span>`, 'Conectar al ergómetro', 'Datos en vivo por Bluetooth (PM5)')}
@@ -289,6 +291,19 @@ const Athlete = (() => {
       });
     }
     U.on(main, 'click', '[data-ent]', (e, b) => { flow = null; location.hash = '#/ergo/' + b.dataset.ent; });
+    U.on(main, 'click', '[data-ver-foto]', (e, img) => Fotos.verGrande(img.src));
+    U.on(main, 'click', '[data-reintentar]', (e, b) => {
+      const foto = DB.get('fotos', b.closest('[data-foto-id]').dataset.fotoId);
+      if (!foto) return;
+      const ent = foto.entrenoId ? DB.get('entrenos', foto.entrenoId) : null;
+      flow = nuevoFlow(ent, { paso: 'leyendo', fotoId: foto.id, ...(ent ? {} : { tipo: foto.tipo, titulo: foto.titulo, fecha: foto.fecha }) });
+      pintarFlow(host);
+      leerFotos(host, Fotos.aFiles(foto));
+    });
+    U.on(main, 'click', '[data-borrar-foto]', async (e, b) => {
+      if (!(await U.confirmar('¿Borrar esta foto? El entrenador ya no la va a ver.', { ok: 'Borrar', peligro: true }))) return;
+      DB.del('fotos', b.closest('[data-foto-id]').dataset.fotoId); vElegir(host);
+    });
     U.on(main, 'click', '[data-libre]', () => { flow = nuevoFlow(null, { paso: 'libre' }); pintarFlow(host); });
     U.on(main, 'click', '[data-repetir]', (e, b) => {
       const r = DB.get('resultados', b.dataset.repetir);
@@ -316,9 +331,12 @@ const Athlete = (() => {
   }
 
   async function leerFotos(host, files) {
+    const me = yo();
+    let chicas = null;
     try {
-      const { sesiones, fotos } = await Gemini.analizar(files, (t) => { const el = $('[data-estado]', host); if (el) el.textContent = t; });
-      if (!sesiones.length || !sesiones[0].series.length) throw new Error('no se encontraron datos en la foto. Probá con más luz o más cerca de la pantalla.');
+      chicas = await Fotos.prepararChicas(files).catch(() => null);
+      const { sesiones, fotos } = await Fotos.conTiempo(Gemini.analizar(files, (t) => { const el = $('[data-estado]', host); if (el) el.textContent = t; }));
+      if (!sesiones.length || !sesiones[0].series.length) { const e = new Error('no se encontraron datos en la foto. Probá con más luz o más cerca de la pantalla.'); e.sinDatos = true; throw e; }
       const s = sesiones[0];
       flow.series = s.series;
       flow.fotos = fotos;
@@ -327,9 +345,18 @@ const Athlete = (() => {
       flow.paso = 'revisar';
       if (sesiones.length > 1) U.toast(`La IA encontró ${sesiones.length} sesiones; se carga la primera.`);
     } catch (err) {
-      console.error(err);
-      U.toast('No se pudo leer la foto: ' + err.message, 'error');
-      flow.paso = flow.plan.length ? 'modo' : 'libre';
+      console.warn(err);
+      if (err.sinDatos || !chicas || !chicas.length) {
+        U.toast('No se pudo leer la foto: ' + err.message, 'error');
+        flow.paso = flow.plan.length ? 'modo' : 'libre';
+      } else {
+        // La IA falló o tardó: la foto se guarda en Supabase para el entrenador (o para reintentar)
+        const f = Fotos.guardar({ id: flow.fotoId, deportistaId: me.id, entrenoId: flow.entrenoId, fecha: flow.fecha, tipo: flow.tipo, titulo: flow.titulo, fotos: chicas, motivo: err.message });
+        flow.fotoId = f.id;
+        flow.errorIA = err.sinFuncion ? 'La lectura automática todavía no está activada en el club.' : err.message;
+        flow.sinFuncion = !!err.sinFuncion;
+        flow.paso = 'foto-guardada';
+      }
     }
     pintarFlow(host);
   }
@@ -354,6 +381,28 @@ const Athlete = (() => {
     if (f.paso === 'leyendo') {
       main.innerHTML = cabFlow('', 'Leyendo foto') + `<div class="photo-zone mt-l"><div class="spinner" style="width:36px;height:36px"></div><h3 class="mt">Leyendo la pantalla…</h3><div class="small muted mt-s" data-estado>Preparando fotos…</div></div>`;
       bindCab(main, host);
+      return;
+    }
+
+    if (f.paso === 'foto-guardada') {
+      const foto = f.fotoId ? DB.get('fotos', f.fotoId) : null;
+      main.innerHTML = cabFlow('', 'Foto guardada') + `
+        <div class="photo-zone mt-l"><div class="ic amber">${ICON.camera}</div>
+          <h3 class="mt-s">No pudimos leer la foto ahora</h3>
+          <div class="small muted mt-s">${esc(f.errorIA || '')}</div>
+          ${foto ? `<div class="thumbs mt" style="justify-content:center">${foto.fotos.map((u) => `<img src="${u}" alt="">`).join('')}</div>` : ''}
+          <div class="card tight mt small" style="text-align:left"><b>${ICON.check} Tu foto quedó guardada.</b> El entrenador la va a revisar y cargar los datos. También la podés reintentar más tarde desde <b>Anotar</b>.${navigator.onLine ? '' : ' Ahora no hay señal: se sube sola cuando vuelva.'}</div>
+        </div>
+        <button class="btn primary block lg mt" data-reintentar-ia>Reintentar ahora</button>
+        <button class="btn block lg mt-s" data-a-mano>${ICON.edit} Anotar a mano</button>
+        <button class="btn ghost block mt-s" data-listo>Listo, que la cargue el entrenador</button>
+        ${f.sinFuncion ? `<div class="center mt"><button class="link-btn xs" data-clave-tmp>${ICON.sparkle} ¿Tenés una clave de Gemini? Usala en este celular</button></div>` : ''}`;
+      const bClave = $('[data-clave-tmp]', main);
+      if (bClave) bClave.onclick = async () => { if (await Gemini.pedirClave()) $('[data-reintentar-ia]', main).click(); };
+      bindCab(main, host);
+      $('[data-reintentar-ia]', main).onclick = () => { if (!foto) return; f.paso = 'leyendo'; pintarFlow(host); leerFotos(host, Fotos.aFiles(foto)); };
+      $('[data-a-mano]', main).onclick = () => { if (f.plan.length) { f.paso = 'serie'; f.idx = 0; } else f.paso = 'libre'; pintarFlow(host); };
+      $('[data-listo]', main).onclick = () => { flow = null; location.hash = '#/semana'; };
       return;
     }
 
@@ -546,6 +595,7 @@ const Athlete = (() => {
           series: f.series, energia: f.energia, coste: f.coste, comentario: f.comentario, fuente: f.fuente, creado: new Date().toISOString(),
           ...(f.tipo === 'agua' ? { bote: f.bote, condiciones: f.condiciones, grupo: f.grupo || (f.bote && f.bote.tripulacion.filter(Boolean).length > 1 ? U.uid() : null) } : {}),
         }));
+        Fotos.resolver(me.id, f.entrenoId, f.fotoId);
         flow = null;
         const m = Logic.mejores(me.id);
         const record = r.series.some((s) => s.parcial && s.parcial === m.mejorParcial);
@@ -800,10 +850,7 @@ const Athlete = (() => {
   }
 
   function bindFotos(main, host) {
-    U.on(main, 'click', '[data-foto]', (e, b) => {
-      fotoDe = principal ? null : pendientes.find((x) => x.fecha === hoy) || null;
-      $(`[data-in="${b.dataset.foto}"]`, main).click();
-    });
+    U.on(main, 'click', '[data-foto]', (e, b) => { $(`[data-in="${b.dataset.foto}"]`, main).click(); });
     $$('input[type=file]', main).forEach((inp) => {
       inp.onchange = async () => {
         const files = [...inp.files]; inp.value = '';
@@ -896,6 +943,8 @@ const Athlete = (() => {
         ${Metas.instalarHTML()}
         ${Metas.notifHTML()}
         ${App.temaHTML()}
+        <div class="list-item click" data-tutorial>${ICON.sparkle}<span class="grow">Ver el tutorial de la app</span><span class="dim">${ICON.right}</span></div>
+        ${Gemini.tieneClave() ? `<div class="list-item click" data-clave-ia>${ICON.sparkle}<span class="grow">Clave temporal de Gemini<div class="xs muted">Guardada solo en este celular</div></span><span class="dim">${ICON.right}</span></div>` : ''}
       </div>
       <details class="plegable card mt-l"><summary><span class="grow">Mis datos personales</span><span class="xs muted">${[me.peso ? me.peso + ' kg' : '', me.altura ? me.altura + ' cm' : ''].filter(Boolean).join(' · ') || 'Completalos'}</span></summary>
       <form class="mt" data-f><div class="form-grid">
@@ -911,6 +960,8 @@ const Athlete = (() => {
       DB.put('deportistas', { ...me, ...f, peso: f.peso ? Number(String(f.peso).replace(',', '.')) : null, altura: f.altura ? Number(f.altura) : null });
       U.toast('Guardado', 'ok');
     };
+    U.on(main, 'click', '[data-tutorial]', () => Tutorial.abrir({ repetir: true }));
+    U.on(main, 'click', '[data-clave-ia]', async () => { await Gemini.pedirClave(); vPerfil(host); });
     U.on(main, 'click', '[data-logout]', () => App.logout());
   }
 

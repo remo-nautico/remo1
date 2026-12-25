@@ -883,3 +883,47 @@ body.vivo-on .ath-page > .row:first-child .icon-btn { width: 36px; height: 36px;
   body.vivo-on .ath-page > .row.gap { font-size: 13px; }
   body.vivo-on .ath-page > .row.gap .btn.sm { padding: 4px 10px; }
 }
+
+/* Elegir zona Z1…Z6 al programar */
+.zona-picker { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.zona-op { --c: var(--muted); position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; text-align: center; min-width: 0; }
+.zona-op input { position: absolute; opacity: 0; pointer-events: none; }
+.zona-op b { font: 700 15px/1.1 var(--mono); color: var(--c); }
+.zona-op small { font-size: 9.5px; line-height: 1.15; color: var(--muted); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.zona-op:has(input:checked) { border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); box-shadow: 0 0 0 1px var(--c) inset; }
+.zona-op:has(input:focus-visible) { outline: 2px solid var(--c); outline-offset: 2px; }
+@media (max-width: 560px) { .zona-picker { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* Fotos que la IA no pudo leer */
+.aviso-fotos { display: flex; align-items: center; gap: 12px; color: var(--text); border-color: rgba(255, 181, 71, .45); background: rgba(255, 181, 71, .07); text-decoration: none; }
+.aviso-fotos > span:first-child svg { width: 22px; height: 22px; }
+.fotos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.foto-card .thumbs img { cursor: zoom-in; }
+.li-foto { width: 44px; height: 44px; object-fit: cover; border-radius: 8px; flex: none; cursor: zoom-in; }
+.reg-form .thumbs img { width: auto; height: 170px; max-width: 100%; object-fit: contain; background: #000; cursor: zoom-in; }
+
+/* Tutorial de la primera entrada */
+.tuto { position: fixed; inset: 0; z-index: 9000; }
+.tuto-fondo { position: absolute; inset: 0; background: rgba(4, 8, 14, .78); backdrop-filter: blur(3px); }
+.tuto-hueco { position: absolute; border-radius: 14px; box-shadow: 0 0 0 9999px rgba(4, 8, 14, .78); outline: 2px solid var(--green); transition: all .25s ease; pointer-events: none; }
+.tuto-card { position: absolute; background: var(--panel); border: 1px solid var(--line2); border-radius: 18px; padding: 20px; box-shadow: 0 20px 60px rgba(0, 0, 0, .5); color: var(--text); }
+.tuto-card.centro { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(440px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; text-align: center; }
+.tuto-card.centro form { text-align: left; }
+.tuto-card.flota { transition: top .25s ease, left .25s ease; }
+.tuto-card h2 { margin: 6px 0 8px; }
+.tuto-card h3 { margin: 8px 0 6px; }
+.tuto-card p { margin: 0 0 8px; line-height: 1.45; }
+.tuto-ic { width: 56px; height: 56px; margin: 0 auto 6px; display: grid; place-items: center; border-radius: 16px; background: var(--green); color: #06110a; }
+.tuto-ic svg { width: 28px; height: 28px; }
+.tuto-puntos { display: flex; gap: 5px; }
+.tuto-puntos i { height: 4px; flex: 1; border-radius: 3px; background: var(--line2, #2a3646); }
+.tuto-puntos i.on { background: var(--green); }
+.tuto-puntos i.ok { background: color-mix(in srgb, var(--green) 45%, transparent); }
+.tuto-opciones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tuto-op { position: relative; display: block; cursor: pointer; }
+.tuto-op input { position: absolute; opacity: 0; }
+.tuto-op span { display: block; text-align: center; padding: 11px 8px; border: 1px solid var(--line2, #2a3646); border-radius: 10px; font-weight: 600; }
+.tuto-op input:checked + span { border-color: var(--green); background: color-mix(in srgb, var(--green) 14%, transparent); color: var(--green); }
+.tuto-op input:focus-visible + span { outline: 2px solid var(--green); outline-offset: 2px; }
+body.tuto-on { overflow: hidden; }
+body.tuto-on .toast { z-index: 9500; }
