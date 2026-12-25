@@ -1018,7 +1018,7 @@
       rs.sort((a, b) => (conParcial ? (a.parcial || 1e9) - (b.parcial || 1e9) : (b.metros || 0) - (a.metros || 0)));
       const ra = Logic.anotaronEntreno(e);
       const varios = Logic.equiposEntreno(e).length !== 1;
-      resumen = `<div class="row between gap wrap mb-s"><span class="eyebrow">${conParcial ? 'Ordenado por parcial /500' : 'Ordenado por metros'}</span><span class="xs muted">${ra.anot}/${ra.total} anotaron</span></div>`;
+      resumen = `<div class="row between gap wrap mb-s"><span class="eyebrow">${conParcial ? 'Ordenado por parcial /500' : 'Ordenado por metros'}</span><span class="xs muted">${ra.anot}/${ra.total} anotaron${ra.aus ? ` · ${ra.aus} no ${ra.aus > 1 ? 'fueron' : 'fue'}` : ''}</span></div>`;
       lista = rs.map((r, i) => {
         const d = DB.get('deportistas', r.deportistaId) || { id: r.deportistaId, nombre: '—' };
         const sub = [varios ? esc(Logic.nombresEquipos(d) || '') : '', r.metros ? U.fmtM(r.metros) : '', r.tiempo ? U.fmtTiempo(r.tiempo) : '', r.vatios ? r.vatios + ' W' : '', r.spm ? r.spm + ' spm' : '', r.ppm ? r.ppm + ' ppm' : ''].filter(Boolean).join(' · ');

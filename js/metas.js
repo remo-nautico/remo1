@@ -21,7 +21,7 @@ const Metas = (() => {
     const desde = U.addDias(U.hoy(), -7);
     return DB.where('avisos', (a) => (a.para || []).includes(depId) && !v.has(a.id) && (a.creado || '').slice(0, 10) >= desde)
       // Si ya anotó ese entreno, el aviso de "te falta anotar" no hace falta
-      .filter((a) => !(a.tipo === 'anotar' && a.entrenoId && Logic.resultadoDe(a.entrenoId, depId)))
+      .filter((a) => !(a.tipo === 'anotar' && a.entrenoId && (Logic.resultadoDe(a.entrenoId, depId) || Logic.ausenciaDe(a.entrenoId, depId))))
       .sort((a, b) => (b.creado || '').localeCompare(a.creado || ''));
   }
   function avisosHTML(depId) {
@@ -68,7 +68,7 @@ const Metas = (() => {
     const eqs = Logic.equiposDe(me);
     Logic.entrenosDia(hoy, eqs.length ? eqs : null).forEach((e) => {
       const k = 'e:' + e.id;
-      if (ya.has(k) || Logic.resultadoDe(e.id, me.id)) return;
+      if (ya.has(k) || Logic.resultadoDe(e.id, me.id) || Logic.ausenciaDe(e.id, me.id)) return;
       const mb = e.tipo === 'agua' ? Logic.miBote(e, me.id) : null;
       mostrar(`Hoy ${e.hora || ''} · ${e.titulo || 'Entreno'}`.trim(), mb ? `Vas en ${mb.barco.nombre} (${mb.barco.clase}) · ${mb.asiento}` : ([U.descBloques(e.bloques), e.notas].find((x) => x && x !== e.titulo) || 'Tocá para ver el detalle.'), k);
       ya.add(k);

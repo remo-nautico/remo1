@@ -42,7 +42,7 @@ const DB = (() => {
   const CFG = window.REMO_CONFIG || {};
   const LS_SESION = 'remo-sesion-v1';
   const COLECCIONES = ['equipos', 'deportistas', 'plantillas', 'entrenos', 'resultados', 'eventos',
-    'barcos', 'remos', 'incidencias', 'tripulaciones', 'rankings', 'entrenadores', 'solicitudes', 'ajustes', 'avisos', 'fotos'];
+    'barcos', 'remos', 'incidencias', 'tripulaciones', 'rankings', 'entrenadores', 'solicitudes', 'ajustes', 'avisos', 'fotos', 'asistencia'];
   // Las fotos que la IA no pudo leer se guardan en Supabase como filas de "resultados" con id "fot_…":
   // así el deportista las puede subir con los permisos que ya tiene (sus propios resultados)
   // sin tocar la base. En la app viven aparte, en la colección "fotos".

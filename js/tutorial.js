@@ -34,14 +34,14 @@ const Tutorial = (() => {
   /* ---------------- Pasos del recorrido ---------------- */
   // sel: lo que se resalta (el primero visible); ir: a qué pantalla se pasa antes
   const PASOS_DEP = [
-    { ir: '#/semana', sel: ['[data-tab=semana]'], titulo: 'Semana', txt: 'Acá ves <b>el entreno de hoy y el próximo</b>, con el horario, el plan, la zona (Z1 a Z6) y en qué bote vas. Tocá un día para ver ese entreno, y tocá la tarjeta para ver el detalle completo.' },
+    { ir: '#/semana', sel: ['[data-tab=semana]'], titulo: 'Semana', txt: 'Acá ves <b>el entreno de hoy y el próximo</b>, con el horario, el plan, la zona (Z1 a Z6) y en qué bote vas. Tocá un día para ver ese entreno, y tocá la tarjeta para ver el detalle completo. Si no podés ir (o no fuiste), tocá <b>Aviso que no voy</b> y elegí el motivo: le llega a tu entrenador.' },
     { ir: '#/ergo', sel: ['[data-tab=ergo]'], titulo: 'Anotar', txt: 'Después de entrenar anotás tu trabajo de tres formas:<br>📷 <b>Foto</b>: le sacás una foto a la pantalla del ergómetro o del cuenta remadas y la IA lee los datos.<br>📶 <b>En vivo</b>: remás conectado al PM5 por Bluetooth.<br>✏️ <b>A mano</b>: cargás serie por serie.<br>Si la foto no se puede leer, queda guardada y el entrenador la carga.' },
     { ir: '#/datos', sel: ['[data-tab=datos]'], titulo: 'Mis datos', txt: 'Tus números: metros, mejores parciales, tu 2000 y la lista de todos tus entrenamientos, con gráficos para ver cómo vas mejorando.' },
     { ir: '#/tabla', sel: ['[data-tab=tabla]'], titulo: 'Tabla', txt: 'La tabla del <b>último entreno</b> de tu equipo: el parcial de cada 500 de todos, separada en chicas y chicos.' },
     { ir: '#/perfil', sel: ['[data-tab=perfil]'], titulo: 'Perfil', txt: 'Tus datos personales, el modo claro u oscuro, los avisos y cerrar sesión. Desde acá podés <b>volver a ver este tutorial</b> cuando quieras.' },
   ];
   const PASOS_COACH = [
-    { ir: '#/panel', sel: ['.side a[href="#/panel"]', '[data-ctab=panel]'], titulo: 'Panel general', txt: 'Lo de <b>hoy</b> y la semana: los entrenos de cada equipo, quién anotó, los mejores parciales y lo pendiente (solicitudes, quién no anotó, fotos para revisar, incidencias).' },
+    { ir: '#/panel', sel: ['.side a[href="#/panel"]', '[data-ctab=panel]'], titulo: 'Panel general', txt: 'Lo de <b>hoy</b> y la semana: los entrenos de cada equipo, quién anotó (y quién avisó que no fue), los mejores parciales y lo pendiente (solicitudes, quién no anotó, fotos para revisar, incidencias).' },
     { sel: ['[data-ctab=programar]', '.main [data-programar]'], titulo: 'Programar entrenos', txt: 'Armá el entreno: equipos, horario, series, qué anotan los deportistas y la <b>zona del trabajo (Z1 a Z6)</b>. Podés usar plantillas y repetirlo cada semana.' },
     { ir: '#/calendario', sel: ['.side a[href="#/calendario"]', '[data-ctab=calendario]'], titulo: 'Calendario', txt: 'Todos los entrenos y eventos del mes. Desde acá los movés o copiás.' },
     { ir: '#/remeros', sel: ['.side a[href="#/remeros"]', '[data-ctab=remeros]'], titulo: 'Remeros del club', txt: 'Cada deportista con sus datos, resultados y evolución. También armás los equipos.' },

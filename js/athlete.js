@@ -61,6 +61,7 @@ const Athlete = (() => {
     for (let k = 1; k <= 30 && !prox; k++) prox = Logic.entrenosDia(U.addDias(hoy, k), eqF)[0] || null;
     const tarjeta = (e, etiqueta, extra = '') => {
       const res = Logic.resultadoDe(e.id, me.id);
+      const aus = res ? null : Logic.ausenciaDe(e.id, me.id);
       return `<div class="work-card ${extra}" data-detalle="${e.id}" style="cursor:pointer">
           <div class="row between"><span class="eyebrow">${etiqueta}${e.hora ? ` · <span class="mono cyan" style="font-size:15px">${esc(e.hora)}${e.horaFin ? '–' + esc(e.horaFin) : ''}</span>` : ''}</span><span class="row gap-s">${((z) => (z ? `<span class="cat-tag" style="--c:${Logic.CATEGORIAS[z].color};margin:0">${Logic.CATEGORIAS[z].nombre}</span>` : ''))(Logic.normZona(e.categoria))}<span class="tag">${(Logic.TIPOS[e.tipo] || {}).corto || ''}</span></span></div>
           <div class="row between"><div class="t">${esc(e.titulo)}</div>${e.bloques && e.bloques.length ? `<span class="mono small muted">${U.fmtM(U.metrosEstimados(e.bloques))}</span>` : ''}</div>
@@ -69,7 +70,9 @@ const Athlete = (() => {
           ${e.notas ? `<div class="small muted mt-s">${esc(e.notas)}</div>` : ''}
           <div class="xs cyan mt-s">Tocá para ver el entreno completo ›</div>
           ${res ? `<div class="row gap mt" style="border-top:1px solid var(--line);padding-top:10px"><span class="green">${ICON.check}</span><span class="small grow">Anotado · <b class="mono">${U.fmtTiempo(res.parcial)}</b> /500</span><span class="small green" data-go="#/ergo/${e.id}">Ver ›</span></div>`
-          : e.anota && e.anota.length && e.fecha <= hoy ? `<button class="btn primary block upper mt" data-go="#/ergo/${e.id}">${ICON.plus} Anotar resultados</button>` : e.anota && e.anota.length ? '<div class="xs muted mt-s">Ese día vas a anotar tus datos acá.</div>' : ''}
+          : aus ? `<div class="row gap mt" style="border-top:1px solid var(--line);padding-top:10px"><span class="amber">${ICON.x}</span><span class="small grow">${e.fecha < hoy ? 'No fuiste' : e.fecha === hoy ? 'Hoy no vas' : 'Avisaste que no vas'}${Logic.txtAusencia(aus) ? ` · <span class="muted">${esc(Logic.txtAusencia(aus))}</span>` : ''}</span><button class="link small cyan" data-no-fui="${e.id}">Cambiar</button></div>`
+          : `${e.anota && e.anota.length && e.fecha <= hoy ? `<button class="btn primary block upper mt" data-go="#/ergo/${e.id}">${ICON.plus} Anotar resultados</button>` : e.anota && e.anota.length ? '<div class="xs muted mt-s">Ese día vas a anotar tus datos acá.</div>' : ''}
+            <button class="link-btn xs mt-s" data-no-fui="${e.id}">${e.fecha < hoy ? 'No fui a este entreno' : 'Aviso que no voy'}</button>`}
         </div>`;
     };
     main.innerHTML = `
@@ -95,6 +98,7 @@ const Athlete = (() => {
     U.on(main, 'click', '[data-sem]', (ev, b) => { const n = Number(b.dataset.sem); st.semana = n === 0 ? U.lunes(hoy) : U.addDias(st.semana, 7 * n); st.dia = n === 0 ? hoy : U.semanaDe(st.semana)[0]; vSemana(host); });
     U.on(main, 'click', '[data-dia]', (ev, b) => { st.dia = b.dataset.dia; vSemana(host); });
     U.on(main, 'click', '[data-go]', (ev, b) => { location.hash = b.dataset.go; });
+    U.on(main, 'click', '[data-no-fui]', (ev, b) => Registro.ausenciaModal({ entreno: DB.get('entrenos', b.dataset.noFui), deportistaId: me.id, onOk: () => vSemana(host) }));
     U.on(main, 'click', '[data-detalle]', (ev, b) => { if (ev.target.closest('[data-go], button')) return; detalleEntreno(b.dataset.detalle, () => vSemana(host)); });
   }
 
@@ -127,14 +131,20 @@ const Athlete = (() => {
       ${e.anota && e.anota.length ? seccion('Qué anotás', `<div class="row gap-s wrap">${e.anota.map((k) => `<span class="tag">${esc(Logic.ANOTA[k] || k)}</span>`).join('')}${e.conComentario ? '<span class="tag">comentario</span>' : ''}</div>`) : ''}
       ${e.tipo === 'agua' ? seccion('Botes', `${mb ? `<div class="card tight mb-s" style="background:rgba(61,214,208,.08);border-color:rgba(61,214,208,.35)"><div class="small">${ICON.boat} Vas en <b>${esc(mb.barco.nombre)}</b> <span class="xs muted">${esc(mb.barco.clase)}${mb.sinBote ? ' · bote a confirmar' : ''}</span> · <b>${esc(mb.asiento)}</b></div></div>` : '<div class="small muted mb-s">Todavía no te asignaron bote.</div>'}
         ${botes.length ? `<div class="grid2" style="gap:8px">${botes.map((x) => `<div class="card tight"><b class="small">${esc(x.barco ? x.barco.nombre : x.nombre)} <span class="xs muted">${esc(x.clase)}</span></b><div class="xs mt-s">${x.asientos.map((d, i) => `<div><span class="muted">${Logic.nombreAsiento(x.clase, i)}:</span> ${d ? `<span class="${d === me.id ? 'cyan' : ''}">${esc(Logic.nombreDep(d))}${d === me.id ? ' (vos)' : ''}</span>` : '<span class="dim">vacío</span>'}</div>`).join('')}</div></div>`).join('')}</div>` : ''}`) : ''}
+      ${!res && Logic.ausenciaDe(e.id, me.id) ? seccion('Asistencia', `<div class="card tight small"><span class="amber">${ICON.x}</span> ${e.fecha < hoy ? 'No fuiste' : 'Avisaste que no vas'}${Logic.txtAusencia(Logic.ausenciaDe(e.id, me.id)) ? ' · ' + esc(Logic.txtAusencia(Logic.ausenciaDe(e.id, me.id))) : ''}</div>`) : ''}
       ${res ? seccion('Tu resultado', `<div class="card tight row gap wrap"><span class="green">${ICON.check}</span>${res.metros ? `<span class="small"><b class="mono">${U.fmtM(res.metros)}</b></span>` : ''}${res.tiempo ? `<span class="small"><b class="mono">${esc(U.fmtDuracion(res.tiempo))}</b></span>` : ''}${res.parcial ? `<span class="small"><b class="mono">${U.fmtTiempo(res.parcial)}</b> /500</span>` : ''}</div>`) : ''}
       <div class="row gap end mt">
+        ${res ? '' : `<button type="button" class="btn ghost" data-no-fui>${Logic.ausenciaDe(e.id, me.id) ? 'Cambiar asistencia' : e.fecha < hoy ? 'No fui' : 'No voy'}</button>`}
+        <span class="grow"></span>
         <button type="button" class="btn ghost" data-close>Cerrar</button>
         ${res ? `<button type="button" class="btn" data-ir="#/ergo/${e.id}">Ver mi resultado</button>` : e.anota && e.anota.length && e.fecha <= hoy ? `<button type="button" class="btn primary" data-ir="#/ergo/${e.id}">${ICON.plus} Anotar resultados</button>` : ''}
       </div>`;
     U.modal({
       titulo: e.titulo || 'Entreno', sub: `${U.DIAS[U.diaSemana(e.fecha)]} ${U.parse(e.fecha).getDate()} · ${e.hora || ''}`, ancho: 560, html,
-      onMount: (el, close) => { U.on(el, 'click', '[data-ir]', (ev, b) => { close(); location.hash = b.dataset.ir; }); },
+      onMount: (el, close) => {
+        U.on(el, 'click', '[data-ir]', (ev, b) => { close(); location.hash = b.dataset.ir; });
+        U.on(el, 'click', '[data-no-fui]', () => { close(); Registro.ausenciaModal({ entreno: e, deportistaId: me.id, onOk: refrescar }); });
+      },
       onClose: refrescar,
     });
   }
@@ -231,14 +241,14 @@ const Athlete = (() => {
   // Entrenos de ergo de los últimos días que todavía no anotó (para el modo en vivo)
   function ergoPendientes() {
     const me = yo(), hoy = U.hoy();
-    return DB.where('entrenos', (e) => e.tipo === 'ergo' && e.fecha <= hoy && e.fecha >= U.addDias(hoy, -4) && Logic.entrenoDeEquipo(e, misEquipos(me)) && !Logic.resultadoDe(e.id, me.id))
+    return DB.where('entrenos', (e) => e.tipo === 'ergo' && e.fecha <= hoy && e.fecha >= U.addDias(hoy, -4) && Logic.entrenoDeEquipo(e, misEquipos(me)) && !Logic.resultadoDe(e.id, me.id) && !Logic.ausenciaDe(e.id, me.id))
       .sort((a, b) => b.fecha.localeCompare(a.fecha) || (a.hora || '').localeCompare(b.hora || ''));
   }
   function vElegir(host) {
     const main = vista(host);
     const me = yo();
     const hoy = U.hoy();
-    const pendientes = DB.where('entrenos', (e) => e.fecha <= hoy && e.fecha >= U.addDias(hoy, -4) && e.anota && e.anota.length && Logic.entrenoDeEquipo(e, misEquipos(me)) && !Logic.resultadoDe(e.id, me.id)).sort((a, b) => b.fecha.localeCompare(a.fecha));
+    const pendientes = DB.where('entrenos', (e) => e.fecha <= hoy && e.fecha >= U.addDias(hoy, -4) && e.anota && e.anota.length && Logic.entrenoDeEquipo(e, misEquipos(me)) && !Logic.resultadoDe(e.id, me.id) && !Logic.ausenciaDe(e.id, me.id)).sort((a, b) => b.fecha.localeCompare(a.fecha));
     // El entreno del día (o el último sin anotar) va arriba, con las tres formas de anotarlo
     const principal = pendientes.find((x) => x.fecha === hoy) || pendientes[0] || null;
     const otros = pendientes.filter((x) => x !== principal);
@@ -258,7 +268,7 @@ const Athlete = (() => {
             ${principal.tipo === 'ergo' ? `<button class="modo vivo" data-p-vivo>${ICON.bt || '📶'}<b>En vivo</b><small>Conectado al PM5</small></button>` : ''}
             <button class="modo" data-p-mano>${ICON.edit}<b>A mano</b><small>Serie por serie</small></button>
           </div>
-          <button class="link-btn xs mt-s" data-p-galeria>${ICON.image} Elegir una foto de la galería</button>
+          <div class="row between gap wrap mt-s"><button class="link-btn xs" data-p-galeria>${ICON.image} Elegir una foto de la galería</button><button class="link-btn xs" data-p-nofui>${ICON.x} No fui a este entreno</button></div>
         </div>`
       : `<div class="photo-zone mt">
           <div class="ic">${ICON.camera}</div>
@@ -283,6 +293,7 @@ const Athlete = (() => {
     if (principal) {
       U.on(main, 'click', '[data-p-foto]', () => { fotoDe = principal; $('[data-in="camara"]', main).click(); });
       U.on(main, 'click', '[data-p-galeria]', () => { fotoDe = principal; $('[data-in="galeria"]', main).click(); });
+      U.on(main, 'click', '[data-p-nofui]', () => Registro.ausenciaModal({ entreno: principal, deportistaId: me.id, onOk: () => vElegir(host) }));
       U.on(main, 'click', '[data-p-vivo]', () => { flow = nuevoFlow(principal, { paso: 'vivo', desde: 'elegir' }); pintarFlow(host); });
       U.on(main, 'click', '[data-p-mano]', () => {
         // En el agua pasa por la pantalla del entreno (puede usar las series de su bote)
@@ -592,10 +603,11 @@ const Athlete = (() => {
         const r = DB.put('resultados', Logic.armarResultado({
           id: f.entrenoId ? `res_${f.entrenoId}_${me.id}` : undefined,
           deportistaId: me.id, entrenoId: f.entrenoId, fecha: f.fecha, tipo: f.tipo, titulo: f.titulo || 'Sesión libre',
-          series: f.series, energia: f.energia, coste: f.coste, comentario: f.comentario, fuente: f.fuente, creado: new Date().toISOString(),
+          series: f.series, energia: f.energia, coste: f.coste, comentario: f.comentario, fuente: f.fuente, creado: new Date().toISOString(), ...Logic.firma(),
           ...(f.tipo === 'agua' ? { bote: f.bote, condiciones: f.condiciones, grupo: f.grupo || (f.bote && f.bote.tripulacion.filter(Boolean).length > 1 ? U.uid() : null) } : {}),
         }));
         Fotos.resolver(me.id, f.entrenoId, f.fotoId);
+        Registro.quitarAusencia(f.entrenoId, me.id);
         flow = null;
         const m = Logic.mejores(me.id);
         const record = r.series.some((s) => s.parcial && s.parcial === m.mejorParcial);

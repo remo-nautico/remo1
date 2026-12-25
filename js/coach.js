@@ -145,7 +145,7 @@ const Coach = (() => {
         <div class="title click" data-entreno="${e.id}" style="cursor:pointer">${esc(e.titulo)}</div>
         <div class="wk"><b class="mono xs" style="color:${tipo.color}">${tipo.corto}</b> ${esc([U.descBloques(e.bloques), e.notas].find((x) => x && x.trim() !== (e.titulo || '').trim()) || '')}${anotan ? ' · anotan datos' : ''}${e.esTest ? ' · <span class="amber">test</span>' : ''}</div>
         ${e.tipo === 'agua' ? (() => { const bs = Logic.botesArmados(e); const lug = bs.reduce((a, b) => a + b.asientos.length, 0); const ocu = bs.reduce((a, b) => a + b.asientos.filter(Boolean).length, 0); return `<div class="row gap xs mt-s"><span class="muted grow ellipsis">${ICON.boat} ${bs.length ? esc(bs.map(Logic.nombreBote).join(', ')) : 'Sin armar'}</span><button class="link" data-botes="${e.id}">Armar botes ${lug ? `${ocu}/${lug}` : ''}</button></div>`; })() : ''}
-        ${anotan ? `<div class="row gap mt-s"><span class="small muted" style="width:80px">Anotaron</span><div class="progress"><i style="width:${ra.total ? (ra.anot / ra.total) * 100 : 0}%"></i></div><span class="mono small">${ra.anot}/${ra.total}</span></div>` : ''}
+        ${anotan ? `<div class="row gap mt-s"><span class="small muted" style="width:80px">Anotaron</span><div class="progress"><i style="width:${ra.total ? (ra.anot / ra.total) * 100 : 0}%"></i></div><span class="mono small">${ra.anot}/${ra.total}</span></div>${ra.aus ? `<div class="xs amber mt-s" style="padding-left:88px">${ra.aus} no ${ra.aus > 1 ? 'fueron' : 'fue'}</div>` : ''}` : ''}
         ${(() => { const tp = Logic.topEntreno(e); return tp.lista.length ? `<div class="top-mini mt-s click" data-entreno="${e.id}"><span class="xs muted">Top</span>${tp.lista.map((x, i) => `<span class="xs"><b>${['🥇', '🥈', '🥉'][i]}</b> ${esc(x.d.nombre.split(' ')[0])} <span class="mono muted">${esc(x.v.replace(' /500', ''))}</span></span>`).join('')}</div>` : ''; })()}
         <div class="meta">
           <span></span>
@@ -533,7 +533,8 @@ const Coach = (() => {
     const filas = deps.map((d) => ({ d, r: Logic.resultadoDe(e.id, d.id) }));
     const nSeries = Math.min(10, Math.max(0, ...filas.map((f) => (f.r ? f.r.series.length : 0))));
     const conR = filas.filter((f) => f.r && f.r.parcial).sort((a, b) => a.r.parcial - b.r.parcial);
-    const sinR = filas.filter((f) => !(f.r && f.r.parcial));
+    const ausDe = (d) => Logic.ausenciaDe(e.id, d.id);
+    const sinR = filas.filter((f) => !(f.r && f.r.parcial)).sort((a, b) => (!!a.r - !!b.r) * -1 || (!!ausDe(a.d) - !!ausDe(b.d)));
     const ra = Logic.anotaronEntreno(e);
     const html = `
       <div class="row gap wrap mb">
@@ -551,7 +552,7 @@ const Coach = (() => {
         ${tp.lista.slice(3).map((x, i) => `<div class="row gap small mt-s"><span class="mono muted" style="width:22px">${i + 4}º</span><span class="grow">${esc(x.d.nombre)}</span><span class="mono">${esc(x.v)}</span></div>`).join('')}</div>` : ''; })()}
       ${e.tipo === 'agua' && Logic.botesArmados(e).length ? `<div class="grid2 mb" style="gap:8px">${Logic.botesArmados(e).map((x) => `<div class="card tight"><b class="small">${ICON.boat} ${esc(x.barco ? x.barco.nombre : x.nombre)} <span class="xs muted">${esc(x.clase)}${x.barco ? '' : ' · sin bote'}</span></b><div class="xs mt-s">${x.asientos.map((d, i) => `<div><span class="muted">${Logic.nombreAsiento(x.clase, i)}:</span> ${d ? `<span>${esc(Logic.nombreDep(d))}</span>` : '<span class="dim">vacío</span>'}</div>`).join('')}</div></div>`).join('')}</div>` : ''}
       <div class="row gap wrap mb">
-        <span class="small">Anotaciones: <b class="mono">${ra.anot}/${ra.total}</b></span>
+        <span class="small">Anotaron: <b class="mono">${ra.anot}/${ra.total}</b>${ra.aus ? ` · <span class="amber">No fueron: <b class="mono">${ra.aus}</b></span>` : ''}${ra.total - ra.anot - ra.aus > 0 ? ` · <span class="muted">Sin anotar: <b class="mono">${ra.total - ra.anot - ra.aus}</b></span>` : ''}</span>
         <span class="grow"></span>
         ${e.tipo === 'agua' ? `<button class="btn sm" data-a="botes">${ICON.boat} Armar botes</button>` : ''}
         <button class="btn sm" data-a="editar">${ICON.edit} Editar</button>
@@ -562,7 +563,7 @@ const Coach = (() => {
         <thead><tr><th>Deportista</th>${e.tipo === 'agua' ? '<th>Bote</th>' : ''}${Array.from({ length: nSeries }, (_, i) => `<th class="r">${i + 1}</th>`).join('')}<th class="r" title="Última serie menos la primera">Caída</th><th class="r">/500</th><th class="r">W</th><th class="r">Spm</th><th class="r">Ppm</th><th class="r" title="Energía 1-5 · Coste 1-10">E · C</th><th></th></tr></thead>
         <tbody>
           ${conR.concat(sinR).map(({ d, r }) => `<tr>
-            <td><b>${esc(d.nombre)}</b>${r && r.comentario ? `<div class="xs muted">“${esc(r.comentario)}”</div>` : ''}${!r ? '<div class="xs dim">sin anotar</div>' : ''}</td>
+            <td><b>${esc(d.nombre)}</b>${r && r.comentario ? `<div class="xs muted">“${esc(r.comentario)}”</div>` : ''}${r ? `<div class="xs dim">${esc(Logic.quienAnoto(r))}</div>` : ausDe(d) ? `<div class="xs amber">No fue${Logic.txtAusencia(ausDe(d)) ? ' · ' + esc(Logic.txtAusencia(ausDe(d))) : ''} <button class="link xs cyan" data-ausente="${d.id}">cambiar</button></div>` : `<div class="xs dim">sin anotar · <button class="link xs cyan" data-ausente="${d.id}">no fue</button></div>`}</td>
             ${e.tipo === 'agua' ? `<td class="xs">${r && Logic.boteTxt(r) ? esc(Logic.boteTxt(r)) : r ? '<span class="dim">—</span>' : ''}</td>` : ''}
             ${(() => {
               // Cada serie comparada con el promedio de esa persona: verde la mejor, rojo si se cae 2 s o más
@@ -596,6 +597,7 @@ const Coach = (() => {
             close(); U.toast('Entreno borrado'); if (refrescar) refrescar();
           }
         });
+        U.on(el, 'click', '[data-ausente]', (ev, b) => { close(); Registro.ausenciaModal({ entreno: e, deportistaId: b.dataset.ausente, onOk: () => { entrenoModal(id, refrescar); if (refrescar) refrescar(); } }); });
         U.on(el, 'click', '[data-anotar]', (ev, b) => {
           const r = Logic.resultadoDe(id, b.dataset.anotar);
           Registro.editorModal({ deportistaId: b.dataset.anotar, entreno: e, resultado: r, onGuardado: reabrir });
