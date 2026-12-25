@@ -289,10 +289,15 @@
         <button class="btn primary" data-ok="${s.id}" data-rol="deportista">Aprobar como deportista</button>
         <button class="btn" data-ok="${s.id}" data-rol="entrenador">Como entrenador/a</button>
         <button class="btn danger" data-no="${s.id}">Rechazar</button>
-      </div></div>`).join('')}</div>` : `<div class="empty">No hay solicitudes pendientes.<div class="small mt-s">Código del club para registrarse: <b class="mono green">${esc(DB.club.codigo || '—')}</b></div></div>`}`;
+      </div>${s.rolPedido !== 'entrenador' && Logic.activos().length ? `<div class="row gap wrap mt" style="border-top:1px solid var(--line);padding-top:10px"><span class="small muted grow">¿Ya tenía una cuenta armada por vos con sus datos?</span><button class="btn sm" data-vinc="${s.id}">${ICON.users} Aprobar y vincular con su cuenta vieja</button></div>` : ''}</div>`).join('')}</div>` : `<div class="empty">No hay solicitudes pendientes.<div class="small mt-s">Código del club para registrarse: <b class="mono green">${esc(DB.club.codigo || '—')}</b></div></div>`}`;
     U.on(main, 'click', '[data-ok]', async (e, b) => {
       try { await DB.aprobarSolicitud(b.dataset.ok, b.dataset.rol, $(`[data-eq="${b.dataset.ok}"]`, main).value); U.toast('Aprobado', 'ok'); Coach.rerender(); } catch (err) { U.toast(err.message, 'error'); }
     });
+    U.on(main, 'click', '[data-vinc]', (e, b) => vincularModal({
+      destino: b.dataset.vinc,
+      // Primero se aprueba (con el equipo de la cuenta vieja) y después se pasan los datos
+      alAprobar: async (a, nueva) => { if (DB.get('solicitudes', nueva)) await DB.aprobarSolicitud(nueva, 'deportista', Logic.equiposDe(DB.get('deportistas', a))[0] || ''); },
+    }, (nueva) => { location.hash = '#/deportista/' + nueva; }));
     U.on(main, 'click', '[data-no]', async (e, b) => {
       if (!(await U.confirmar('¿Rechazar la solicitud?', { ok: 'Rechazar', peligro: true }))) return;
       try { await DB.rechazarSolicitud(b.dataset.no); Coach.rerender(); } catch (err) { U.toast(err.message, 'error'); }
@@ -642,6 +647,111 @@
   }
   Coach.retiroModal = retiroModal;
 
+  /* ---------- Vincular cuentas: pasar los datos de una cuenta a otra ----------
+     Sirve cuando un deportista se creó su propia cuenta y ya tenía una (la que armó el entrenador).
+     Todo lo que apunta a la cuenta vieja (entrenamientos, ausencias, fotos, botes, convocatorias,
+     avisos…) pasa a la nueva; la ficha se completa con los datos que le falten y la vieja se quita del club. */
+  const COLS_VINCULO = ['resultados', 'asistencia', 'fotos', 'entrenos', 'tripulaciones', 'eventos', 'avisos', 'incidencias', 'ajustes', 'rankings', 'equipos', 'barcos', 'remos', 'plantillas'];
+  const cambiarId = (v, a, b) => (typeof v === 'string' ? (v === a ? b : v)
+    : Array.isArray(v) ? v.map((x) => cambiarId(x, a, b))
+    : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, cambiarId(x, a, b)])) : v);
+  function resumenVinculo(a) {
+    const n = (col, f) => DB.where(col, f).length;
+    return {
+      res: n('resultados', (r) => r.deportistaId === a),
+      aus: n('asistencia', (x) => x.deportistaId === a && x.tipo === 'ausente'),
+      fotos: n('fotos', (x) => x.deportistaId === a),
+      botes: n('entrenos', (e) => JSON.stringify(e.botes || []).includes(a)),
+    };
+  }
+  async function transferirCuenta(a, b, nombre) {
+    const viejo = DB.get('deportistas', a), nuevo = DB.get('deportistas', b) || { id: b };
+    if (!viejo || a === b) return null;
+    const cuenta = { movidos: 0, libres: 0 };
+    COLS_VINCULO.forEach((col) => {
+      DB.all(col).forEach((o) => {
+        if (!JSON.stringify(o).includes(a)) return;
+        const n = cambiarId(o, a, b);
+        n.id = String(o.id).split(a).join(b);
+        if (n.id !== o.id) {
+          if (DB.get(col, n.id)) {
+            // La cuenta nueva ya tiene lo mismo (ej. ya anotó ese entreno): el de la vieja queda como sesión libre
+            if (col !== 'resultados') { DB.del(col, o.id); return; }
+            n.id = U.uid('res_'); n.entrenoId = null; cuenta.libres++;
+          }
+          DB.del(col, o.id);
+        }
+        const { actualizado, ...limpio } = n;
+        DB.put(col, limpio);
+        cuenta.movidos++;
+      });
+    });
+    // La ficha nueva se completa con lo que le falte de la vieja
+    const vacio = (v) => v == null || v === '' || (Array.isArray(v) && !v.length);
+    const ficha = { ...nuevo };
+    ['sexo', 'nacimiento', 'peso', 'altura', 'objetivos'].forEach((k) => { if (vacio(ficha[k]) && !vacio(viejo[k])) ficha[k] = viejo[k]; });
+    if (viejo.objetivos && viejo.objetivos.length && nuevo.objetivos && nuevo.objetivos.length) ficha.objetivos = [...nuevo.objetivos, ...viejo.objetivos];
+    if (viejo.alta && (!ficha.alta || viejo.alta < ficha.alta)) ficha.alta = viejo.alta;
+    ficha.tutorial = Math.max(viejo.tutorial || 0, nuevo.tutorial || 0) || undefined;
+    const eqs = [...new Set([...Logic.equiposDe(nuevo), ...Logic.equiposDe(viejo)])];
+    const { retirado, retiroFecha, retiroMotivo, retiroNota, ...sinRetiro } = ficha;
+    DB.put('deportistas', { ...Logic.conEquipos({ ...sinRetiro, nombre: (nombre || '').trim() || viejo.nombre || nuevo.nombre }, eqs), vinculadoDe: a });
+    // La cuenta vieja se quita del club (si tenía usuario, deja de poder entrar a este club)
+    try { await DB.quitarMiembro(a); } catch (err) { DB.del('deportistas', a); }
+    if (DB.get('deportistas', a)) DB.del('deportistas', a);
+    return cuenta;
+  }
+  // opts: { origen, destino, alAprobar } → si falta uno, se elige en el modal
+  function vincularModal(opts, ok = () => {}) {
+    const deps = DB.all('deportistas').sort((x, y) => x.nombre.localeCompare(y.nombre));
+    const sol = opts.destino && DB.get('solicitudes', opts.destino);
+    const nombreDe = (id) => (DB.get('deportistas', id) || DB.get('solicitudes', id) || {}).nombre || '—';
+    const opcion = (d) => `<option value="${d.id}">${esc(d.nombre)}${d.retirado ? ' (antiguo)' : ''}${Logic.nombresEquipos(d) ? ' · ' + esc(Logic.nombresEquipos(d)) : ''}</option>`;
+    U.modal({
+      titulo: 'Vincular cuentas', sub: 'Pasar todos los datos de una cuenta vieja a la nueva', ancho: 540,
+      html: `<form class="col gap">
+        <div class="small muted">Usalo cuando alguien <b>se creó su propia cuenta</b> y ya tenía una armada por vos. Sus entrenamientos, ausencias, fotos, botes y datos pasan a la cuenta nueva, y la vieja se quita del club.</div>
+        <div class="field"><label>Cuenta vieja <span class="muted">(la que tiene los datos)</span></label>
+          ${opts.origen ? `<div class="card tight"><b>${esc(nombreDe(opts.origen))}</b></div>` : `<select name="origen" required><option value="">Elegí…</option>${deps.filter((d) => d.id !== opts.destino).map(opcion).join('')}</select>`}</div>
+        <div class="muted" style="text-align:center">↓</div>
+        <div class="field"><label>Cuenta nueva <span class="muted">(con la que entra ahora)</span></label>
+          ${opts.destino ? `<div class="card tight"><b>${esc(nombreDe(opts.destino))}</b>${sol && sol.email ? `<div class="xs muted">${esc(sol.email)}</div>` : ''}</div>` : `<select name="destino" required><option value="">Elegí…</option>${deps.filter((d) => d.id !== opts.origen).map(opcion).join('')}</select>`}</div>
+        <div class="field"><label>Nombre que queda</label><input name="nombre" maxlength="80"></div>
+        <div class="card tight small" data-resumen></div>
+        <div class="row gap end"><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn primary">Pasar los datos</button></div>
+      </form>`,
+      onMount: (el, close) => {
+        const f = $('form', el);
+        const origen = () => opts.origen || f.origen.value, destino = () => opts.destino || f.destino.value;
+        const pintar = () => {
+          const a = origen();
+          if (a && (!f.nombre.dataset.tocado)) f.nombre.value = nombreDe(a);
+          if (!a) { $('[data-resumen]', el).innerHTML = '<span class="muted">Elegí las dos cuentas para ver qué se pasa.</span>'; return; }
+          const r = resumenVinculo(a);
+          $('[data-resumen]', el).innerHTML = `Se pasan: <b>${r.res}</b> entrenamiento${r.res === 1 ? '' : 's'}${r.aus ? `, <b>${r.aus}</b> ausencia${r.aus === 1 ? '' : 's'}` : ''}${r.fotos ? `, <b>${r.fotos}</b> foto${r.fotos === 1 ? '' : 's'}` : ''}${r.botes ? `, sus lugares en <b>${r.botes}</b> salida${r.botes === 1 ? '' : 's'} al agua` : ''}, equipos, datos personales y objetivos.<div class="xs muted mt-s">La cuenta vieja (${esc(nombreDe(a))}) se quita del club. Si la cuenta nueva ya anotó alguno de esos entrenos, el de la vieja queda como sesión libre.</div>`;
+        };
+        f.addEventListener('change', pintar);
+        f.nombre.addEventListener('input', () => { f.nombre.dataset.tocado = '1'; });
+        pintar();
+        f.onsubmit = async (e) => {
+          e.preventDefault();
+          const a = origen(), b = destino();
+          if (!a || !b || a === b) { U.toast('Elegí dos cuentas distintas', 'error'); return; }
+          if (!(await U.confirmar(`¿Pasar todos los datos de ${nombreDe(a)} a la cuenta nueva? La cuenta vieja se quita del club.`, { ok: 'Pasar los datos' }))) return;
+          const btn = f.querySelector('button.primary'); btn.disabled = true; btn.textContent = 'Pasando…';
+          try {
+            if (opts.alAprobar) await opts.alAprobar(a, b);
+            const r = await transferirCuenta(a, b, f.nombre.value);
+            close();
+            U.toast(r ? `Listo: se pasaron ${r.movidos} registros a la cuenta nueva${r.libres ? ` (${r.libres} como sesión libre)` : ''}` : 'No había nada para pasar', 'ok');
+            ok(b);
+          } catch (err) { btn.disabled = false; btn.textContent = 'Pasar los datos'; U.toast(err.message, 'error'); }
+        };
+      },
+    });
+  }
+  Coach.vincularModal = vincularModal;
+
   /* ============================================================
      Remeros del club: todos los deportistas, con buscador y filtros
      ============================================================ */
@@ -788,7 +898,7 @@
       <div class="page-head"><div class="row gap-l">
         <span class="avatar lg">${U.iniciales(d.nombre)}</span>
         <div><a href="${eq.id && !d.retirado ? `#/equipo/${eq.id}/deportistas` : '#/remeros'}" class="eyebrow" style="color:${d.retirado ? 'var(--amber)' : eq.color}" ${d.retirado ? 'data-ir-antiguos' : ''}>‹ ${esc(d.retirado ? 'Antiguos remeros' : eq.id ? eq.nombre : 'Remeros del club')}</a><h1>${esc(d.nombre)}</h1><div class="sub">${[Logic.equiposDe(d).length > 1 ? esc(Logic.nombresEquipos(d)) : '', edad(d.nacimiento) ? edad(d.nacimiento) + ' años' : '', d.peso ? d.peso + ' kg' : '', d.altura ? d.altura + ' cm' : ''].filter(Boolean).join(' · ') || '—'}</div></div></div>
-        <div class="row gap wrap">${Wrapped.anioPorDefecto(id) ? `<button class="btn" data-wrapped="${Wrapped.anioPorDefecto(id)}" data-dep="${id}">${ICON.sparkle} Temporada ${Wrapped.anioPorDefecto(id)}</button>` : ''}<button class="btn" data-edit>${ICON.edit} Editar</button>${d.retirado ? '' : `<button class="btn ghost" data-retiro>${ICON.logout} Dejó el remo</button><button class="btn primary upper" data-anotar>${ICON.plus} Anotar sesión</button>`}</div></div>
+        <div class="row gap wrap">${Wrapped.anioPorDefecto(id) ? `<button class="btn" data-wrapped="${Wrapped.anioPorDefecto(id)}" data-dep="${id}">${ICON.sparkle} Temporada ${Wrapped.anioPorDefecto(id)}</button>` : ''}<button class="btn" data-edit>${ICON.edit} Editar</button><button class="btn ghost" data-vincular title="Pasar sus datos a otra cuenta">${ICON.users} Vincular cuenta</button>${d.retirado ? '' : `<button class="btn ghost" data-retiro>${ICON.logout} Dejó el remo</button><button class="btn primary upper" data-anotar>${ICON.plus} Anotar sesión</button>`}</div></div>
       ${d.retirado ? `<div class="card tight mb row gap wrap" style="border-color:rgba(255,213,74,.45);background:rgba(255,213,74,.07)"><span class="amber">${ICON.logout}</span><div class="grow"><b>Antiguo remero</b><div class="small muted">${esc(txtRetiro(d))}${d.retiroNota ? ' · ' + esc(d.retiroNota) : ''}</div></div><button class="btn sm" data-retiro>Volver a activo</button></div>` : ''}
       <div class="grid3" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
         <div class="kpi g"><div class="lbl">Mejor 2000 m</div><div class="v">${m.mejor2000 ? U.fmtTiempo(m.mejor2000) : '—'}</div><div class="s">${m.mejor2000Res ? U.fechaMedia(m.mejor2000Res.fecha) : ''}</div></div>
@@ -808,6 +918,7 @@
     Charts.alTocar(main, (rid) => Registro.detalleModal(DB.get('resultados', rid), { onGuardado: re }));
     U.on(main, 'click', '[data-edit]', () => deportistaModal(d, d.equipoId, re));
     U.on(main, 'click', '[data-retiro]', () => retiroModal(DB.get('deportistas', id), re));
+    U.on(main, 'click', '[data-vincular]', () => vincularModal({ origen: id }, (b) => { location.hash = '#/deportista/' + b; }));
     U.on(main, 'click', '[data-ir-antiguos]', () => { st.rem = { ...(st.rem || { q: '', eq: '', orden: 'nombre' }), ant: true }; });
     U.on(main, 'click', '[data-anotar]', () => Registro.editorModal({ deportistaId: id, onGuardado: re }));
     U.on(main, 'click', '[data-medio]', (e, b) => { st.depSes.medio = b.dataset.medio; re(); });
