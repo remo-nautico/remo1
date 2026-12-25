@@ -548,7 +548,7 @@
         <div data-lista></div>`,
       onMount: (el) => {
         const pintar = () => {
-          const todos = DB.all('deportistas').sort((a, b) => a.nombre.localeCompare(b.nombre));
+          const todos = Logic.activos().sort((a, b) => a.nombre.localeCompare(b.nombre));
           const eqs = Logic.equipos();
           const cuenta = (id) => todos.filter((d) => (id ? Logic.enEquipo(d, id) : !Logic.equiposDe(d).length)).length;
           const filtros = [['todos', `Todos (${todos.length})`], ...eqs.map((q) => [q.id, `${q.nombre} (${cuenta(q.id)})`]), ['', `Sin equipo (${cuenta('')})`]];
@@ -588,8 +588,10 @@
         <div class="field"><label>Nacimiento</label><input type="date" name="nacimiento" value="${esc(x.nacimiento || '')}"></div>
         <div class="field"><label>Peso (kg)</label><input name="peso" inputmode="decimal" value="${esc(x.peso || '')}"></div>
         <div class="field"><label>Altura (cm)</label><input name="altura" inputmode="numeric" value="${esc(x.altura || '')}"></div>
-      </div><div class="row gap end">${d ? `<button type="button" class="btn danger" data-del>${ICON.trash} Quitar del club</button><span class="grow"></span>` : ''}<button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn primary">Guardar</button></div></form>`,
+      </div><div class="row gap end">${d ? `<button type="button" class="btn danger" data-del>${ICON.trash} Quitar del club</button>${d.retirado ? '' : '<button type="button" class="btn ghost" data-retiro-m>Dejó el remo</button>'}<span class="grow"></span>` : ''}<button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn primary">Guardar</button></div></form>`,
       onMount: (el, close) => {
+        const rm = $('[data-retiro-m]', el);
+        if (rm) rm.onclick = () => { close(); retiroModal(d, ok); };
         const del = $('[data-del]', el);
         if (del) del.onclick = async () => {
           if (!(await U.confirmar(`¿Quitar a ${d.nombre}? Sus resultados se conservan pero deja de aparecer en el equipo.`, { ok: 'Quitar', peligro: true }))) return;
@@ -606,6 +608,40 @@
     });
   }
 
+  /* ---------- Dejó el remo: pasa a Antiguos remeros ---------- */
+  const MOTIVOS_RETIRO = ['Estudio o trabajo', 'Se mudó', 'Lesión', 'Cambió de deporte', 'Cambió de club', 'Otro motivo'];
+  const txtRetiro = (d) => `Dejó el remo${d.retiroFecha ? ' · ' + U.fechaMedia(d.retiroFecha) : ''}${d.retiroMotivo ? ' · ' + d.retiroMotivo : ''}`;
+  function retiroModal(d, ok = () => {}) {
+    if (d.retirado) {
+      U.confirmar(`¿${d.nombre} vuelve a remar? Vuelve a la lista de remeros y a sus equipos (${Logic.nombresEquipos(d) || 'sin equipo'}).`, { ok: 'Volver a activo' }).then((si) => {
+        if (!si) return;
+        const { retirado, retiroFecha, retiroMotivo, retiroNota, ...resto } = d;
+        DB.put('deportistas', { ...resto, retirado: false });
+        U.toast(`${d.nombre} vuelve a estar activo`, 'ok'); ok();
+      });
+      return;
+    }
+    U.modal({
+      titulo: `${d.nombre} dejó el remo`, sub: 'Pasa a la lista de Antiguos remeros', ancho: 480,
+      html: `<form class="col gap">
+        <div class="small muted">Deja de aparecer en los equipos, los entrenos, los pendientes y los rankings. <b>Su ficha y todos sus entrenamientos se conservan</b>, y lo podés volver a activar cuando quieras.</div>
+        <div class="field"><label>Desde cuándo</label><input type="date" name="fecha" value="${U.hoy()}" max="${U.hoy()}"></div>
+        <div class="field"><label>Motivo <span class="muted">(opcional)</span></label><select name="motivo"><option value="">—</option>${MOTIVOS_RETIRO.map((m) => `<option>${m}</option>`).join('')}</select></div>
+        <div class="field"><label>Nota <span class="muted">(opcional)</span></label><input name="nota" maxlength="200" placeholder="Ej.: se fue a estudiar a Córdoba"></div>
+        <div class="row gap end"><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn primary">Pasar a antiguos</button></div>
+      </form>`,
+      onMount: (el, close) => {
+        $('form', el).onsubmit = (e) => {
+          e.preventDefault();
+          const f = U.formData(e.target);
+          DB.put('deportistas', { ...d, retirado: true, retiroFecha: f.fecha || U.hoy(), retiroMotivo: f.motivo || '', retiroNota: (f.nota || '').trim() });
+          close(); U.toast(`${d.nombre} pasó a Antiguos remeros`, 'ok'); ok();
+        };
+      },
+    });
+  }
+  Coach.retiroModal = retiroModal;
+
   /* ============================================================
      Remeros del club: todos los deportistas, con buscador y filtros
      ============================================================ */
@@ -613,7 +649,9 @@
     const main = vista(host);
     st.rem = st.rem || { q: '', eq: '', orden: 'nombre' };
     const R = st.rem;
-    const todos = DB.all('deportistas').sort((a, b) => a.nombre.localeCompare(b.nombre));
+    const nAnt = Logic.antiguos().length;
+    if (!nAnt) R.ant = false;
+    const todos = (R.ant ? Logic.antiguos() : Logic.activos().sort((a, b) => a.nombre.localeCompare(b.nombre)));
     const eqs = Logic.equipos();
     const mesAct = U.hoy().slice(0, 7);
     const datos = todos.map((d) => {
@@ -626,8 +664,9 @@
       };
     });
     main.innerHTML = `
-      <div class="page-head"><div><div class="eyebrow">${esc(DB.club.nombre)}</div><h1>Remeros del club</h1><div class="sub">${todos.length} remeros · ${eqs.length} equipos</div></div>
+      <div class="page-head"><div><div class="eyebrow">${esc(DB.club.nombre)}</div><h1>${R.ant ? 'Antiguos remeros' : 'Remeros del club'}</h1><div class="sub">${R.ant ? `${todos.length} que dejaron el remo · sus datos se conservan` : `${todos.length} remeros · ${eqs.length} equipos`}</div></div>
         <div class="row gap wrap"><button class="btn" data-csv>${ICON.download} Excel</button><button class="btn" data-integrantes>${ICON.users} Equipos de cada uno</button><button class="btn primary upper" data-nuevo>${ICON.plus} Añadir</button></div></div>
+      ${nAnt ? `<div class="pills mb"><button class="pill ${R.ant ? '' : 'on solid'}" data-rant="0">Activos (${Logic.activos().length})</button><button class="pill ${R.ant ? 'on solid' : ''}" data-rant="1">Antiguos remeros (${nAnt})</button></div>` : ''}
       <div class="filtros-ses mb">
         <div class="buscador">${ICON.search}<input class="input" type="search" data-rq placeholder="Buscar remero…" value="${esc(R.q)}"></div>
         <select class="input" data-req><option value="">Todos los equipos</option>${eqs.map((q) => `<option value="${q.id}" ${R.eq === q.id ? 'selected' : ''}>${esc(q.nombre)}</option>`).join('')}<option value="sin" ${R.eq === 'sin' ? 'selected' : ''}>Sin equipo</option></select>
@@ -649,24 +688,25 @@
       l = [...l].sort(ord);
       $('[data-rlista]', main).innerHTML = l.length ? `<div class="xs muted mb-s">${l.length === datos.length ? `${l.length} remeros` : `${l.length} de ${datos.length} remeros`}</div>
         <div class="table-wrap rem-tabla"><table class="t"><thead><tr><th>Remero</th><th>Equipos</th><th class="r">Sesiones 30 d</th><th class="r">Ergo · Agua</th><th class="r">Metros mes</th><th class="r">Mejor 2000 m</th><th class="r">Mejor /500</th><th class="r">Últ. sesión</th></tr></thead><tbody>
-        ${l.map((x) => `<tr class="click" data-dep="${x.d.id}"><td><div class="row gap"><span class="avatar">${U.iniciales(x.d.nombre)}</span><div><b>${esc(x.d.nombre)}</b>${edad(x.d.nacimiento) ? `<div class="xs muted">${edad(x.d.nacimiento)} años</div>` : ''}</div></div></td>
+        ${l.map((x) => `<tr class="click" data-dep="${x.d.id}"><td><div class="row gap"><span class="avatar">${U.iniciales(x.d.nombre)}</span><div><b>${esc(x.d.nombre)}</b>${x.d.retirado ? `<div class="xs amber">${esc(txtRetiro(x.d))}</div>` : edad(x.d.nacimiento) ? `<div class="xs muted">${edad(x.d.nacimiento)} años</div>` : ''}</div></div></td>
           <td>${Logic.equiposDe(x.d).map((id) => { const q = Logic.equipo(id); return q ? `<span class="tag" style="color:${q.color};border-color:${q.color}">${esc(q.nombre)}</span>` : ''; }).join(' ') || '<span class="xs dim">Sin equipo</span>'}</td>
           <td class="r num ${x.n30 ? '' : 'dim'}">${x.n30 || '—'}</td><td class="r num small">${x.ergo} · ${x.agua}</td><td class="r num">${x.mes ? U.fmtKm(x.mes) : '—'}</td>
           <td class="r num">${x.m.mejor2000 ? U.fmtTiempo(x.m.mejor2000) : '—'}</td><td class="r num green">${x.m.mejorParcial ? U.fmtTiempo(x.m.mejorParcial) : '—'}</td><td class="r small muted">${x.ult ? U.cuando(x.ult.fecha) : '—'}</td></tr>`).join('')}
         </tbody></table></div>
-        <div class="rem-lista">${l.map((x) => `<div class="sess-row" data-dep="${x.d.id}"><span class="avatar">${U.iniciales(x.d.nombre)}</span><div class="grow" style="min-width:0"><b>${esc(x.d.nombre)}</b><div class="xs muted ellipsis">${esc(Logic.nombresEquipos(x.d) || 'Sin equipo')}${edad(x.d.nacimiento) ? ' · ' + edad(x.d.nacimiento) + ' años' : ''}</div><div class="xs muted">${x.n30} sesiones 30 d · ${x.ergo} ergo · ${x.agua} agua${x.ult ? ' · ' + esc(U.cuando(x.ult.fecha)) : ''}</div></div>
-          <div style="text-align:right"><div class="mono green">${x.m.mejorParcial ? U.fmtTiempo(x.m.mejorParcial) : '—'}</div><div class="xs muted">${x.m.mejor2000 ? '2k ' + U.fmtTiempo(x.m.mejor2000) : ''}</div></div></div>`).join('')}</div>` : `<div class="empty">${datos.length ? 'Ningún remero coincide con la búsqueda.' : 'Todavía no hay remeros en el club.'}</div>`;
+        <div class="rem-lista">${l.map((x) => `<div class="sess-row" data-dep="${x.d.id}"><span class="avatar">${U.iniciales(x.d.nombre)}</span><div class="grow" style="min-width:0"><b>${esc(x.d.nombre)}</b>${x.d.retirado ? `<div class="xs amber ellipsis">${esc(txtRetiro(x.d))}</div>` : ''}<div class="xs muted ellipsis">${esc(Logic.nombresEquipos(x.d) || 'Sin equipo')}${edad(x.d.nacimiento) ? ' · ' + edad(x.d.nacimiento) + ' años' : ''}</div><div class="xs muted">${x.n30} sesiones 30 d · ${x.ergo} ergo · ${x.agua} agua${x.ult ? ' · ' + esc(U.cuando(x.ult.fecha)) : ''}</div></div>
+          <div style="text-align:right"><div class="mono green">${x.m.mejorParcial ? U.fmtTiempo(x.m.mejorParcial) : '—'}</div><div class="xs muted">${x.m.mejor2000 ? '2k ' + U.fmtTiempo(x.m.mejor2000) : ''}</div></div></div>`).join('')}</div>` : `<div class="empty">${datos.length ? 'Ningún remero coincide con la búsqueda.' : R.ant ? 'No hay antiguos remeros.' : 'Todavía no hay remeros en el club.'}</div>`;
     };
     pintar();
     $('[data-rq]', main).addEventListener('input', (e) => { R.q = e.target.value; pintar(); });
     $('[data-req]', main).onchange = (e) => { R.eq = e.target.value; pintar(); };
     $('[data-rorden]', main).onchange = (e) => { R.orden = e.target.value; pintar(); };
     const re = () => V.remeros(host);
+    U.on(main, 'click', '[data-rant]', (e, b) => { R.ant = b.dataset.rant === '1'; R.eq = ''; re(); });
     U.on(main, 'click', '[data-dep]', (e, r) => { location.hash = '#/deportista/' + r.dataset.dep; });
     U.on(main, 'click', '[data-nuevo]', () => deportistaModal(null, R.eq && R.eq !== 'sin' ? R.eq : '', re));
     U.on(main, 'click', '[data-integrantes]', () => integrantesModal('', re));
     U.on(main, 'click', '[data-csv]', () => {
-      U.descargarCSV('remeros-del-club', [['Nombre', 'Equipos', 'Sexo', 'Nacimiento', 'Peso', 'Altura', 'Sesiones 30 d', 'Sesiones ergo', 'Sesiones agua', 'Metros mes', 'Mejor 2000', 'Mejor /500'],
+      U.descargarCSV(R.ant ? 'antiguos-remeros' : 'remeros-del-club', [['Nombre', 'Equipos', 'Sexo', 'Nacimiento', 'Peso', 'Altura', 'Sesiones 30 d', 'Sesiones ergo', 'Sesiones agua', 'Metros mes', 'Mejor 2000', 'Mejor /500'],
         ...datos.map((x) => [x.d.nombre, Logic.nombresEquipos(x.d), x.d.sexo, x.d.nacimiento, x.d.peso, x.d.altura, x.n30, x.ergo, x.agua, x.mes, x.m.mejor2000 ? U.fmtTiempo(x.m.mejor2000) : '', x.m.mejorParcial ? U.fmtTiempo(x.m.mejorParcial) : ''])]);
     });
   };
@@ -681,7 +721,7 @@
     const E = st.ent;
     const eqId = eq ? eq.id : E.eq;
     if (st.entCtx !== (eq ? eq.id : 'club')) { E.dep = ''; E.q = ''; st.entCtx = eq ? eq.id : 'club'; }
-    let deps = DB.all('deportistas');
+    let deps = Logic.activos();
     if (eqId) deps = deps.filter((d) => (eqId === 'sin' ? !Logic.equiposDe(d).length : Logic.enEquipo(d, eqId)));
     deps.sort((a, b) => a.nombre.localeCompare(b.nombre));
     if (E.dep && !deps.some((d) => d.id === E.dep)) E.dep = '';
@@ -747,8 +787,9 @@
     main.innerHTML = `
       <div class="page-head"><div class="row gap-l">
         <span class="avatar lg">${U.iniciales(d.nombre)}</span>
-        <div><a href="${eq.id ? `#/equipo/${eq.id}/deportistas` : '#/remeros'}" class="eyebrow" style="color:${eq.color}">‹ ${esc(eq.id ? eq.nombre : 'Remeros del club')}</a><h1>${esc(d.nombre)}</h1><div class="sub">${[Logic.equiposDe(d).length > 1 ? esc(Logic.nombresEquipos(d)) : '', edad(d.nacimiento) ? edad(d.nacimiento) + ' años' : '', d.peso ? d.peso + ' kg' : '', d.altura ? d.altura + ' cm' : ''].filter(Boolean).join(' · ') || '—'}</div></div></div>
-        <div class="row gap wrap">${Wrapped.anioPorDefecto(id) ? `<button class="btn" data-wrapped="${Wrapped.anioPorDefecto(id)}" data-dep="${id}">${ICON.sparkle} Temporada ${Wrapped.anioPorDefecto(id)}</button>` : ''}<button class="btn" data-edit>${ICON.edit} Editar</button><button class="btn primary upper" data-anotar>${ICON.plus} Anotar sesión</button></div></div>
+        <div><a href="${eq.id && !d.retirado ? `#/equipo/${eq.id}/deportistas` : '#/remeros'}" class="eyebrow" style="color:${d.retirado ? 'var(--amber)' : eq.color}" ${d.retirado ? 'data-ir-antiguos' : ''}>‹ ${esc(d.retirado ? 'Antiguos remeros' : eq.id ? eq.nombre : 'Remeros del club')}</a><h1>${esc(d.nombre)}</h1><div class="sub">${[Logic.equiposDe(d).length > 1 ? esc(Logic.nombresEquipos(d)) : '', edad(d.nacimiento) ? edad(d.nacimiento) + ' años' : '', d.peso ? d.peso + ' kg' : '', d.altura ? d.altura + ' cm' : ''].filter(Boolean).join(' · ') || '—'}</div></div></div>
+        <div class="row gap wrap">${Wrapped.anioPorDefecto(id) ? `<button class="btn" data-wrapped="${Wrapped.anioPorDefecto(id)}" data-dep="${id}">${ICON.sparkle} Temporada ${Wrapped.anioPorDefecto(id)}</button>` : ''}<button class="btn" data-edit>${ICON.edit} Editar</button>${d.retirado ? '' : `<button class="btn ghost" data-retiro>${ICON.logout} Dejó el remo</button><button class="btn primary upper" data-anotar>${ICON.plus} Anotar sesión</button>`}</div></div>
+      ${d.retirado ? `<div class="card tight mb row gap wrap" style="border-color:rgba(255,213,74,.45);background:rgba(255,213,74,.07)"><span class="amber">${ICON.logout}</span><div class="grow"><b>Antiguo remero</b><div class="small muted">${esc(txtRetiro(d))}${d.retiroNota ? ' · ' + esc(d.retiroNota) : ''}</div></div><button class="btn sm" data-retiro>Volver a activo</button></div>` : ''}
       <div class="grid3" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
         <div class="kpi g"><div class="lbl">Mejor 2000 m</div><div class="v">${m.mejor2000 ? U.fmtTiempo(m.mejor2000) : '—'}</div><div class="s">${m.mejor2000Res ? U.fechaMedia(m.mejor2000Res.fecha) : ''}</div></div>
         <div class="kpi c"><div class="lbl">Mejor /500</div><div class="v">${m.mejorParcial ? U.fmtTiempo(m.mejorParcial) : '—'}</div><div class="s">${m.mejorParcialRes ? 'sesión ' + U.fechaCorta(m.mejorParcialRes.fecha) : ''}</div></div>
@@ -766,6 +807,8 @@
     Charts.interactivo(main);
     Charts.alTocar(main, (rid) => Registro.detalleModal(DB.get('resultados', rid), { onGuardado: re }));
     U.on(main, 'click', '[data-edit]', () => deportistaModal(d, d.equipoId, re));
+    U.on(main, 'click', '[data-retiro]', () => retiroModal(DB.get('deportistas', id), re));
+    U.on(main, 'click', '[data-ir-antiguos]', () => { st.rem = { ...(st.rem || { q: '', eq: '', orden: 'nombre' }), ant: true }; });
     U.on(main, 'click', '[data-anotar]', () => Registro.editorModal({ deportistaId: id, onGuardado: re }));
     U.on(main, 'click', '[data-medio]', (e, b) => { st.depSes.medio = b.dataset.medio; re(); });
     U.on(main, 'click', '[data-cat]', (e, b) => { st.depSes.cat = b.dataset.cat; re(); });
@@ -852,7 +895,7 @@
   function tripulacionModal(t, eq, ok) {
     const x = t || { equipoId: eq.id, clase: '4x', asientos: [], titular: true, tiempos: [] };
     const deps = Logic.deportistasDe(eq.id);
-    const otros = DB.where('deportistas', (d) => !Logic.enEquipo(d, eq.id)).sort((a, b) => a.nombre.localeCompare(b.nombre));
+    const otros = Logic.activos().filter((d) => !Logic.enEquipo(d, eq.id)).sort((a, b) => a.nombre.localeCompare(b.nombre));
     const asientosHTML = (clase, asientos) => {
       const n = Logic.PLAZAS[clase] || 4;
       const tim = ['4+', '8+'].includes(clase);

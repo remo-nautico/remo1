@@ -312,7 +312,7 @@
           const q = sinAc(inp.value.trim());
           const ok = (t) => !q || sinAc(t).includes(q);
           items = [
-            ...Logic.deportistasDe().filter((d) => ok(d.nombre)).slice(0, 6).map((d) => ({ ic: ICON.user, t: d.nombre, s: Logic.nombresEquipos(d) || 'Sin equipo', go: '#/deportista/' + d.id })),
+            ...DB.all('deportistas').sort((a, b) => !!a.retirado - !!b.retirado || a.nombre.localeCompare(b.nombre)).filter((d) => ok(d.nombre)).slice(0, 6).map((d) => ({ ic: ICON.user, t: d.nombre, s: d.retirado ? 'Antiguo remero' : Logic.nombresEquipos(d) || 'Sin equipo', go: '#/deportista/' + d.id })),
             ...Logic.equipos().filter((e) => ok(e.nombre)).slice(0, 3).map((e) => ({ ic: ICON.users, t: e.nombre, s: 'Equipo', go: '#/equipo/' + e.id + '/deportistas' })),
             ...(q ? DB.where('entrenos', (e) => ok(`${e.titulo} ${U.fechaCorta(e.fecha)}`)).sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 5).map((e) => ({ ic: ICON.cal, t: e.titulo || 'Entreno', s: `${U.fechaCorta(e.fecha)} · ${Logic.eqDeEntreno(e).nombre}`, entreno: e.id })) : []),
             ...PAGINAS.filter(([, t]) => ok(t)).slice(0, q ? 4 : 6).map(([go, t]) => ({ ic: ICON.right, t, s: 'Página', go })),

@@ -48,7 +48,7 @@ const Registro = (() => {
   function boteHTML(b, cond, depId) {
     const n = Logic.PLAZAS[b.clase] || 1;
     const barcos = DB.all('barcos').filter((x) => x.clase === b.clase && !x.retirado).sort((x, y) => x.nombre.localeCompare(y.nombre));
-    const deps = DB.all('deportistas').filter((d) => d.id !== depId).sort((x, y) => x.nombre.localeCompare(y.nombre));
+    const deps = Logic.activos().filter((d) => d.id !== depId).sort((x, y) => x.nombre.localeCompare(y.nombre));
     const opDep = (sel) => `<option value="">— vacío —</option>${deps.map((d) => `<option value="${d.id}" ${sel === d.id ? 'selected' : ''}>${esc(d.nombre)}</option>`).join('')}`;
     return `<div class="bote-clases">${Logic.CLASES.map((c) => `<button type="button" class="pill ${c === b.clase ? 'on solid' : ''}" data-bote-clase="${c}" title="${esc(Logic.NOMBRE_CLASE[c])}">${c}</button>`).join('')}</div>
       <div class="xs muted mt-s mb-s">${esc(Logic.NOMBRE_CLASE[b.clase] || '')}</div>
