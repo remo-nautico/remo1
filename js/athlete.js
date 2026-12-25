@@ -891,7 +891,6 @@ const Athlete = (() => {
       <div class="row gap-l mt"><span class="avatar lg" style="width:60px;height:60px;font-size:20px">${U.iniciales(me.nombre)}</span><div><h2>${esc(me.nombre)}</h2><div class="small muted">${esc(Logic.nombresEquipos(me) || 'Sin equipo')} · ${esc(DB.club.nombre)}</div></div></div>
       <div class="grid3 mt"><div class="kpi"><div class="lbl" style="font-size:9.5px">Mejor /500</div><div class="v">${(() => { const m = Logic.mejores(me.id); return m.mejorParcial ? U.fmtTiempo(m.mejorParcial) : '—'; })()}</div></div><div class="kpi"><div class="lbl" style="font-size:9.5px">Sesiones</div><div class="v">${Logic.resultadosDep(me.id).length}</div></div><div class="kpi"><div class="lbl" style="font-size:9.5px">Metros total</div><div class="v">${U.fmtKm(total)}</div></div></div>
       ${Wrapped.bannerHTML(me.id) ? `<div class="mt">${Wrapped.bannerHTML(me.id)}</div>` : ''}
-      ${Metas.logrosHTML(me.id)}
       <div class="eyebrow mt-l mb-s">Ajustes</div>
       <div class="card flush list">
         ${Metas.instalarHTML()}
