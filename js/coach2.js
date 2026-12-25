@@ -280,27 +280,52 @@
   V.solicitudes = (host) => {
     const main = vista(host);
     const sols = DB.all('solicitudes');
+    const nuevos = DB.nuevosUsuarios();
     const eqs = Logic.equipos();
-    main.innerHTML = `<div class="page-head"><div><div class="eyebrow">${esc(DB.club.nombre)}</div><h1>Solicitudes</h1><div class="sub">Entrenadores que se registraron y esperan tu OK. Los deportistas entran directo, sin aprobación: aparecen en Remeros del club sin equipo.</div></div></div>
-      ${sols.length ? `<div class="col gap">${sols.map((s) => `<div class="card"><div class="row gap wrap">
+    const optsEq = (sel) => `<option value="">Sin equipo</option>${eqs.map((q) => `<option value="${q.id}" ${sel === q.id ? 'selected' : ''}>${esc(q.nombre)}</option>`).join('')}`;
+    main.innerHTML = `<div class="page-head"><div><div class="eyebrow">${esc(DB.club.nombre)}</div><h1>Solicitudes</h1><div class="sub">Usuarios nuevos que se crearon su cuenta y entrenadores que esperan tu OK.</div></div></div>
+      <div class="eyebrow mb">Usuarios nuevos · últimos 30 días${nuevos.length ? ` (${nuevos.length})` : ''}</div>
+      ${nuevos.length ? `<div class="col gap">${nuevos.map((n) => { const nr = Logic.resultadosDep(n.id).length; return `<div class="card"><div class="row gap wrap">
+        <span class="avatar lg">${U.iniciales(n.nombre)}</span>
+        <div class="grow" style="min-width:0;flex:1 1 220px"><b>${esc(n.nombre)}</b><div class="xs muted ellipsis">✉ ${esc(n.email || '—')} · se registró ${esc(U.cuando(n.fecha.slice(0, 10)))}</div>
+          <div class="mt-s"><span class="tag green">Ya entra como deportista</span>${nr ? ` <span class="tag">${nr} entrenamiento${nr === 1 ? '' : 's'}</span>` : ''}</div></div>
+        <select class="input" data-neq="${n.id}" style="width:auto" aria-label="Equipo">${optsEq(Logic.equiposDe(n.ficha)[0] || '')}</select>
+        <button class="btn primary" data-nok="${n.id}">Listo</button>
+        <button class="btn" data-nvinc="${n.id}">${ICON.users} Vincular con su cuenta vieja</button>
+        <button class="btn danger" data-nquitar="${n.id}">Quitar</button>
+      </div></div>`; }).join('')}</div>
+      <div class="xs muted mt-s">«Listo» le asigna el equipo elegido y lo saca de esta lista. Si ya tenía una cuenta armada por vos, «Vincular» le pasa todos sus datos.</div>` : '<div class="empty">No hay usuarios nuevos para revisar.</div>'}
+      <div class="eyebrow mb mt">Entrenadores por aprobar</div>
+      ${sols.length ? `<div class="col gap">${sols.map((s) => { const ent = s.rolPedido === 'entrenador'; return `<div class="card"><div class="row gap wrap">
         <span class="avatar lg">${U.iniciales(s.nombre)}</span>
-        <div class="grow"><b>${esc(s.nombre)}</b><div class="xs muted">${esc(s.email || '')} · ${s.fecha ? U.fechaMedia(s.fecha) : ''}</div><div class="mt-s"><span class="tag ${s.rolPedido === 'entrenador' ? 'amber' : 'green'}">Pide entrar como ${s.rolPedido === 'entrenador' ? 'entrenador/a' : 'deportista'}</span></div></div>
+        <div class="grow"><b>${esc(s.nombre)}</b><div class="xs muted">${esc(s.email || '')} · ${s.fecha ? U.fechaMedia(s.fecha) : ''}</div><div class="mt-s"><span class="tag ${ent ? 'amber' : 'green'}">Pide entrar como ${ent ? 'entrenador/a' : 'deportista'}</span></div></div>
         <select class="input" data-eq="${s.id}" style="width:auto">${eqs.map((q) => `<option value="${q.id}">${esc(q.nombre)}</option>`).join('')}</select>
-        <button class="btn primary" data-ok="${s.id}" data-rol="deportista">Aprobar como deportista</button>
-        <button class="btn" data-ok="${s.id}" data-rol="entrenador">Como entrenador/a</button>
+        <button class="btn primary" data-ok="${s.id}" data-rol="${ent ? 'entrenador' : 'deportista'}">Aprobar como ${ent ? 'entrenador/a' : 'deportista'}</button>
+        <button class="btn" data-ok="${s.id}" data-rol="${ent ? 'deportista' : 'entrenador'}">Como ${ent ? 'deportista' : 'entrenador/a'}</button>
         <button class="btn danger" data-no="${s.id}">Rechazar</button>
-      </div>${s.rolPedido !== 'entrenador' && Logic.activos().length ? `<div class="row gap wrap mt" style="border-top:1px solid var(--line);padding-top:10px"><span class="small muted grow">¿Ya tenía una cuenta armada por vos con sus datos?</span><button class="btn sm" data-vinc="${s.id}">${ICON.users} Aprobar y vincular con su cuenta vieja</button></div>` : ''}</div>`).join('')}</div>` : `<div class="empty">No hay solicitudes pendientes.<div class="small mt-s">Código del club para registrarse: <b class="mono green">${esc(DB.club.codigo || '—')}</b></div></div>`}`;
-    U.on(main, 'click', '[data-ok]', async (e, b) => {
-      try { await DB.aprobarSolicitud(b.dataset.ok, b.dataset.rol, $(`[data-eq="${b.dataset.ok}"]`, main).value); U.toast('Aprobado', 'ok'); Coach.rerender(); } catch (err) { U.toast(err.message, 'error'); }
+      </div></div>`; }).join('')}</div>` : `<div class="empty">No hay entrenadores esperando.<div class="small mt-s">Código del club para registrarse: <b class="mono green">${esc(DB.club.codigo || '—')}</b></div></div>`}`;
+    const re = () => Coach.rerender();
+    U.on(main, 'click', '[data-nok]', (e, b) => {
+      const id = b.dataset.nok, d = DB.get('deportistas', id); if (!d) return;
+      const eq = $(`[data-neq="${id}"]`, main).value;
+      DB.put('deportistas', { ...Logic.conEquipos(d, eq ? [...new Set([eq, ...Logic.equiposDe(d)])] : Logic.equiposDe(d)), revisado: true });
+      U.toast(eq ? `${d.nombre} quedó en ${Logic.equipo(eq).nombre}` : 'Listo', 'ok'); re();
     });
-    U.on(main, 'click', '[data-vinc]', (e, b) => vincularModal({
-      destino: b.dataset.vinc,
-      // Primero se aprueba (con el equipo de la cuenta vieja) y después se pasan los datos
-      alAprobar: async (a, nueva) => { if (DB.get('solicitudes', nueva)) await DB.aprobarSolicitud(nueva, 'deportista', Logic.equiposDe(DB.get('deportistas', a))[0] || ''); },
-    }, (nueva) => { location.hash = '#/deportista/' + nueva; }));
+    U.on(main, 'click', '[data-nvinc]', (e, b) => vincularModal({ destino: b.dataset.nvinc }, (nueva) => {
+      const d = DB.get('deportistas', nueva); if (d) DB.put('deportistas', { ...d, revisado: true });
+      location.hash = '#/deportista/' + nueva;
+    }));
+    U.on(main, 'click', '[data-nquitar]', async (e, b) => {
+      const d = DB.get('deportistas', b.dataset.nquitar);
+      if (!(await U.confirmar(`¿Quitar a ${d ? d.nombre : 'este usuario'} del club? Deja de poder entrar.`, { ok: 'Quitar', peligro: true }))) return;
+      try { await DB.quitarMiembro(b.dataset.nquitar); re(); } catch (err) { U.toast(err.message, 'error'); }
+    });
+    U.on(main, 'click', '[data-ok]', async (e, b) => {
+      try { await DB.aprobarSolicitud(b.dataset.ok, b.dataset.rol, $(`[data-eq="${b.dataset.ok}"]`, main).value); U.toast('Aprobado', 'ok'); re(); } catch (err) { U.toast(err.message, 'error'); }
+    });
     U.on(main, 'click', '[data-no]', async (e, b) => {
       if (!(await U.confirmar('¿Rechazar la solicitud?', { ok: 'Rechazar', peligro: true }))) return;
-      try { await DB.rechazarSolicitud(b.dataset.no); Coach.rerender(); } catch (err) { U.toast(err.message, 'error'); }
+      try { await DB.rechazarSolicitud(b.dataset.no); re(); } catch (err) { U.toast(err.message, 'error'); }
     });
   };
 

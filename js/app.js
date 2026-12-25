@@ -106,7 +106,7 @@ const App = (() => {
 
   // Versión de la app: tiene que coincidir con version.json y con los ?v= de index.html.
   // Si en el servidor hay una más nueva, se recarga con la URL cambiada para saltear el caché.
-  const VERSION = '55';
+  const VERSION = '56';
   function buscarVersionNueva() {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((v) => {
       if (!v || !v.v || v.v === VERSION || sessionStorage.getItem('remo-v') === v.v) return;

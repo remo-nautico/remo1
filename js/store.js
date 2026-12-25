@@ -460,6 +460,14 @@ const DB = (() => {
     // Mail con el que entra cada miembro (los usuarios creados a mano tienen usuario@remo.local)
     email: (userId) => ((miembrosCache.find((m) => m.user_id === userId) || {}).email || ''),
     tieneCuenta: (userId) => miembrosCache.some((m) => m.user_id === userId),
+    // Deportistas que se crearon su propia cuenta hace poco (no las cuentas usuario@remo.local que arma el entrenador)
+    nuevosUsuarios: (dias = 30) => {
+      const desde = new Date(Date.now() - dias * 864e5).toISOString();
+      return miembrosCache.filter((m) => m.rol === 'deportista' && m.created_at && m.created_at >= desde && !(m.email || '').toLowerCase().endsWith('@remo.local'))
+        .map((m) => ({ id: m.user_id, nombre: m.nombre, email: m.email, fecha: m.created_at, ficha: cache.deportistas.get(m.user_id) }))
+        .filter((x) => x.ficha && !x.ficha.revisado && !x.ficha.retirado)
+        .sort((a, b) => b.fecha.localeCompare(a.fecha));
+    },
     onChange: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
     onSync: (fn) => { alSincronizar.add(fn); return () => alSincronizar.delete(fn); },
     get pendientes() { return cola.size; },
