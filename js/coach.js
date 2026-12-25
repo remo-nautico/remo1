@@ -21,7 +21,7 @@ const Coach = (() => {
     return `<a href="${href}" class="${on ? 'on' : ''}">${icon}<span>${txt}</span>${extra}</a>`;
   }
   function sidebar(path) {
-    const sol = DB.all('solicitudes').length;
+    const sol = DB.all('solicitudes').length + DB.nuevosUsuarios().length;
     const nFotos = Fotos.todas().length;
     const eqs = Logic.equipos();
     const actualEq = (path.match(/^#\/equipo\/([^/]+)/) || [])[1];
@@ -172,6 +172,8 @@ const Coach = (() => {
     const sinEq = Logic.activos().filter((d) => !Logic.equiposDe(d).length).length;
     if (sinEq) out.push({ c: 'cyan', t: `${sinEq} deportista${sinEq > 1 ? 's' : ''} sin equipo`, s: 'Asignales un equipo (si ya tenían una cuenta vieja, vinculala desde su ficha)', act: 'data-integrantes' });
     const sol = DB.all('solicitudes').length;
+    const nuevos = DB.nuevosUsuarios().length;
+    if (nuevos) out.push({ c: 'green', t: `${nuevos} usuario${nuevos > 1 ? 's' : ''} nuevo${nuevos > 1 ? 's' : ''}`, s: 'Se crearon su cuenta: revisalos en Solicitudes', act: 'data-go="#/solicitudes"' });
     if (sol) out.push({ c: 'green', t: `${sol} solicitud${sol > 1 ? 'es' : ''} de alta`, s: 'Por revisar', act: 'data-go="#/solicitudes"' });
     // De Seguimiento y Botes en el agua (coach3.js)
     if (Coach.extra) {
