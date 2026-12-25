@@ -113,7 +113,20 @@ const Coach = (() => {
     return $('.main', root);
   }
 
+  // Los deportistas entran sin aprobación: si alguno quedó esperando (porque la base todavía
+  // no tiene supabase/sin_aprobacion.sql), se lo aprueba solo cuando un entrenador abre la app
+  let aprobando = false;
+  function aprobarDeportistas() {
+    const sols = DB.all('solicitudes').filter((s) => s.rolPedido !== 'entrenador');
+    if (aprobando || !sols.length) return;
+    aprobando = true;
+    Promise.all(sols.map((s) => DB.aprobarSolicitud(s.id, 'deportista', '').then(() => s, () => null)))
+      .then((ok) => { const n = ok.filter(Boolean).length; if (n) { U.toast(`${n} deportista${n > 1 ? 's' : ''} nuevo${n > 1 ? 's' : ''} en el club: asignales equipo`, 'ok'); rerender(); } })
+      .finally(() => { aprobando = false; });
+  }
+
   function render(root, path) {
+    aprobarDeportistas();
     const main = montar(root, path);
     const parts = path.replace(/^#\//, '').split('/');
     const [v, a, b] = parts;
@@ -157,7 +170,7 @@ const Coach = (() => {
   function pendientes() {
     const out = [];
     const sinEq = Logic.activos().filter((d) => !Logic.equiposDe(d).length).length;
-    if (sinEq) out.push({ c: 'cyan', t: `${sinEq} deportista${sinEq > 1 ? 's' : ''} sin equipo`, s: 'Asignales un equipo', act: 'data-integrantes' });
+    if (sinEq) out.push({ c: 'cyan', t: `${sinEq} deportista${sinEq > 1 ? 's' : ''} sin equipo`, s: 'Asignales un equipo (si ya tenían una cuenta vieja, vinculala desde su ficha)', act: 'data-integrantes' });
     const sol = DB.all('solicitudes').length;
     if (sol) out.push({ c: 'green', t: `${sol} solicitud${sol > 1 ? 'es' : ''} de alta`, s: 'Por revisar', act: 'data-go="#/solicitudes"' });
     // De Seguimiento y Botes en el agua (coach3.js)

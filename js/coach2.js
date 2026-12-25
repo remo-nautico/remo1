@@ -281,7 +281,7 @@
     const main = vista(host);
     const sols = DB.all('solicitudes');
     const eqs = Logic.equipos();
-    main.innerHTML = `<div class="page-head"><div><div class="eyebrow">${esc(DB.club.nombre)}</div><h1>Solicitudes</h1><div class="sub">Personas que se registraron con el código del club y esperan tu OK.</div></div></div>
+    main.innerHTML = `<div class="page-head"><div><div class="eyebrow">${esc(DB.club.nombre)}</div><h1>Solicitudes</h1><div class="sub">Entrenadores que se registraron y esperan tu OK. Los deportistas entran directo, sin aprobación: aparecen en Remeros del club sin equipo.</div></div></div>
       ${sols.length ? `<div class="col gap">${sols.map((s) => `<div class="card"><div class="row gap wrap">
         <span class="avatar lg">${U.iniciales(s.nombre)}</span>
         <div class="grow"><b>${esc(s.nombre)}</b><div class="xs muted">${esc(s.email || '')} · ${s.fecha ? U.fechaMedia(s.fecha) : ''}</div><div class="mt-s"><span class="tag ${s.rolPedido === 'entrenador' ? 'amber' : 'green'}">Pide entrar como ${s.rolPedido === 'entrenador' ? 'entrenador/a' : 'deportista'}</span></div></div>

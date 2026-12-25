@@ -109,8 +109,10 @@ begin
   if exists (select 1 from public.miembros where user_id = auth.uid()) then
     raise exception 'Tu usuario ya pertenece a un club';
   end if;
+  -- Deportistas: entran directo, sin aprobación. Entrenadores: quedan pendientes hasta que otro entrenador los apruebe.
   insert into public.miembros (user_id, club_id, rol, rol_pedido, nombre, email)
-    values (auth.uid(), v_club, 'pendiente', case when p_rol = 'entrenador' then 'entrenador' else 'deportista' end, trim(p_nombre), auth.jwt()->>'email');
+    values (auth.uid(), v_club, case when p_rol = 'entrenador' then 'pendiente' else 'deportista' end,
+            case when p_rol = 'entrenador' then 'entrenador' else 'deportista' end, trim(p_nombre), auth.jwt()->>'email');
   return v_club;
 end $$;
 
