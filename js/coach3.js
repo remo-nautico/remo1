@@ -166,8 +166,10 @@
       .map((e) => {
         const eqs = Logic.equiposEntreno(e);
         const todos = Logic.deportistasDe(eqs.length ? eqs : null);
-        const faltan = todos.filter((d) => !Logic.resultadoDe(e.id, d.id) && !(e.tipo === 'agua' && Logic.anotadoPorTripulacion(e.id, d.id)));
-        return { e, todos, faltan };
+        const sinRes = todos.filter((d) => !Logic.resultadoDe(e.id, d.id) && !(e.tipo === 'agua' && Logic.anotadoPorTripulacion(e.id, d.id)));
+        const ausentes = sinRes.filter((d) => Logic.ausenciaDe(e.id, d.id));
+        const faltan = sinRes.filter((d) => !Logic.ausenciaDe(e.id, d.id));
+        return { e, todos, faltan, ausentes };
       });
   }
 
@@ -221,8 +223,9 @@
     if (st.segTab === 'hoy') {
       const l = faltanAnotar();
       cuerpo = `<p class="small muted" style="margin-top:0">Entrenos de los últimos 3 días en los que había que anotar datos. Con <b>Recordar</b> les aparece un aviso al abrir la app.</p>
-        ${l.map(({ e, todos, faltan }) => `<div class="card tight mb-s" data-falta="${esc(e.id)}">
-          <div class="row gap wrap"><b>${esc(U.fechaCorta(e.fecha))}</b><span class="mono muted small">${esc(e.hora || '')}</span><span class="grow ellipsis">${esc(e.titulo || '')}</span><span class="tag ${faltan.length ? 'amber' : 'green'}">${todos.length - faltan.length}/${todos.length} anotaron</span></div>
+        ${l.map(({ e, todos, faltan, ausentes }) => `<div class="card tight mb-s" data-falta="${esc(e.id)}">
+          <div class="row gap wrap"><b>${esc(U.fechaCorta(e.fecha))}</b><span class="mono muted small">${esc(e.hora || '')}</span><span class="grow ellipsis">${esc(e.titulo || '')}</span><span class="tag ${faltan.length ? 'amber' : 'green'}">${todos.length - faltan.length - ausentes.length}/${todos.length} anotaron</span></div>
+          ${ausentes.length ? `<div class="small mt-s"><span class="muted">No fueron:</span> ${ausentes.map((d) => `${esc(nombreCorto(d.id))}${Logic.ausenciaDe(e.id, d.id).motivo ? ` <span class="xs muted">(${esc(Logic.MOTIVOS_AUS[Logic.ausenciaDe(e.id, d.id).motivo] || '')})</span>` : ''}`).join(', ')}</div>` : ''}
           ${faltan.length ? `<div class="small mt-s">Faltan: ${faltan.map((d) => esc(nombreCorto(d.id))).join(', ')}</div>
           <div class="row gap mt-s"><button type="button" class="btn sm primary" data-recordar="${esc(e.id)}">Recordar</button><button type="button" class="btn sm" data-copiar-faltan="${esc(e.id)}">Copiar lista</button></div>` : ''}
         </div>`).join('') || '<div class="empty">No hubo entrenos para anotar en los últimos 3 días.</div>'}`;

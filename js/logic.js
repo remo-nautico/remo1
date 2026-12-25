@@ -125,7 +125,31 @@ const Logic = (() => {
   function anotaronEntreno(e) {
     const eqs = equiposEntreno(e);
     const ids = new Set(deportistasDe(eqs.length ? eqs : null).map((d) => d.id));
-    return { anot: new Set(DB.where('resultados', (r) => r.entrenoId === e.id && ids.has(r.deportistaId)).map((r) => r.deportistaId)).size, total: ids.size };
+    const anotaron = new Set(DB.where('resultados', (r) => r.entrenoId === e.id && ids.has(r.deportistaId)).map((r) => r.deportistaId));
+    const aus = DB.where('asistencia', (a) => a.tipo === 'ausente' && a.entrenoId === e.id && ids.has(a.deportistaId) && !anotaron.has(a.deportistaId)).length;
+    return { anot: anotaron.size, aus, total: ids.size };
+  }
+
+  /* ---------- No fue a entrenar ----------
+     Se guarda en "asistencia" (el deportista la puede escribir con los permisos actuales).
+     Una fila por entreno y deportista: aus_<entreno>_<deportista>. */
+  const MOTIVOS_AUS = { enfermo: 'Enfermo/a', lesion: 'Lesión', estudio: 'Estudio o trabajo', viaje: 'Viaje', otro: 'Otro motivo' };
+  const idAusencia = (entrenoId, depId) => `aus_${entrenoId}_${depId}`;
+  function ausenciaDe(entrenoId, depId) {
+    if (!entrenoId || !depId) return null;
+    return DB.get('asistencia', idAusencia(entrenoId, depId)) || null;
+  }
+  const txtAusencia = (a) => (a ? [MOTIVOS_AUS[a.motivo] || '', a.nota || ''].filter(Boolean).join(' · ') : '');
+  // Quién cargó el resultado: el propio deportista, un compañero de bote o un entrenador
+  const firma = () => ({ anotadoPor: DB.session.nombre || null, anotadoPorId: DB.session.userId || null, anotadoPorRol: DB.session.rol || null });
+  function quienAnoto(r) {
+    if (!r) return '';
+    const propio = r.anotadoPorId ? r.anotadoPorId === r.deportistaId : !r.anotadoPor && r.fuente !== 'tripulacion';
+    if (r.anotadoPorId && r.anotadoPorId === DB.session.userId) return 'Lo anotaste vos';
+    if (propio) return DB.session.userId === r.deportistaId ? 'Lo anotaste vos' : `Lo anotó ${nombreDep(r.deportistaId).split(' ')[0]}`;
+    const esEnt = r.anotadoPorRol ? r.anotadoPorRol === 'entrenador' : !!r.anotadoPor && r.fuente !== 'tripulacion';
+    if (esEnt) return `Lo anotó ${r.anotadoPor || 'un entrenador'} (entrenador)`;
+    return `Lo anotó ${r.anotadoPor || 'un compañero de bote'}${r.anotadoPor ? ' (compañero de bote)' : ''}`;
   }
 
   /* ---------- Zonas de trabajo: Z1 a Z6 ----------
@@ -415,6 +439,6 @@ const Logic = (() => {
   return {
     TIPOS, ANOTA, MODALIDADES, CLASES, PLAZAS, NOMBRE_CLASE, VIENTOS, AGUAS, boteDe, claseDe, companerosDe, boteTxt, ultimoBote, anotadoPorTripulacion, conTimonel, esShell, METRICAS,
     armarResultado, recalcularTodos, conCategoriaManual, equipo, equipos, equiposDe, enEquipo, nombresEquipos, conEquipos, equiposEntreno, entrenoDeEquipo, eqDeEntreno, deportistasDe, entrenosDia, entrenosRango, resultadoDe, resultadosDep,
-    eventosOrden, eventosDe, topEntreno, anotaronEntreno, RANK_METRICAS, RANK_PERIODOS, tablaRanking, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, nombreBote, mejores, metrosMes, colorEquipo, nombreDep, CATEGORIAS, categoriaDe, categoriaAuto, esPieza2000, infoCategoria, es2000, tiempo2000, ZONAS_DEF, ZONAS, normZona, zonasConfig, zonaPorRitmo, rangoTxt,
+    eventosOrden, eventosDe, topEntreno, anotaronEntreno, MOTIVOS_AUS, idAusencia, ausenciaDe, txtAusencia, firma, quienAnoto, RANK_METRICAS, RANK_PERIODOS, tablaRanking, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, nombreBote, mejores, metrosMes, colorEquipo, nombreDep, CATEGORIAS, categoriaDe, categoriaAuto, esPieza2000, infoCategoria, es2000, tiempo2000, ZONAS_DEF, ZONAS, normZona, zonasConfig, zonaPorRitmo, rangoTxt,
   };
 })();

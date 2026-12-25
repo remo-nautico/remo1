@@ -927,3 +927,4 @@ body.vivo-on .ath-page > .row:first-child .icon-btn { width: 36px; height: 36px;
 .tuto-op input:focus-visible + span { outline: 2px solid var(--green); outline-offset: 2px; }
 body.tuto-on { overflow: hidden; }
 body.tuto-on .toast { z-index: 9500; }
+.nowrap { white-space: nowrap; }

@@ -115,7 +115,7 @@ const Registro = (() => {
       bote: { ...b, asiento: b.tripulacion.indexOf(depId) }, condiciones: base.condiciones, grupo: base.grupo,
       energia: existente ? existente.energia ?? null : null, coste: existente ? existente.coste ?? null : null, comentario: existente ? existente.comentario || '' : '',
       fuente: existente ? existente.fuente : 'tripulacion', creado: existente ? existente.creado : new Date().toISOString(),
-      anotadoPor: base.anotadoPor,
+      anotadoPor: base.anotadoPor, anotadoPorId: base.anotadoPorId, anotadoPorRol: base.anotadoPorRol,
     });
   }
   // Resultado ya existente de un compañero para el mismo trabajo (mismo entreno o mismo grupo)
@@ -238,7 +238,7 @@ const Registro = (() => {
             comentario: f.comentario,
             fuente: r.fuente || opts.fuente || 'manual',
             creado: r.creado || new Date().toISOString(),
-            anotadoPor: DB.session.rol === 'entrenador' ? DB.session.nombre : undefined,
+            ...(opts.resultado ? { anotadoPor: r.anotadoPor, anotadoPorId: r.anotadoPorId, anotadoPorRol: r.anotadoPorRol } : Logic.firma()),
             bote: enAgua ? bc.bote : null,
             condiciones: enAgua && (bc.condiciones.viento || bc.condiciones.agua) ? bc.condiciones : null,
             grupo: enAgua && companeros.length ? r.grupo || U.uid() : null,
@@ -249,6 +249,7 @@ const Registro = (() => {
             companeros.forEach((d) => { DB.put('resultados', resultadoCompanero(res, d, existenteDe(res, d))); nTrip++; });
           }
           if (typeof Fotos !== 'undefined') Fotos.resolver(opts.deportistaId, res.entrenoId);
+          quitarAusencia(res.entrenoId, opts.deportistaId);
           close();
           U.toast(nTrip ? `Resultado guardado para toda la tripulación (${nTrip + 1})` : 'Resultado guardado', 'ok');
           if (opts.onGuardado) opts.onGuardado(res);
@@ -291,6 +292,7 @@ const Registro = (() => {
       html: `<div class="row gap wrap mb-s">${tagCategoria(r, true)}${r.incompleto ? '<span class="tag red">No terminado</span>' : ''}${DB.session.rol === 'entrenador' ? `<label class="row gap-s xs muted" style="margin-left:auto;max-width:100%;min-width:0">Zona <select class="input sm" data-cat-rapida style="width:auto;max-width:100%;min-width:0;flex:1;padding:4px 8px">${selectCategoria(r.catEntrenador ? Logic.normZona(r.categoria) : '', Logic.categoriaDe({ ...r, categoria: null, catEntrenador: false }), 'Como el entreno / automática')}</select></label>` : ''}</div>${r.tipo === 'agua' ? boteDetalle(r) : ''}<div class="grid3 mb">${kpi('Metros', r.metros ?? '—')}${kpi('Tiempo', U.fmtTiempo(r.tiempo))}${kpi('/500', U.fmtTiempo(r.parcial), 'green')}${kpi('Vatios', r.vatios ?? '—')}${kpi('Spm', r.spm ?? '—')}${kpi('Pulso', r.ppm ?? '—')}</div>
         ${r.series && r.series.length ? tablaSeries(r) : ''}
         <div class="small muted mt">${[r.energia ? `Energía ${r.energia}/5` : '', r.coste ? `Coste ${r.coste}/10` : ''].filter(Boolean).join(' · ')}${r.comentario ? `<br>“${e(r.comentario)}”` : ''}</div>
+        <div class="xs dim mt-s">${ICON.user} ${e(Logic.quienAnoto(r))}${r.creado ? ' · ' + e(U.cuando(r.creado.slice(0, 10))) + ' ' + e(new Date(r.creado).toTimeString().slice(0, 5)) : ''}</div>
         <div class="row gap end mt wrap"><button class="btn ${r.incompleto ? '' : 'ghost'}" data-incompleto>${r.incompleto ? `${ICON.check} Marcar como terminado` : `${ICON.x} No terminado`}</button><span class="grow"></span><button class="btn" data-edit>${ICON.edit} Editar</button><button class="btn primary" data-close>Cerrar</button></div>`,
       onMount: (el, close) => {
         el.querySelector('[data-incompleto]').onclick = () => {
@@ -305,6 +307,52 @@ const Registro = (() => {
           if (opts.onGuardado) opts.onGuardado(nuevo); else App.route();
         };
         el.querySelector('[data-edit]').onclick = () => { close(); editorModal({ deportistaId: r.deportistaId, resultado: r, entreno: r.entrenoId ? DB.get('entrenos', r.entrenoId) : null, onGuardado: opts.onGuardado }); }; },
+    });
+  }
+
+  /* ---------- No fue a entrenar ---------- */
+  function quitarAusencia(entrenoId, depId) {
+    if (Logic.ausenciaDe(entrenoId, depId)) DB.del('asistencia', Logic.idAusencia(entrenoId, depId));
+  }
+  // opts: { entreno, deportistaId, onOk }
+  function ausenciaModal(opts) {
+    const ent = opts.entreno, depId = opts.deportistaId;
+    if (!ent || !depId) return;
+    const yo = DB.session.rol !== 'entrenador';
+    const prev = Logic.ausenciaDe(ent.id, depId);
+    const res = Logic.resultadoDe(ent.id, depId);
+    U.modal({
+      titulo: yo ? 'No fui a entrenar' : `${Logic.nombreDep(depId)} no fue`, sub: `${ent.titulo || 'Entreno'} · ${U.fechaLarga(ent.fecha)}`, ancho: 460,
+      html: `<form class="col gap" data-aus>
+        ${res ? '<div class="card tight small amber">Ya hay un resultado anotado para este entreno. Si marcás que no fue, el resultado se borra.</div>' : ''}
+        <div><div class="lbl mb-s">¿Por qué?</div><div class="tuto-ops" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          ${Object.entries(Logic.MOTIVOS_AUS).map(([k, t]) => `<label class="tuto-op"><input type="radio" name="motivo" value="${k}" ${prev && prev.motivo === k ? 'checked' : ''}><span>${t}</span></label>`).join('')}
+        </div></div>
+        <label><span class="lbl">Comentario (opcional)</span><textarea class="input" name="nota" rows="2" maxlength="200" placeholder="${yo ? 'Ej.: tengo fiebre, vuelvo el jueves' : 'Ej.: avisó por WhatsApp'}">${U.esc(prev ? prev.nota || '' : '')}</textarea></label>
+        <div class="xs muted">${yo ? 'Le llega a tu entrenador y este entreno deja de figurar como pendiente.' : 'Deja de figurar como pendiente de anotar.'}</div>
+        <div class="row gap end wrap">
+          ${prev ? '<button type="button" class="btn ghost danger" data-deshacer>Sí fue: deshacer</button><span class="grow"></span>' : ''}
+          <button type="button" class="btn ghost" data-close>Cancelar</button>
+          <button type="submit" class="btn primary">Guardar</button>
+        </div></form>`,
+      onMount: (el, close) => {
+        const f = el.querySelector('[data-aus]');
+        const d = el.querySelector('[data-deshacer]');
+        if (d) d.onclick = () => { quitarAusencia(ent.id, depId); close(); U.toast('Listo, ya no figura como ausente', 'ok'); if (opts.onOk) opts.onOk(); };
+        f.onsubmit = (ev) => {
+          ev.preventDefault();
+          const motivo = (f.querySelector('[name=motivo]:checked') || {}).value;
+          if (!motivo) { U.toast('Elegí un motivo', 'error'); return; }
+          if (res) DB.del('resultados', res.id);
+          DB.put('asistencia', {
+            id: Logic.idAusencia(ent.id, depId), tipo: 'ausente', entrenoId: ent.id, deportistaId: depId, fecha: ent.fecha,
+            motivo, nota: f.nota.value.trim(), marcadoPor: DB.session.nombre || null, marcadoPorId: DB.session.userId || null,
+            creado: prev ? prev.creado : new Date().toISOString(),
+          });
+          close(); U.toast(yo ? `Listo, tu entrenador ya sabe que no ${ent.fecha < U.hoy() ? 'fuiste' : 'vas'}` : 'Marcado como ausente', 'ok');
+          if (opts.onOk) opts.onOk();
+        };
+      },
     });
   }
 
@@ -447,5 +495,5 @@ const Registro = (() => {
     lista.addEventListener('click', (e) => { if (e.target.closest('[data-ver-todo]')) { estado.verTodo = true; pintar(); return; } const r = e.target.closest('[data-res]'); if (r) onAbrir(r.dataset.res); });
   }
 
-  return { montarBote, botePropuesto, boteDetalle, editorModal, tablaSeries, detalleModal, toggleMedio, delMedio, medioDe, montarSesiones, chipsCategoria, delCat, seriesCategoria, selectCategoria, zonaPicker, setZona, tagCategoria };
+  return { montarBote, botePropuesto, boteDetalle, editorModal, tablaSeries, detalleModal, toggleMedio, delMedio, medioDe, montarSesiones, chipsCategoria, delCat, seriesCategoria, selectCategoria, zonaPicker, setZona, tagCategoria, ausenciaModal, quitarAusencia };
 })();
