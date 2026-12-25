@@ -102,7 +102,12 @@ const Logic = (() => {
     if (l.length === 1) return equipo(l[0]) || { id: '', nombre: '', color: '#9aa4b2' };
     return { id: l[0], nombre: l.map((id) => equipo(id)?.nombre).filter(Boolean).join(', '), color: equipo(l[0])?.color || '#9aa4b2' };
   };
-  const deportistasDe = (equipoId) => DB.where('deportistas', (d) => !equipoId || (Array.isArray(equipoId) ? equipoId.some((q) => enEquipo(d, q)) : enEquipo(d, equipoId))).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  // Los que dejaron el remo pasan a "Antiguos remeros": no aparecen en equipos, entrenos ni rankings,
+  // pero se conservan su ficha y todos sus resultados
+  const activo = (d) => !!d && !d.retirado;
+  const activos = () => DB.where('deportistas', activo);
+  const antiguos = () => DB.where('deportistas', (d) => d.retirado).sort((a, b) => (b.retiroFecha || '').localeCompare(a.retiroFecha || '') || a.nombre.localeCompare(b.nombre));
+  const deportistasDe = (equipoId) => DB.where('deportistas', (d) => activo(d) && (!equipoId || (Array.isArray(equipoId) ? equipoId.some((q) => enEquipo(d, q)) : enEquipo(d, equipoId)))).sort((a, b) => a.nombre.localeCompare(b.nombre));
   const entrenosDia = (fecha, equipoId) => DB.where('entrenos', (e) => e.fecha === fecha && entrenoDeEquipo(e, equipoId)).sort((a, b) => (a.hora || '').localeCompare(b.hora || ''));
   const entrenosRango = (desde, hasta, equipoId) => DB.where('entrenos', (e) => e.fecha >= desde && e.fecha <= hasta && entrenoDeEquipo(e, equipoId));
   const resultadoDe = (entrenoId, depId) => DB.where('resultados', (r) => r.entrenoId === entrenoId && r.deportistaId === depId)[0] || null;
@@ -350,7 +355,7 @@ const Logic = (() => {
     const met = RANK_METRICAS[rk.metrica] || RANK_METRICAS.metros;
     if (!RANK_METRICAS[rk.metrica]) rk = { ...rk, metrica: 'metros' };
     const desde = desdePeriodo(rk.periodo);
-    const deps = rk.equipoId ? deportistasDe(rk.equipoId) : DB.all('deportistas').filter((d) => equiposDe(d).length);
+    const deps = rk.equipoId ? deportistasDe(rk.equipoId) : activos().filter((d) => equiposDe(d).length);
     return deps.map((d) => ({ d, v: valorRanking(d.id, rk.metrica, desde) })).filter((x) => x.v !== null)
       .sort((a, b) => (met.menor ? a.v - b.v : b.v - a.v));
   }
@@ -439,6 +444,6 @@ const Logic = (() => {
   return {
     TIPOS, ANOTA, MODALIDADES, CLASES, PLAZAS, NOMBRE_CLASE, VIENTOS, AGUAS, boteDe, claseDe, companerosDe, boteTxt, ultimoBote, anotadoPorTripulacion, conTimonel, esShell, METRICAS,
     armarResultado, recalcularTodos, conCategoriaManual, equipo, equipos, equiposDe, enEquipo, nombresEquipos, conEquipos, equiposEntreno, entrenoDeEquipo, eqDeEntreno, deportistasDe, entrenosDia, entrenosRango, resultadoDe, resultadosDep,
-    eventosOrden, eventosDe, topEntreno, anotaronEntreno, MOTIVOS_AUS, idAusencia, ausenciaDe, txtAusencia, firma, quienAnoto, RANK_METRICAS, RANK_PERIODOS, tablaRanking, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, nombreBote, mejores, metrosMes, colorEquipo, nombreDep, CATEGORIAS, categoriaDe, categoriaAuto, esPieza2000, infoCategoria, es2000, tiempo2000, ZONAS_DEF, ZONAS, normZona, zonasConfig, zonaPorRitmo, rangoTxt,
+    eventosOrden, eventosDe, topEntreno, anotaronEntreno, activo, activos, antiguos, MOTIVOS_AUS, idAusencia, ausenciaDe, txtAusencia, firma, quienAnoto, RANK_METRICAS, RANK_PERIODOS, tablaRanking, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, nombreBote, mejores, metrosMes, colorEquipo, nombreDep, CATEGORIAS, categoriaDe, categoriaAuto, esPieza2000, infoCategoria, es2000, tiempo2000, ZONAS_DEF, ZONAS, normZona, zonasConfig, zonaPorRitmo, rangoTxt,
   };
 })();

@@ -156,7 +156,7 @@ const Coach = (() => {
 
   function pendientes() {
     const out = [];
-    const sinEq = DB.where('deportistas', (d) => !Logic.equiposDe(d).length).length;
+    const sinEq = Logic.activos().filter((d) => !Logic.equiposDe(d).length).length;
     if (sinEq) out.push({ c: 'cyan', t: `${sinEq} deportista${sinEq > 1 ? 's' : ''} sin equipo`, s: 'Asignales un equipo', act: 'data-integrantes' });
     const sol = DB.all('solicitudes').length;
     if (sol) out.push({ c: 'green', t: `${sol} solicitud${sol > 1 ? 'es' : ''} de alta`, s: 'Por revisar', act: 'data-go="#/solicitudes"' });
