@@ -397,18 +397,24 @@ const Registro = (() => {
       <div style="text-align:right;flex-shrink:0"><div class="mono">${U.fmtTiempo(r.parcial)}</div>${spm ? `<div class="xs mono muted">${spm} spm</div>` : ''}${d !== null ? `<div class="xs mono ${d > 0 ? 'red' : 'green'}">${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(1)}</div>` : ''}</div></div>`;
   }
   function listaHTML(rs, estado, todos, opts = {}) {
-    const l = filtrar(rs, estado, opts);
+    let l = filtrar(rs, estado, opts);
     const nMedio = delCat(delMedio(rs, estado), estado).length;
     if (!l.length) return `<div class="empty small">${nMedio ? 'Ningún entrenamiento coincide con la búsqueda o el filtro.' : estado.medio === 'agua' ? 'Todavía no hay entrenamientos en el agua.' : estado.medio === 'ergo' ? 'Todavía no hay entrenamientos en el ergómetro.' : 'No hay otros entrenamientos.'}</div>`;
     const cab = `<div class="xs muted mb-s">${l.length === nMedio ? `${l.length} entrenamientos` : `${l.length} de ${nMedio} entrenamientos`} · ${U.fmtKm(l.reduce((a, r) => a + (r.metros || 0), 0))}</div>`;
-    if (estado.orden !== 'nuevo' && estado.orden !== 'viejo') return cab + l.map((r) => filaSesion(r, todos, true, opts)).join('');
+    // Con límite (vista del deportista): los primeros N y un botón para ver el resto
+    let mas = '';
+    if (opts.limite && !estado.verTodo && !estado.q && l.length > opts.limite) {
+      mas = `<button type="button" class="btn block mt" data-ver-todo>Ver los ${l.length} entrenamientos</button>`;
+      l = l.slice(0, opts.limite);
+    }
+    if (estado.orden !== 'nuevo' && estado.orden !== 'viejo') return cab + l.map((r) => filaSesion(r, todos, true, opts)).join('') + mas;
     const grupos = [];
     l.forEach((r) => { const k = r.fecha.slice(0, 7); const g = grupos[grupos.length - 1]; if (g && g.k === k) g.rs.push(r); else grupos.push({ k, rs: [r] }); });
     return cab + grupos.map((g) => {
       const [y, m] = g.k.split('-').map(Number);
       const mts = g.rs.reduce((a, r) => a + (r.metros || 0), 0);
       return `<div class="row between mt mb-s"><span class="eyebrow">${U.mesTitulo(y, m - 1)}</span><span class="xs muted">${g.rs.length} ${g.rs.length === 1 ? 'sesión' : 'sesiones'}${mts ? ' · ' + U.fmtKm(mts) : ''}</span></div>` + g.rs.map((r) => filaSesion(r, todos, false, opts)).join('');
-    }).join('');
+    }).join('') + mas;
   }
   // Pinta buscador + filtros + lista en "el" (la lista se actualiza sin repintar la página)
   function montarSesiones(el, rs, estado, onAbrir, opts = {}) {
@@ -424,7 +430,7 @@ const Registro = (() => {
     el.querySelector('[data-ses-q]').addEventListener('input', (e) => { estado.q = e.target.value; pintar(); });
     el.querySelector('[data-ses-per]').onchange = (e) => { estado.per = e.target.value; pintar(); };
     el.querySelector('[data-ses-orden]').onchange = (e) => { estado.orden = e.target.value; pintar(); };
-    lista.addEventListener('click', (e) => { const r = e.target.closest('[data-res]'); if (r) onAbrir(r.dataset.res); });
+    lista.addEventListener('click', (e) => { if (e.target.closest('[data-ver-todo]')) { estado.verTodo = true; pintar(); return; } const r = e.target.closest('[data-res]'); if (r) onAbrir(r.dataset.res); });
   }
 
   return { montarBote, botePropuesto, boteDetalle, editorModal, tablaSeries, detalleModal, toggleMedio, delMedio, medioDe, montarSesiones, chipsCategoria, delCat, seriesCategoria, selectCategoria, tagCategoria };

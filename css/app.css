@@ -400,6 +400,21 @@ body.ath { background: #05070a; }
 .scale.s5 { grid-template-columns: repeat(5, 1fr); }
 .scale button { aspect-ratio: 1.35; border: 1px solid var(--line2); background: var(--panel); border-radius: 8px; font-family: var(--mono); font-size: 20px; font-weight: 700; }
 .scale button.on { background: var(--green); color: #06130b; border-color: var(--green); }
+.anotar-hoy { border-color: rgba(106, 242, 143, .4); background: linear-gradient(160deg, rgba(106, 242, 143, .08), transparent 70%), var(--panel); }
+.anotar-hoy h2 { margin: 6px 0 2px; }
+.anotar-modos { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; gap: 8px; }
+.anotar-modos .modo { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 6px 12px; border: 1px solid var(--line2); border-radius: 14px; background: var(--bg2); color: var(--text); cursor: pointer; font: inherit; text-align: center; min-height: 104px; justify-content: center; }
+.anotar-modos .modo svg { width: 24px; height: 24px; }
+.anotar-modos .modo b { font-size: 15px; }
+.anotar-modos .modo small { font-size: 11px; color: var(--muted); line-height: 1.2; }
+.anotar-modos .modo.primary { background: var(--green); border-color: var(--green); color: #06130b; }
+.anotar-modos .modo.primary small { color: rgba(6, 19, 11, .7); }
+.anotar-modos .modo.vivo { border-color: rgba(61, 214, 208, .5); color: var(--cyan); }
+.anotar-modos .modo:active { transform: scale(.97); }
+.link-btn { background: none; border: 0; padding: 4px 0; color: var(--cyan); cursor: pointer; font: inherit; display: inline-flex; align-items: center; gap: 6px; }
+.link-btn svg { width: 14px; height: 14px; }
+.li-ic { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--bg2); flex: none; font-size: 16px; }
+.li-ic svg { width: 18px; height: 18px; }
 .photo-zone { border: 1.5px dashed rgba(106, 242, 143, .45); border-radius: 14px; padding: 20px; text-align: center; background: linear-gradient(160deg, rgba(106, 242, 143, .08), transparent 70%); }
 .photo-zone .ic { width: 54px; height: 54px; display: grid; place-items: center; border-radius: 14px; background: var(--green); color: #06130b; margin: 0 auto 10px; }
 .photo-zone .ic svg { width: 26px; height: 26px; }
@@ -736,6 +751,15 @@ body.vivo-on .tabbar { display: none; }
 .soltar-aca { outline: 2px dashed var(--green); outline-offset: -2px; background: var(--green-bg) !important; }
 
 /* Logros del deportista */
+details.plegable > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; font-weight: 600; font-size: 14px; color: var(--text); padding: 4px 0; }
+details.plegable > summary::-webkit-details-marker { display: none; }
+details.plegable > summary::after { content: ''; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); margin: -4px 4px 0 auto; transition: transform .15s; flex: none; }
+details.plegable[open] > summary::after { transform: rotate(-135deg); margin-top: 4px; }
+details.plegable:not(.card) > summary { color: var(--cyan); font-size: 13px; }
+.chips-scroll .pills { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.chips-scroll .pills::-webkit-scrollbar { display: none; }
+.chips-scroll .pill { flex: none; white-space: nowrap; }
+.sel-met { width: auto !important; flex: none; max-width: 52%; min-width: 0; padding: 6px 30px 6px 10px; font-size: 13px; height: auto; }
 .logros { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
 .logro { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 10px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); color: var(--dim); overflow: hidden; }
 .logro b { font-size: 13px; color: var(--muted); }
