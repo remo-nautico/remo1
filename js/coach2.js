@@ -313,8 +313,8 @@
           <div class="row gap"><button type="button" class="btn" data-ia-probar>Comprobar</button><span data-ia-estado class="small muted">Tocá Comprobar para ver si está lista.</span></div></div>
       </div>
       <div class="card mt"><div class="eyebrow mb">Zonas de entrenamiento · paladas por minuto</div>
-        <p class="small muted" style="margin-top:0">Con estos rangos la app clasifica sola cada trabajo según las paladas (spm) del título, como "a 20", o el promedio anotado. Los tests de 2000 m van a <b>Pruebas</b>. Al guardar, se actualiza la zona de <b>todos los trabajos del club</b>. Igual podés elegir la categoría de cada trabajo: al programarlo, en una plantilla o desde el detalle de cada resultado.</p>
-        <form data-f="zonas"><div class="zonas-grid">${['z1', 'z2', 'sprint'].map((k) => { const c = Logic.CATEGORIAS[k], z = Logic.zonasConfig()[k]; return `<div class="zona-fila"><span class="cat-tag" style="--c:${c.color}">${c.nombre}</span><span class="small muted grow">${c.desc}</span>
+        <p class="small muted" style="margin-top:0">La zona de cada trabajo (Z1 a Z6) la elegís vos <b>al programar el entreno</b> o en la plantilla. Si un trabajo no tiene zona elegida (por ejemplo, una sesión libre), la app la detecta sola con estos rangos de paladas (spm), el título ("a 20", "UT1", "Z3") o la distancia. Cambiar los rangos no toca las zonas que elegiste a mano.</p>
+        <form data-f="zonas"><div class="zonas-grid">${Logic.ZONAS.map((k) => { const c = Logic.CATEGORIAS[k], z = Logic.zonasConfig()[k]; return `<div class="zona-fila"><span class="cat-tag" style="--c:${c.color}">${c.nombre}</span><span class="small muted grow">${c.desc}</span>
           <input class="input mono" type="number" inputmode="numeric" min="10" max="60" name="${k}_min" value="${z.min}" aria-label="${c.nombre} desde"><span class="muted">a</span><input class="input mono" type="number" inputmode="numeric" min="10" max="60" name="${k}_max" value="${z.max}" aria-label="${c.nombre} hasta"><span class="xs muted">spm</span></div>`; }).join('')}</div>
         <div class="row gap mt"><button class="btn primary">Guardar zonas</button><button type="button" class="btn ghost" data-zonas-def>Volver a los valores de fábrica</button></div></form>
         <div class="xs muted mt-s" data-zonas-estado></div></div>
@@ -323,7 +323,7 @@
         <p class="small muted" style="margin-top:0">Baja un archivo con <b>todo lo del club</b>: deportistas, equipos, entrenos, resultados, barcos, eventos y miembros. Guardalo en la compu o en Drive de vez en cuando.</p>
         <button type="button" class="btn" data-copia>${ICON.download || ''} Descargar copia</button></div>
       <div class="card mt"><div class="eyebrow mb">Recalcular datos</div>
-        <p class="small muted" style="margin-top:0">Vuelve a calcular <b>todos los trabajos del club</b>: los totales (metros, tiempo, /500, vatios, paladas y pulso) desde sus series, y la zona de cada uno (Z1, Z2, Sprints, Pruebas) con los rangos de paladas de arriba. Antes de guardar te muestra qué va a cambiar.</p>
+        <p class="small muted" style="margin-top:0">Vuelve a calcular <b>todos los trabajos del club</b>: los totales (metros, tiempo, /500, vatios, paladas y pulso) desde sus series, y la zona automática de cada uno (Z1 a Z6) con los rangos de paladas de arriba. Antes de guardar te muestra qué va a cambiar.</p>
         <div class="row gap wrap"><button type="button" class="btn primary" data-recalcular>${ICON.calc} Recalcular todo</button></div>
         <div class="xs muted mt-s" data-recalc-estado></div></div>
       <div class="sect-title"><div><span class="eyebrow">Equipos</span> <span class="muted small">${eqs.length}</span></div><button class="btn sm" data-eq-nuevo>${ICON.plus} Nuevo equipo</button></div>
@@ -352,12 +352,12 @@
       e.preventDefault();
       const f = U.formData(e.target);
       const rangos = {};
-      for (const k of ['z1', 'z2', 'sprint']) {
+      for (const k of Logic.ZONAS) {
         const min = Number(f[k + '_min']), max = Number(f[k + '_max']);
         if (!min || !max || min > max) { U.toast(`Revisá el rango de ${Logic.CATEGORIAS[k].nombre}: "desde" tiene que ser menor o igual que "hasta".`, 'error'); return; }
         rangos[k] = { min, max };
       }
-      const orden = ['z1', 'z2', 'sprint'];
+      const orden = Logic.ZONAS;
       for (let i = 1; i < orden.length; i++) {
         if (rangos[orden[i]].min <= rangos[orden[i - 1]].max) { U.toast(`Los rangos de ${Logic.CATEGORIAS[orden[i - 1]].nombre} y ${Logic.CATEGORIAS[orden[i]].nombre} se pisan.`, 'error'); return; }
       }
@@ -365,41 +365,33 @@
     };
     U.on(main, 'click', '[data-zonas-def]', (e, boton) => {
       const form = $('[data-f=zonas]', main);
-      for (const k of ['z1', 'z2', 'sprint']) { form[k + '_min'].value = Logic.ZONAS_DEF[k].min; form[k + '_max'].value = Logic.ZONAS_DEF[k].max; }
+      for (const k of Logic.ZONAS) { form[k + '_min'].value = Logic.ZONAS_DEF[k].min; form[k + '_max'].value = Logic.ZONAS_DEF[k].max; }
       aplicarZonas(Logic.ZONAS_DEF, boton);
     });
     const estadoRec = $('[data-recalc-estado]', main);
     const estadoZonas = $('[data-zonas-estado]', main);
     const conteoZonas = () => {
-      const c = { z1: 0, z2: 0, sprint: 0, prueba: 0, sin: 0 };
+      const c = { ...Object.fromEntries(Logic.ZONAS.map((k) => [k, 0])), sin: 0 };
       DB.all('resultados').forEach((r) => { c[Logic.categoriaDe(r) || 'sin']++; });
       return c;
     };
-    const nombreZona = (k) => (k === 'sin' ? 'Sin categoría (gimnasio, etc.)' : Logic.CATEGORIAS[k].nombre);
+    const nombreZona = (k) => (k === 'sin' ? 'Sin zona (gimnasio, etc.)' : `${Logic.CATEGORIAS[k].nombre} · ${Logic.CATEGORIAS[k].desc}`);
     // Zonas antes → después, con lo que sumó o restó cada una
     const tablaZonas = (antes, despues) => `<div class="small mt-s" style="max-width:420px">${Object.keys(antes).filter((k) => antes[k] || despues[k]).map((k) => {
       const d = despues[k] - antes[k];
       return `<div class="row between" style="padding:3px 0"><span>${nombreZona(k)}</span><span class="mono">${antes[k]} → <b>${despues[k]}</b>${d ? ` <span class="${d > 0 ? 'green' : 'red'}">(${d > 0 ? '+' : ''}${d})</span>` : ''}</span></div>`;
     }).join('')}</div>`;
-    // Guarda los rangos nuevos y actualiza la zona de todos los trabajos del club.
-    // Las zonas elegidas a mano (resultados, entrenos y plantillas) vuelven a automática para que tomen los rangos nuevos.
+    // Guarda los rangos nuevos: cambian solo los trabajos que no tienen la zona elegida a mano
     const aplicarZonas = async (rangos, boton) => {
       if (boton) boton.disabled = true;
       const antes = conteoZonas();
       const porZona = new Map(DB.all('resultados').map((r) => [r.id, Logic.categoriaDe(r)]));
-      const manuales = Logic.conCategoriaManual();
-      const ents = DB.where('entrenos', (x) => x.categoria);
-      const pls = DB.where('plantillas', (x) => x.categoria);
       try {
-        DB.put('ajustes', { id: 'zonas', rangos });
-        if (manuales.length) await DB.guardarLote('resultados', manuales.map((r) => ({ ...r, categoria: null })), (n, t) => { estadoZonas.textContent = `Actualizando trabajos ${n} de ${t}…`; });
-        if (ents.length) await DB.guardarLote('entrenos', ents.map((x) => ({ ...x, categoria: null })));
-        if (pls.length) await DB.guardarLote('plantillas', pls.map((x) => ({ ...x, categoria: null })));
+        DB.put('ajustes', { id: 'zonas', version: 6, rangos });
         const despues = conteoZonas();
         const cambiaron = DB.all('resultados').filter((r) => porZona.get(r.id) !== Logic.categoriaDe(r)).length;
-        const aMano = manuales.length + ents.length + pls.length;
-        estadoZonas.innerHTML = `<div class="small mt-s"><b>Zonas actualizadas.</b> ${cambiaron ? `${cambiaron} de ${porZona.size} trabajos cambiaron de zona.` : `Ningún trabajo cambió de zona (${porZona.size} revisados).`}${aMano ? ` Volvieron a automática ${((l) => (l.length > 1 ? l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1] : l[0]))([[manuales.length, 'trabajo'], [ents.length, 'entreno'], [pls.length, 'plantilla']].filter(([n]) => n).map(([n, t]) => `${n} ${t}${n === 1 ? '' : 's'}`))} con la zona elegida a mano.` : ''}</div>${tablaZonas(antes, despues)}`;
-        U.toast('Zonas guardadas y actualizadas', 'ok');
+        estadoZonas.innerHTML = `<div class="small mt-s"><b>Zonas guardadas.</b> ${cambiaron ? `${cambiaron} de ${porZona.size} trabajos cambiaron de zona.` : `Ningún trabajo cambió de zona (${porZona.size} revisados).`}</div>${tablaZonas(antes, despues)}`;
+        U.toast('Zonas guardadas', 'ok');
       } catch (err) { estadoZonas.textContent = ''; U.toast('No se pudo guardar: ' + err.message, 'error'); }
       if (boton) boton.disabled = false;
     };
@@ -415,10 +407,10 @@
         html: `<form>
           <div class="list mb">
             <div class="list-item"><div class="grow"><b>Totales</b><div class="xs muted">${cambios.length ? `${cambios.length} trabajos tienen totales distintos a lo que dan sus series y se van a corregir.` : 'Todos los totales están bien.'}</div></div><span class="tag ${cambios.length ? 'amber' : 'green'}">${cambios.length || 'OK'}</span></div>
-            <div class="list-item"><div class="grow"><b>Zonas</b><div class="xs muted">Se clasifican con: Z1 ${z.z1.min}–${z.z1.max} · Z2 ${z.z2.min}–${z.z2.max} · Sprints ${z.sprint.min}–${z.sprint.max} spm. Los tests de 2000 m van a Pruebas.</div></div></div>
+            <div class="list-item"><div class="grow"><b>Zonas</b><div class="xs muted">Los que no tienen zona elegida se clasifican con: ${Logic.ZONAS.map((k) => `${Logic.CATEGORIAS[k].nombre} ${z[k].min}–${z[k].max}`).join(' · ')} spm.</div></div></div>
           </div>
-          ${manuales.length ? `<label class="check mb"><input type="checkbox" name="manuales" checked> Volver a automática los <b>${manuales.length}</b> trabajos con la zona elegida a mano</label>` : ''}
-          ${ents.length || pls.length ? `<label class="check mb"><input type="checkbox" name="fijas" checked> Quitar la zona fija de ${[ents.length ? `<b>${ents.length}</b> entrenos programados` : '', pls.length ? `<b>${pls.length}</b> plantillas` : ''].filter(Boolean).join(' y ')}</label>` : ''}
+          ${manuales.length ? `<label class="check mb"><input type="checkbox" name="manuales"> Volver a automática los <b>${manuales.length}</b> trabajos con la zona elegida a mano</label>` : ''}
+          ${ents.length || pls.length ? `<label class="check mb"><input type="checkbox" name="fijas"> Quitar la zona elegida de ${[ents.length ? `<b>${ents.length}</b> entrenos programados` : '', pls.length ? `<b>${pls.length}</b> plantillas` : ''].filter(Boolean).join(' y ')}</label>` : ''}
           <div class="xs muted mb">Si dejás algo sin marcar, esos trabajos mantienen la zona que se eligió a mano.</div>
           <div class="row gap end"><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn primary">Recalcular</button></div></form>`,
         onMount: (el, close) => {
@@ -728,7 +720,7 @@
     $('[data-edep]', main).onchange = (e) => { E.dep = e.target.value; re(); };
     Registro.montarSesiones($('[data-sesiones]', main), rs, E, (rid) => Registro.detalleModal(DB.get('resultados', rid), { conNombre: true, onGuardado: re }), { conNombre: !E.dep });
     U.on(main, 'click', '[data-csv]', () => {
-      U.descargarCSV(`entrenamientos-${eq ? eq.nombre : 'club'}-${E.medio}`, [['Remero', 'Fecha', 'Sesión', 'Categoría', 'Metros', 'Tiempo', 'Parcial /500', 'Vatios', 'Paladas', 'Pulso', 'Comentario'],
+      U.descargarCSV(`entrenamientos-${eq ? eq.nombre : 'club'}-${E.medio}`, [['Remero', 'Fecha', 'Sesión', 'Zona', 'Metros', 'Tiempo', 'Parcial /500', 'Vatios', 'Paladas', 'Pulso', 'Comentario'],
         ...[...delMedio].sort((a, b) => b.fecha.localeCompare(a.fecha)).map((r) => [Logic.nombreDep(r.deportistaId), r.fecha, r.titulo, Logic.infoCategoria(Logic.categoriaDe(r)).nombre, r.metros || '', r.tiempo ? U.fmtTiempo(r.tiempo) : '', r.parcial ? U.fmtTiempo(r.parcial) : '', enAgua ? '' : r.vatios || '', r.spm || '', r.ppm || '', r.comentario || ''])]);
     });
   }

@@ -127,7 +127,7 @@
       const mejor = filas.length ? filas[0].prom : null;
       cuerpo = `<p class="small muted" style="margin-top:0">Promedio del parcial /500 de cada combinación de remeros que salió junta. Compará trabajos parecidos: filtrá por zona, por viento o por el nombre del trabajo.</p>
         ${pills(clases.map((c) => [c, `${c} · ${Logic.NOMBRE_CLASE[c] || ''}`]), st.cmpClase, 'data-cmp-clase')}
-        <div class="row gap wrap mt-s">${pills([['', 'Todas las zonas'], ...['z1', 'z2', 'sprint', 'prueba'].map((c) => [c, Logic.CATEGORIAS[c].nombre])], st.cmpCat, 'data-cmp-cat')}</div>
+        <div class="row gap wrap mt-s">${pills([['', 'Todas las zonas'], ...Logic.ZONAS.map((c) => [c, Logic.CATEGORIAS[c].nombre])], st.cmpCat, 'data-cmp-cat')}</div>
         <div class="row gap wrap mt-s">${pills([['', 'Cualquier viento'], ...Object.entries(Logic.VIENTOS)], st.cmpViento, 'data-cmp-viento')}</div>
         <input class="input mt-s" data-cmp-q placeholder="Filtrar por trabajo, ej. 3x2000" value="${esc(st.cmpQ)}" style="max-width:320px">
         <div class="table-wrap mt"><table class="t"><thead><tr><th>Tripulación</th><th class="r">Salidas</th><th class="r">Promedio /500</th><th class="r">Mejor /500</th><th class="r">Última</th></tr></thead><tbody>
@@ -206,7 +206,7 @@
     const rs = Logic.resultadosDep(depId).filter((r) => r.fecha >= inicios[0] && r.metros);
     return inicios.map((ini) => {
       const fin = U.addDias(ini, 6);
-      const z = { z1: 0, z2: 0, sprint: 0, prueba: 0, sin: 0 };
+      const z = { ...Object.fromEntries(Logic.ZONAS.map((k) => [k, 0])), sin: 0 };
       rs.filter((r) => r.fecha >= ini && r.fecha <= fin).forEach((r) => { z[Logic.categoriaDe(r) || 'sin'] += r.metros; });
       return { ini, z, total: Object.values(z).reduce((a, b) => a + b, 0) };
     });
@@ -254,7 +254,7 @@
       const filas = deps().map((d) => ({ d, c: cargaSemanal(d.id, N) }));
       const max = Math.max(1, ...filas.flatMap((x) => x.c.map((w) => w.total)));
       const colores = { ...Object.fromEntries(Object.entries(Logic.CATEGORIAS).map(([k, c]) => [k, c.color])), sin: Logic.infoCategoria(null).color };
-      const barra = (w) => `<div class="carga-bar" title="${esc(U.fechaCorta(w.ini))}: ${U.fmtKm(w.total)}">${['z1', 'z2', 'sprint', 'prueba', 'sin'].map((k) => (w.z[k] ? `<i style="height:${(w.z[k] / max) * 100}%;background:${colores[k]}"></i>` : '')).join('')}</div>`;
+      const barra = (w) => `<div class="carga-bar" title="${esc(U.fechaCorta(w.ini))}: ${U.fmtKm(w.total)}">${[...Logic.ZONAS, 'sin'].map((k) => (w.z[k] ? `<i style="height:${(w.z[k] / max) * 100}%;background:${colores[k]}"></i>` : '')).join('')}</div>`;
       const sube = (c) => { const ult = c[c.length - 1].total, prev = promedio(c.slice(-5, -1).map((w) => w.total)); return prev && ult > prev * 1.3 ? Math.round((ult / prev - 1) * 100) : 0; };
       cuerpo = `<p class="small muted" style="margin-top:0">Metros por semana, de lunes a domingo, separados por zona. Se marca a quien esta semana hace <b>30 % más</b> que el promedio de las 4 anteriores.</p>
         <div class="row gap wrap mb">${Object.entries(Logic.CATEGORIAS).map(([k, c]) => `<span class="small"><span class="dot round" style="background:${c.color}"></span> ${c.nombre}</span>`).join('')}<span class="grow"></span>${pills([['4', '4 semanas'], ['8', '8 semanas'], ['12', '12 semanas']], String(N), 'data-semanas')}</div>

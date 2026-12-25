@@ -43,7 +43,7 @@ const Wrapped = (() => {
     todos.forEach((r) => { meses[Number(r.fecha.slice(5, 7)) - 1] += Number(r.metros) || 0; });
     const mesTop = meses.indexOf(Math.max(...meses));
 
-    const zonas = { z1: 0, z2: 0, sprint: 0, prueba: 0 };
+    const zonas = Object.fromEntries(Logic.ZONAS.map((k) => [k, 0]));
     remo.forEach((r) => { const c = Logic.categoriaDe(r); if (zonas[c] != null) zonas[c]++; });
     const totZ = Object.values(zonas).reduce((a, b) => a + b, 0);
 
@@ -80,10 +80,10 @@ const Wrapped = (() => {
   function perfil(d) {
     if (!d.totZ) return null;
     const p = (k) => d.zonas[k] / d.totZ;
-    if (p('sprint') >= 0.3) return { nombre: 'Pura potencia', txt: 'Los sprints fueron lo tuyo: salidas, piezas cortas y paladas altas.', c: Logic.CATEGORIAS.sprint.color };
-    if (p('prueba') >= 0.15) return { nombre: 'Modo competencia', txt: 'Te mediste un montón de veces contra el reloj.', c: Logic.CATEGORIAS.prueba.color };
-    if (p('z1') >= 0.5) return { nombre: 'Motor diésel', txt: 'Construiste la base: la mayoría de tus trabajos fueron aeróbicos largos.', c: Logic.CATEGORIAS.z1.color };
-    if (p('z2') >= 0.35) return { nombre: 'Ritmo de crucero', txt: 'Sostuviste el ritmo medio como nadie.', c: Logic.CATEGORIAS.z2.color };
+    if (p('z6') >= 0.3) return { nombre: 'Pura potencia', txt: 'Los sprints fueron lo tuyo: salidas, piezas cortas y paladas altas.', c: Logic.CATEGORIAS.z6.color };
+    if (p('z5') >= 0.2) return { nombre: 'Modo competencia', txt: 'Te mediste un montón de veces a ritmo de regata.', c: Logic.CATEGORIAS.z5.color };
+    if (p('z1') + p('z2') >= 0.5) return { nombre: 'Motor diésel', txt: 'Construiste la base: la mayoría de tus trabajos fueron aeróbicos largos.', c: Logic.CATEGORIAS.z2.color };
+    if (p('z3') + p('z4') >= 0.35) return { nombre: 'Ritmo de crucero', txt: 'Sostuviste el ritmo medio y el umbral como nadie.', c: Logic.CATEGORIAS.z4.color };
     return { nombre: 'Todo terreno', txt: 'Un poco de todo: base, ritmo, potencia y pruebas.', c: 'var(--green)' };
   }
 
@@ -135,7 +135,7 @@ const Wrapped = (() => {
     });
     const pf = perfil(d);
     if (pf) {
-      const orden = ['z1', 'z2', 'sprint', 'prueba'].filter((k) => d.zonas[k]);
+      const orden = Logic.ZONAS.filter((k) => d.zonas[k]);
       S.push({
         bg: 'linear-gradient(170deg,#101c33 0%,#080b10 60%)',
         html: `<div class="wr-mid"><div class="wr-k">Tu perfil</div>
@@ -150,7 +150,7 @@ const Wrapped = (() => {
       S.push({
         bg: 'linear-gradient(170deg,#3d0f26 0%,#080b10 60%)',
         html: `<div class="wr-mid"><div class="wr-k">Tu mejor 2000 m del año</div>
-          <div class="wr-huge mono" style="color:${Logic.CATEGORIAS.prueba.color}">${U.fmtTiempo(d.mejor2000.t)}</div>
+          <div class="wr-huge mono" style="color:${Logic.CATEGORIAS.z5.color}">${U.fmtTiempo(d.mejor2000.t)}</div>
           <p class="wr-p">El ${U.fechaCorta(d.mejor2000.r.fecha)}, a ${U.fmtTiempo(d.mejor2000.t / 4)} el /500.</p>
           ${mejora > 0.05 ? `<p class="wr-p">Desde tu primer 2000 del año (${U.fmtTiempo(d.primero2000.t)}) bajaste <b class="green">${nf(mejora, 1)} s</b>.</p>` : ''}
           ${vsAnt != null ? `<p class="wr-p">${vsAnt > 0.05 ? `<b class="green">${nf(vsAnt, 1)} s</b> más rápido que tu mejor de ${Number(d.anio) - 1}.` : `Tu mejor de ${Number(d.anio) - 1} fue ${U.fmtTiempo(d.ant2000)}.`}</p>` : ''}
@@ -234,7 +234,7 @@ const Wrapped = (() => {
       txt(pf.nombre, 90, y + 90, `700 80px ${F}`, pf.c.startsWith('var') ? '#6af28f' : pf.c);
     }
     // Barra de zonas al pie
-    const orden = ['z1', 'z2', 'sprint', 'prueba'].filter((k) => d.zonas[k]);
+    const orden = Logic.ZONAS.filter((k) => d.zonas[k]);
     let x = 90;
     orden.forEach((k) => { const w = ((W - 180) * d.zonas[k]) / (d.totZ || 1); g.fillStyle = Logic.CATEGORIAS[k].color; g.fillRect(x, H - 96, w, 18); x += w; });
     return new Promise((res) => c.toBlob(res, 'image/png'));

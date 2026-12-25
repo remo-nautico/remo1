@@ -62,7 +62,7 @@ const Athlete = (() => {
     const tarjeta = (e, etiqueta, extra = '') => {
       const res = Logic.resultadoDe(e.id, me.id);
       return `<div class="work-card ${extra}" data-detalle="${e.id}" style="cursor:pointer">
-          <div class="row between"><span class="eyebrow">${etiqueta}${e.hora ? ` · <span class="mono cyan" style="font-size:15px">${esc(e.hora)}${e.horaFin ? '–' + esc(e.horaFin) : ''}</span>` : ''}</span><span class="tag">${(Logic.TIPOS[e.tipo] || {}).corto || ''}</span></div>
+          <div class="row between"><span class="eyebrow">${etiqueta}${e.hora ? ` · <span class="mono cyan" style="font-size:15px">${esc(e.hora)}${e.horaFin ? '–' + esc(e.horaFin) : ''}</span>` : ''}</span><span class="row gap-s">${((z) => (z ? `<span class="cat-tag" style="--c:${Logic.CATEGORIAS[z].color};margin:0">${Logic.CATEGORIAS[z].nombre}</span>` : ''))(Logic.normZona(e.categoria))}<span class="tag">${(Logic.TIPOS[e.tipo] || {}).corto || ''}</span></span></div>
           <div class="row between"><div class="t">${esc(e.titulo)}</div>${e.bloques && e.bloques.length ? `<span class="mono small muted">${U.fmtM(U.metrosEstimados(e.bloques))}</span>` : ''}</div>
           ${(() => { const mb = Logic.miBote(e, me.id); return mb ? `<div class="card tight mt-s" style="background:rgba(61,214,208,.08);border-color:rgba(61,214,208,.35)"><div class="small">${ICON.boat} Vas en <b>${esc(mb.barco.nombre)}</b> <span class="xs muted">${esc(mb.barco.clase)}${mb.sinBote ? ' · bote a confirmar' : ''}</span> · <b>${esc(mb.asiento)}</b></div>${mb.companeros.length ? `<div class="xs muted mt-s">Con ${esc(mb.companeros.join(', '))}</div>` : ''}</div>` : Logic.botesDe(e).length ? `<div class="small mt-s">${ICON.boat} Botes: <b>${esc(Logic.botesTxt(e))}</b>${e.tipo === 'agua' ? ' <span class="xs muted">· todavía no te asignaron bote</span>' : ''}</div>` : ''; })()}
           ${e.bloques && (e.bloques.length > 1 || (e.bloques[0] && e.bloques[0].reps > 1)) && U.descBloques(e.bloques) !== e.titulo ? `<div class="small mt-s">${esc(U.descBloques(e.bloques))}</div>` : ''}
@@ -119,6 +119,7 @@ const Athlete = (() => {
         <span class="tag">${ICON.clock} ${esc(e.hora || '')}${e.horaFin ? '–' + esc(e.horaFin) : ''}</span>
         <span class="tag" style="color:${eq.color};border-color:${eq.color}">${esc(eq.nombre)}</span>
         ${e.esTest ? '<span class="tag amber">Test</span>' : ''}
+        ${((z) => (z ? `<span class="cat-tag" style="--c:${Logic.CATEGORIAS[z].color};font-size:12px;padding:2px 7px">${Logic.CATEGORIAS[z].nombre} · ${esc(Logic.CATEGORIAS[z].desc)}</span>` : ''))(Logic.normZona(e.categoria))}
       </div>
       ${bloques.length ? seccion('Plan', `<div class="card tight">${bloques.map((b, i) => `<div class="row gap" style="padding:6px 0;${i ? 'border-top:1px solid var(--line)' : ''}"><span class="mono xs muted" style="width:18px">${i + 1}</span><b class="grow">${esc(U.descBloques([b]))}</b>${b.reps > 1 ? `<span class="xs muted">${b.reps} series</span>` : ''}</div>`).join('')}
         <div class="row gap wrap xs muted mt-s" style="border-top:1px solid var(--line);padding-top:8px"><span>Total ~<b class="mono">${U.fmtM(U.metrosEstimados(bloques))}</b></span>${durMin && bloques.every((x) => x.tipo === 'tiempo') ? `<span>Duración con pausas ~<b class="mono">${esc(U.fmtDuracion(durMin))}</b></span>` : ''}</div></div>`) : ''}

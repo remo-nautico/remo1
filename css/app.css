@@ -883,3 +883,13 @@ body.vivo-on .ath-page > .row:first-child .icon-btn { width: 36px; height: 36px;
   body.vivo-on .ath-page > .row.gap { font-size: 13px; }
   body.vivo-on .ath-page > .row.gap .btn.sm { padding: 4px 10px; }
 }
+
+/* Elegir zona Z1…Z6 al programar */
+.zona-picker { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.zona-op { --c: var(--muted); position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; text-align: center; min-width: 0; }
+.zona-op input { position: absolute; opacity: 0; pointer-events: none; }
+.zona-op b { font: 700 15px/1.1 var(--mono); color: var(--c); }
+.zona-op small { font-size: 9.5px; line-height: 1.15; color: var(--muted); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.zona-op:has(input:checked) { border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); box-shadow: 0 0 0 1px var(--c) inset; }
+.zona-op:has(input:focus-visible) { outline: 2px solid var(--c); outline-offset: 2px; }
+@media (max-width: 560px) { .zona-picker { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

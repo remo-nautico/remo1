@@ -236,7 +236,7 @@ const WrappedCoach = (() => {
       S.push({
         bg: 'linear-gradient(170deg,#3d0f26 0%,#080b10 60%)',
         html: `<div class="wr-mid"><div class="wr-k">El mejor 2000 del club</div>
-          <div class="wr-huge mono" style="color:${Logic.CATEGORIAS.prueba.color}">${U.fmtTiempo(d.mejor2000.t)}</div>
+          <div class="wr-huge mono" style="color:${Logic.CATEGORIAS.z5.color}">${U.fmtTiempo(d.mejor2000.t)}</div>
           <p class="wr-p"><b>${nomDep(d.mejor2000.id)}</b>, el ${U.fechaCorta(d.mejor2000.r.fecha)}.</p>
           ${d.mejora ? `<div class="wr-sep"></div><div class="wr-k">La mayor mejora</div>
           <div class="wr-big green">−${nf(d.mejora.dif, 1)} s</div>

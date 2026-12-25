@@ -128,26 +128,36 @@ const Logic = (() => {
     return { anot: new Set(DB.where('resultados', (r) => r.entrenoId === e.id && ids.has(r.deportistaId)).map((r) => r.deportistaId)).size, total: ids.size };
   }
 
-  /* ---------- Categorías de trabajo: Z1, Z2, sprints y pruebas ---------- */
+  /* ---------- Zonas de trabajo: Z1 a Z6 ----------
+     El entrenador elige la zona al programar el entreno. Si no la eligió,
+     la app la detecta sola (título, paladas, distancia). */
+  const ZONAS = ['z1', 'z2', 'z3', 'z4', 'z5', 'z6'];
   const CATEGORIAS = {
-    z1: { nombre: 'Z1', desc: 'Aeróbico suave', color: '#5b9dff' },
-    z2: { nombre: 'Z2', desc: 'Aeróbico medio', color: '#6af28f' },
-    sprint: { nombre: 'Sprints', desc: 'Alta intensidad', color: '#ffb547' },
-    prueba: { nombre: 'Pruebas', desc: 'Tests de 2000 m', color: '#ff6b9d' },
+    z1: { nombre: 'Z1', desc: 'Regenerativo', color: '#5b9dff' },
+    z2: { nombre: 'Z2', desc: 'Aeróbico base', color: '#3dd6d0' },
+    z3: { nombre: 'Z3', desc: 'Aeróbico intenso', color: '#6af28f' },
+    z4: { nombre: 'Z4', desc: 'Umbral', color: '#ffd54a' },
+    z5: { nombre: 'Z5', desc: 'Ritmo de regata / VO2 máx', color: '#ff9f43' },
+    z6: { nombre: 'Z6', desc: 'Sprint / anaeróbico', color: '#ff6b9d' },
   };
-  const SIN_CAT = { nombre: 'Sin categoría', desc: '', color: '#8a96a6' };
+  const SIN_CAT = { nombre: 'Sin zona', desc: '', color: '#8a96a6' };
+  // Las categorías viejas (Sprints, Pruebas) se leen como su zona nueva
+  const LEGADO = { sprint: 'z6', prueba: 'z5' };
+  const normZona = (c) => (c ? LEGADO[c] || c : null);
   // Rangos de paladas por minuto de cada zona (el entrenador los cambia en Club)
-  const ZONAS_DEF = { z1: { min: 14, max: 20 }, z2: { min: 21, max: 28 }, sprint: { min: 29, max: 60 } };
+  const ZONAS_DEF = { z1: { min: 14, max: 18 }, z2: { min: 19, max: 21 }, z3: { min: 22, max: 24 }, z4: { min: 25, max: 28 }, z5: { min: 29, max: 34 }, z6: { min: 35, max: 60 } };
   function zonasConfig() {
     const c = DB.get('ajustes', 'zonas');
     const r = {};
-    Object.keys(ZONAS_DEF).forEach((k) => { r[k] = { ...ZONAS_DEF[k], ...((c && c.rangos && c.rangos[k]) || {}) }; });
+    // Rangos guardados con el sistema viejo (z1, z2, sprint) no se mezclan con los nuevos
+    const guardados = c && c.rangos && c.version === 6 ? c.rangos : {};
+    ZONAS.forEach((k) => { r[k] = { ...ZONAS_DEF[k], ...(guardados[k] || {}) }; });
     return r;
   }
   function zonaPorRitmo(rate) {
     if (!rate) return null;
     const z = zonasConfig();
-    return ['z1', 'z2', 'sprint'].find((k) => rate >= z[k].min && rate <= z[k].max) || null;
+    return ZONAS.find((k) => rate >= z[k].min && rate <= z[k].max) || (rate > z.z6.max ? 'z6' : rate < z.z1.min ? 'z1' : null);
   }
   const rangoTxt = (c) => { const z = zonasConfig()[c]; return z ? `${z.min}–${z.max} spm` : ''; };
   const sinAc = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -176,49 +186,57 @@ const Logic = (() => {
     const v = m ? Number(m[1] || m[2] || m[3]) : r.spm;
     return v && v >= 10 && v <= 60 ? v : null;
   }
-  // Solo una pieza continua de 2000 m (ergo o agua) puede ser prueba
+  // ¿Es una pieza continua de 2000 m (ergo o agua)?
   function esPieza2000(r) {
     if (!r || (r.tipo !== 'ergo' && r.tipo !== 'agua')) return false;
     if (intervalos(r.titulo) || /\d\s*['’]|\br\s*\d|c\s*\/|\brec\b|pausa|descanso/.test(sinAc(r.titulo))) return false;
     const m = Number(r.metros) || (r.series || []).reduce((a, s) => a + (Number(s.metros) || 0), 0);
     return Math.abs(m - 2000) <= 5;
   }
-  // Categoría automática a partir del entreno, el título y los datos
+  // Zona automática a partir del entreno, el título y los datos (solo si nadie la eligió)
   function categoriaAuto(r) {
     if (r.tipo !== 'ergo' && r.tipo !== 'agua') return null;
     const e = r.entrenoId ? DB.get('entrenos', r.entrenoId) : null;
     const de2000 = esPieza2000(r);
-    if (e && e.esTest && de2000) return 'prueba';
+    if (e && e.esTest && de2000) return 'z5';
     const t = sinAc(r.titulo) + ' ';
     const base = t.replace(/\([^)]*\)?/g, ' '); // sin las aclaraciones entre paréntesis
-    if (/\bz(?:ona)?\s?1\b|\but\s?2\b|regenerativ|tecnica/.test(t)) return 'z1';
-    if (/\bz(?:ona)?\s?2\b|\but\s?1\b/.test(t)) return 'z2';
-    if (/sprint|\bz\s?[345]\b|\ban\b|\btr\b/.test(t)) return 'sprint';
-    if (de2000 && /test|evaluaci|prueba|time trial|regata|competenc|campeonato/.test(t) && !/previo|antes del/.test(t)) return 'prueba';
+    const zt = t.match(/\bz(?:ona)?\s?([1-6])\b/);
+    if (zt) return 'z' + zt[1];
+    if (/regenerativ|tecnica|recuperaci/.test(t)) return 'z1';
+    if (/\but\s?2\b/.test(t)) return 'z2';
+    if (/\but\s?1\b/.test(t)) return 'z3';
+    if (/\bat\b|umbral/.test(t)) return 'z4';
+    if (/\btr\b|vo2/.test(t)) return 'z5';
+    if (/sprint|\ban\b|salida|arranque|largadas/.test(t)) return 'z6';
+    if (de2000 && /test|evaluaci|prueba|time trial|regata|competenc|campeonato/.test(t) && !/previo|antes del/.test(t)) return 'z5';
     const full = /\bfull\b|\bmax|a tope/.test(base);
     const iv = intervalos(r.titulo);
     const rate = ritmoDe(r);
     if (iv) {
       const corto = (iv.metros && iv.metros <= 500) || (iv.seg && iv.seg <= 120);
-      if (full || corto) return 'sprint';
-      return zonaPorRitmo(rate) || 'z2';
+      if (corto) return 'z6';
+      if (full) return 'z5';
+      return zonaPorRitmo(rate) || 'z3';
     }
-    // Un 2000 continuo es prueba, salvo que tenga el ritmo marcado en el título ("2000 a 22", "progresivos")
-    if (de2000 && (full || !ritmoTitulo(r))) return 'prueba';
-    if (/salida|arranque|largadas/.test(t)) return 'sprint';
-    if ((r.metros && r.metros <= 1000) || (r.tiempo && r.tiempo <= 240)) return 'sprint';
+    // Un 2000 continuo a fondo es ritmo de regata, salvo que tenga el ritmo marcado en el título
+    if (de2000 && (full || !ritmoTitulo(r))) return 'z5';
+    if ((r.metros && r.metros <= 1000) || (r.tiempo && r.tiempo <= 240)) return 'z6';
     return zonaPorRitmo(rate) || 'z2';
   }
-  // Lo que eligió el deportista/entrenador manda; si no, la del entreno; si no, la automática
-  // (Prueba solo vale para una pieza de 2000 m: si no, se usa la automática)
+  // Manda la zona que eligió el entrenador: primero la de ese resultado (si la corrigió él),
+  // después la del entreno programado; si no, la que tenía cargada el resultado; si no, la automática
   function categoriaDe(r) {
-    const vale = (c) => c && CATEGORIAS[c] && (c !== 'prueba' || esPieza2000(r));
-    if (vale(r.categoria)) return r.categoria;
+    const vale = (c) => !!(c && CATEGORIAS[c]);
+    const zr = normZona(r.categoria);
+    if (r.catEntrenador && vale(zr)) return zr;
     const e = r.entrenoId ? DB.get('entrenos', r.entrenoId) : null;
-    if (e && vale(e.categoria)) return e.categoria;
+    const ze = e && normZona(e.categoria);
+    if (vale(ze)) return ze;
+    if (vale(zr)) return zr;
     return categoriaAuto(r);
   }
-  const infoCategoria = (c) => CATEGORIAS[c] || SIN_CAT;
+  const infoCategoria = (c) => CATEGORIAS[normZona(c)] || SIN_CAT;
 
   // ¿Es una pieza continua de 2000 m en el ergómetro? (con o sin parciales cargados)
   // Tiempo de una pieza continua de 2000 m en el ergómetro, o null si no lo es.
@@ -397,6 +415,6 @@ const Logic = (() => {
   return {
     TIPOS, ANOTA, MODALIDADES, CLASES, PLAZAS, NOMBRE_CLASE, VIENTOS, AGUAS, boteDe, claseDe, companerosDe, boteTxt, ultimoBote, anotadoPorTripulacion, conTimonel, esShell, METRICAS,
     armarResultado, recalcularTodos, conCategoriaManual, equipo, equipos, equiposDe, enEquipo, nombresEquipos, conEquipos, equiposEntreno, entrenoDeEquipo, eqDeEntreno, deportistasDe, entrenosDia, entrenosRango, resultadoDe, resultadosDep,
-    eventosOrden, eventosDe, topEntreno, anotaronEntreno, RANK_METRICAS, RANK_PERIODOS, tablaRanking, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, nombreBote, mejores, metrosMes, colorEquipo, nombreDep, CATEGORIAS, categoriaDe, categoriaAuto, esPieza2000, infoCategoria, es2000, tiempo2000, ZONAS_DEF, zonasConfig, zonaPorRitmo, rangoTxt,
+    eventosOrden, eventosDe, topEntreno, anotaronEntreno, RANK_METRICAS, RANK_PERIODOS, tablaRanking, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, nombreBote, mejores, metrosMes, colorEquipo, nombreDep, CATEGORIAS, categoriaDe, categoriaAuto, esPieza2000, infoCategoria, es2000, tiempo2000, ZONAS_DEF, ZONAS, normZona, zonasConfig, zonaPorRitmo, rangoTxt,
   };
 })();

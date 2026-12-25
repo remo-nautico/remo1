@@ -342,7 +342,7 @@ const Coach = (() => {
       ${bloquesHTML(base.bloques)}
       <div class="field"><label>Indicaciones</label><textarea name="notas" placeholder="Calentamiento, ritmo, pulso objetivo…">${esc(base.notas || '')}</textarea></div>
       ${anotaHTML(base.anota || [])}
-      <div class="field"><label>Categoría del trabajo</label><select name="categoria">${Registro.selectCategoria(base.categoria)}</select></div>
+      <div class="field"><label>Zona del trabajo</label>${Registro.zonaPicker(base.categoria)}<div class="hint">La ven los deportistas en el entreno. Con <b>Auto</b> la app la detecta por las paladas y el título.</div></div>
       <div class="row gap-l wrap mb">
         <label class="check"><input type="checkbox" name="esTest" ${base.esTest ? 'checked' : ''}> Es un test</label>
         <label class="check"><input type="checkbox" name="conComentario" ${base.conComentario ? 'checked' : ''}> Piden comentario</label>
@@ -371,7 +371,7 @@ const Coach = (() => {
           $('[name=tipo]', el).value = p.tipo;
           $('[name=notas]', el).value = p.notas || '';
           $('[name=esTest]', el).checked = !!p.esTest;
-          $('[name=categoria]', el).value = p.categoria || '';
+          Registro.setZona(el, p.categoria);
           $('[name=conComentario]', el).checked = !!p.conComentario;
           $$('[name=anota]', el).forEach((c) => { c.checked = (p.anota || []).includes(c.value); });
           $('[data-bloques]', el).innerHTML = (p.bloques || []).map(bloqueFila).join('');
@@ -537,6 +537,7 @@ const Coach = (() => {
         <span class="tag">${esc(e.hora || '')}${e.horaFin ? '–' + esc(e.horaFin) : ''}</span>
         <span class="tag green">${(Logic.TIPOS[e.tipo] || Logic.TIPOS.otro).corto}</span>
         ${e.esTest ? '<span class="tag amber">Test</span>' : ''}
+        ${((z) => (z ? `<span class="cat-tag" style="--c:${Logic.CATEGORIAS[z].color};font-size:12px;padding:2px 7px">${Logic.CATEGORIAS[z].nombre} · ${esc(Logic.CATEGORIAS[z].desc)}</span>` : ''))(Logic.normZona(e.categoria))}
         ${Logic.botesDe(e).length ? `<span class="tag cyan">${ICON.boat} ${esc(Logic.botesTxt(e))}</span>` : ''}
       </div>
       <div class="muted small mb">${esc(U.descBloques(e.bloques))}${e.notas ? ' · ' + esc(e.notas) : ''}</div>
@@ -743,7 +744,7 @@ const Coach = (() => {
         ${bloquesHTML(base.bloques)}
         <div class="field"><label>Indicaciones</label><textarea name="notas" placeholder="Cal. 10' + 4 × 10' + Enf. 8'">${esc(base.notas || '')}</textarea></div>
         ${anotaHTML(base.anota || [])}
-        <div class="field"><label>Categoría del trabajo</label><select name="categoria">${Registro.selectCategoria(base.categoria)}</select></div>
+        <div class="field"><label>Zona del trabajo</label>${Registro.zonaPicker(base.categoria)}</div>
         <div class="row gap-l wrap mb"><label class="check"><input type="checkbox" name="esTest" ${base.esTest ? 'checked' : ''}> Es un test</label><label class="check"><input type="checkbox" name="conComentario" ${base.conComentario ? 'checked' : ''}> Piden comentario</label></div>
         <div class="row gap end"><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn primary">Guardar</button></div>
       </form>`,
