@@ -41,6 +41,8 @@ La clave de Gemini **no** está en la app ni en la base: la guarda Supabase como
 4. En la app, como entrenador: **Club → Inteligencia artificial → Comprobar**. Tiene que decir *Lista*.
 5. El deportista toca **Ergo → Cámara/Galería**, saca foto a la pantalla del PM5 (resumen o intervalos, puede subir varias) o del SpeedCoach/CoxBox. La app muestra las series leídas para revisar, pregunta energía/esfuerzo y lo envía.
 
+**Solución temporal sin Supabase:** si la función `gemini` todavía no está instalada, la app ofrece pegar una clave de Gemini que queda guardada **solo en ese dispositivo** (no se sube a la base). El deportista la carga la primera vez que saca una foto (y la puede cambiar o borrar en Perfil); el entrenador, en Club → Inteligencia artificial → *Usar clave temporal*. Cuando la función esté instalada, la app vuelve a usarla sola.
+
 Los modelos que se prueban (y en qué orden) están en `js/config.js`.
 
 ## Sin señal y caché en el celular

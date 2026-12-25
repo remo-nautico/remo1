@@ -171,6 +171,7 @@ const Registro = (() => {
       ancho: 680,
       html,
       onMount: (el, close) => {
+        el.querySelectorAll('.thumbs img').forEach((img) => { img.onclick = () => Fotos.verGrande(img.src); });
         const tb = U.$('tbody[data-series]', el);
         const selTipo = U.$('[name=tipo]', el);
         // Bote: se muestra solo para el agua
@@ -247,6 +248,7 @@ const Registro = (() => {
           if (enAgua && companeros.length && f.a_tripulacion && DB.session.rol === 'entrenador') {
             companeros.forEach((d) => { DB.put('resultados', resultadoCompanero(res, d, existenteDe(res, d))); nTrip++; });
           }
+          if (typeof Fotos !== 'undefined') Fotos.resolver(opts.deportistaId, res.entrenoId);
           close();
           U.toast(nTrip ? `Resultado guardado para toda la tripulación (${nTrip + 1})` : 'Resultado guardado', 'ok');
           if (opts.onGuardado) opts.onGuardado(res);

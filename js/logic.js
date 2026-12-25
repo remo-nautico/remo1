@@ -137,7 +137,7 @@ const Logic = (() => {
     z2: { nombre: 'Z2', desc: 'Aeróbico base', color: '#3dd6d0' },
     z3: { nombre: 'Z3', desc: 'Aeróbico intenso', color: '#6af28f' },
     z4: { nombre: 'Z4', desc: 'Umbral', color: '#ffd54a' },
-    z5: { nombre: 'Z5', desc: 'Ritmo de regata / VO2 máx', color: '#ff9f43' },
+    z5: { nombre: 'Z5', desc: 'Ritmo de regata', color: '#ff9f43' },
     z6: { nombre: 'Z6', desc: 'Sprint / anaeróbico', color: '#ff6b9d' },
   };
   const SIN_CAT = { nombre: 'Sin zona', desc: '', color: '#8a96a6' };

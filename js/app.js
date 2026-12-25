@@ -12,7 +12,7 @@ const App = (() => {
     const path = location.hash || '';
     if (s.rol === 'entrenador') {
       document.body.classList.remove('ath');
-      if (!path || path === '#/' || !/^#\/(panel|calendario|plantillas|hangar|eventos|tecnico|solicitudes|club|calculadora|rankings|equipo|deportista|remeros|entrenamientos|agua|seguimiento|comparar)/.test(path)) { history.replaceState(null, '', '#/panel'); }
+      if (!path || path === '#/' || !/^#\/(panel|calendario|plantillas|hangar|eventos|tecnico|solicitudes|club|calculadora|rankings|equipo|deportista|remeros|entrenamientos|agua|seguimiento|comparar|fotos)/.test(path)) { history.replaceState(null, '', '#/panel'); }
       Coach.render(root(), location.hash);
     } else {
       document.body.classList.add('ath');

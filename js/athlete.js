@@ -270,6 +270,7 @@ const Athlete = (() => {
       <div class="small" data-estado></div>
       ${otros.length ? `<div class="eyebrow mt-l mb-s">También sin anotar</div>
         <div class="card flush list">${otros.map((e) => item(`data-ent="${e.id}"`, ICON.cal, esc(e.titulo), `${esc(U.cuando(e.fecha))} · ${esc((Logic.TIPOS[e.tipo] || {}).nombre || '')}`)).join('')}</div>` : ''}
+      ${Fotos.listaDepHTML(me.id)}
       <div class="eyebrow mt-l mb-s">Otro trabajo</div>
       <div class="card flush list">
         ${item('data-vivo', `<span class="cyan">${ICON.bt || '📶'}</span>`, 'Conectar al ergómetro', 'Datos en vivo por Bluetooth (PM5)')}
@@ -290,6 +291,19 @@ const Athlete = (() => {
       });
     }
     U.on(main, 'click', '[data-ent]', (e, b) => { flow = null; location.hash = '#/ergo/' + b.dataset.ent; });
+    U.on(main, 'click', '[data-ver-foto]', (e, img) => Fotos.verGrande(img.src));
+    U.on(main, 'click', '[data-reintentar]', (e, b) => {
+      const foto = DB.get('fotos', b.closest('[data-foto-id]').dataset.fotoId);
+      if (!foto) return;
+      const ent = foto.entrenoId ? DB.get('entrenos', foto.entrenoId) : null;
+      flow = nuevoFlow(ent, { paso: 'leyendo', fotoId: foto.id, ...(ent ? {} : { tipo: foto.tipo, titulo: foto.titulo, fecha: foto.fecha }) });
+      pintarFlow(host);
+      leerFotos(host, Fotos.aFiles(foto));
+    });
+    U.on(main, 'click', '[data-borrar-foto]', async (e, b) => {
+      if (!(await U.confirmar('¿Borrar esta foto? El entrenador ya no la va a ver.', { ok: 'Borrar', peligro: true }))) return;
+      DB.del('fotos', b.closest('[data-foto-id]').dataset.fotoId); vElegir(host);
+    });
     U.on(main, 'click', '[data-libre]', () => { flow = nuevoFlow(null, { paso: 'libre' }); pintarFlow(host); });
     U.on(main, 'click', '[data-repetir]', (e, b) => {
       const r = DB.get('resultados', b.dataset.repetir);
@@ -317,9 +331,12 @@ const Athlete = (() => {
   }
 
   async function leerFotos(host, files) {
+    const me = yo();
+    let chicas = null;
     try {
-      const { sesiones, fotos } = await Gemini.analizar(files, (t) => { const el = $('[data-estado]', host); if (el) el.textContent = t; });
-      if (!sesiones.length || !sesiones[0].series.length) throw new Error('no se encontraron datos en la foto. Probá con más luz o más cerca de la pantalla.');
+      chicas = await Fotos.prepararChicas(files).catch(() => null);
+      const { sesiones, fotos } = await Fotos.conTiempo(Gemini.analizar(files, (t) => { const el = $('[data-estado]', host); if (el) el.textContent = t; }));
+      if (!sesiones.length || !sesiones[0].series.length) { const e = new Error('no se encontraron datos en la foto. Probá con más luz o más cerca de la pantalla.'); e.sinDatos = true; throw e; }
       const s = sesiones[0];
       flow.series = s.series;
       flow.fotos = fotos;
@@ -328,9 +345,18 @@ const Athlete = (() => {
       flow.paso = 'revisar';
       if (sesiones.length > 1) U.toast(`La IA encontró ${sesiones.length} sesiones; se carga la primera.`);
     } catch (err) {
-      console.error(err);
-      U.toast('No se pudo leer la foto: ' + err.message, 'error');
-      flow.paso = flow.plan.length ? 'modo' : 'libre';
+      console.warn(err);
+      if (err.sinDatos || !chicas || !chicas.length) {
+        U.toast('No se pudo leer la foto: ' + err.message, 'error');
+        flow.paso = flow.plan.length ? 'modo' : 'libre';
+      } else {
+        // La IA falló o tardó: la foto se guarda en Supabase para el entrenador (o para reintentar)
+        const f = Fotos.guardar({ id: flow.fotoId, deportistaId: me.id, entrenoId: flow.entrenoId, fecha: flow.fecha, tipo: flow.tipo, titulo: flow.titulo, fotos: chicas, motivo: err.message });
+        flow.fotoId = f.id;
+        flow.errorIA = err.sinFuncion ? 'La lectura automática todavía no está activada en el club.' : err.message;
+        flow.sinFuncion = !!err.sinFuncion;
+        flow.paso = 'foto-guardada';
+      }
     }
     pintarFlow(host);
   }
@@ -355,6 +381,28 @@ const Athlete = (() => {
     if (f.paso === 'leyendo') {
       main.innerHTML = cabFlow('', 'Leyendo foto') + `<div class="photo-zone mt-l"><div class="spinner" style="width:36px;height:36px"></div><h3 class="mt">Leyendo la pantalla…</h3><div class="small muted mt-s" data-estado>Preparando fotos…</div></div>`;
       bindCab(main, host);
+      return;
+    }
+
+    if (f.paso === 'foto-guardada') {
+      const foto = f.fotoId ? DB.get('fotos', f.fotoId) : null;
+      main.innerHTML = cabFlow('', 'Foto guardada') + `
+        <div class="photo-zone mt-l"><div class="ic amber">${ICON.camera}</div>
+          <h3 class="mt-s">No pudimos leer la foto ahora</h3>
+          <div class="small muted mt-s">${esc(f.errorIA || '')}</div>
+          ${foto ? `<div class="thumbs mt" style="justify-content:center">${foto.fotos.map((u) => `<img src="${u}" alt="">`).join('')}</div>` : ''}
+          <div class="card tight mt small" style="text-align:left"><b>${ICON.check} Tu foto quedó guardada.</b> El entrenador la va a revisar y cargar los datos. También la podés reintentar más tarde desde <b>Anotar</b>.${navigator.onLine ? '' : ' Ahora no hay señal: se sube sola cuando vuelva.'}</div>
+        </div>
+        <button class="btn primary block lg mt" data-reintentar-ia>Reintentar ahora</button>
+        <button class="btn block lg mt-s" data-a-mano>${ICON.edit} Anotar a mano</button>
+        <button class="btn ghost block mt-s" data-listo>Listo, que la cargue el entrenador</button>
+        ${f.sinFuncion ? `<div class="center mt"><button class="link-btn xs" data-clave-tmp>${ICON.sparkle} ¿Tenés una clave de Gemini? Usala en este celular</button></div>` : ''}`;
+      const bClave = $('[data-clave-tmp]', main);
+      if (bClave) bClave.onclick = async () => { if (await Gemini.pedirClave()) $('[data-reintentar-ia]', main).click(); };
+      bindCab(main, host);
+      $('[data-reintentar-ia]', main).onclick = () => { if (!foto) return; f.paso = 'leyendo'; pintarFlow(host); leerFotos(host, Fotos.aFiles(foto)); };
+      $('[data-a-mano]', main).onclick = () => { if (f.plan.length) { f.paso = 'serie'; f.idx = 0; } else f.paso = 'libre'; pintarFlow(host); };
+      $('[data-listo]', main).onclick = () => { flow = null; location.hash = '#/semana'; };
       return;
     }
 
@@ -547,6 +595,7 @@ const Athlete = (() => {
           series: f.series, energia: f.energia, coste: f.coste, comentario: f.comentario, fuente: f.fuente, creado: new Date().toISOString(),
           ...(f.tipo === 'agua' ? { bote: f.bote, condiciones: f.condiciones, grupo: f.grupo || (f.bote && f.bote.tripulacion.filter(Boolean).length > 1 ? U.uid() : null) } : {}),
         }));
+        Fotos.resolver(me.id, f.entrenoId, f.fotoId);
         flow = null;
         const m = Logic.mejores(me.id);
         const record = r.series.some((s) => s.parcial && s.parcial === m.mejorParcial);
@@ -801,10 +850,7 @@ const Athlete = (() => {
   }
 
   function bindFotos(main, host) {
-    U.on(main, 'click', '[data-foto]', (e, b) => {
-      fotoDe = principal ? null : pendientes.find((x) => x.fecha === hoy) || null;
-      $(`[data-in="${b.dataset.foto}"]`, main).click();
-    });
+    U.on(main, 'click', '[data-foto]', (e, b) => { $(`[data-in="${b.dataset.foto}"]`, main).click(); });
     $$('input[type=file]', main).forEach((inp) => {
       inp.onchange = async () => {
         const files = [...inp.files]; inp.value = '';
@@ -897,6 +943,7 @@ const Athlete = (() => {
         ${Metas.instalarHTML()}
         ${Metas.notifHTML()}
         ${App.temaHTML()}
+        ${Gemini.tieneClave() ? `<div class="list-item click" data-clave-ia>${ICON.sparkle}<span class="grow">Clave temporal de Gemini<div class="xs muted">Guardada solo en este celular</div></span><span class="dim">${ICON.right}</span></div>` : ''}
       </div>
       <details class="plegable card mt-l"><summary><span class="grow">Mis datos personales</span><span class="xs muted">${[me.peso ? me.peso + ' kg' : '', me.altura ? me.altura + ' cm' : ''].filter(Boolean).join(' · ') || 'Completalos'}</span></summary>
       <form class="mt" data-f><div class="form-grid">
@@ -912,6 +959,7 @@ const Athlete = (() => {
       DB.put('deportistas', { ...me, ...f, peso: f.peso ? Number(String(f.peso).replace(',', '.')) : null, altura: f.altura ? Number(f.altura) : null });
       U.toast('Guardado', 'ok');
     };
+    U.on(main, 'click', '[data-clave-ia]', async () => { await Gemini.pedirClave(); vPerfil(host); });
     U.on(main, 'click', '[data-logout]', () => App.logout());
   }
 

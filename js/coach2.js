@@ -310,7 +310,8 @@
           <button class="btn primary">Guardar</button></form></div>
         <div class="card"><div class="row gap-s mb"><span class="green">${ICON.sparkle}</span><span class="eyebrow">Inteligencia artificial · Gemini</span></div>
           <p class="small muted" style="margin-top:0">Los deportistas cargan entrenamientos <b>sacándole una foto</b> a la pantalla del ergómetro o del cuenta remadas. La clave de Gemini se guarda en Supabase como secreto (<span class="mono">GEMINI_API_KEY</span>): ningún usuario la puede ver, ni siquiera desde la app. Cómo configurarla: README → <i>Foto + IA</i>.</p>
-          <div class="row gap"><button type="button" class="btn" data-ia-probar>Comprobar</button><span data-ia-estado class="small muted">Tocá Comprobar para ver si está lista.</span></div></div>
+          <div class="row gap wrap"><button type="button" class="btn" data-ia-probar>Comprobar</button><button type="button" class="btn ghost" data-ia-clave>${Gemini.tieneClave() ? 'Cambiar clave temporal' : 'Usar clave temporal'}</button><span data-ia-estado class="small muted">Tocá Comprobar para ver si está lista.</span></div>
+          <div class="xs muted mt-s">¿Todavía no podés entrar a Supabase? Con <b>clave temporal</b> pegás una clave de Gemini que queda guardada solo en este dispositivo. Cada deportista que quiera usar fotos antes de que esté la función la carga en su celular la primera vez.</div></div>
       </div>
       <div class="card mt"><div class="eyebrow mb">Zonas de entrenamiento · paladas por minuto</div>
         <p class="small muted" style="margin-top:0">La zona de cada trabajo (Z1 a Z6) la elegís vos <b>al programar el entreno</b> o en la plantilla. Si un trabajo no tiene zona elegida (por ejemplo, una sesión libre), la app la detecta sola con estos rangos de paladas (spm), el título ("a 20", "UT1", "Z3") o la distancia. Cambiar los rangos no toca las zonas que elegiste a mano.</p>
@@ -345,9 +346,10 @@
       const r = await Gemini.estado();
       b.disabled = false;
       out.innerHTML = r.ok
-        ? (r.configurada ? '<span class="tag green">Lista</span>' : '<span class="tag amber">Falta la clave</span> <span class="xs muted">Cargá el secreto GEMINI_API_KEY en Supabase.</span>')
-        : `<span class="tag amber">No disponible</span> <span class="xs muted">${esc(r.motivo)}</span>`;
+        ? (r.configurada ? (r.temporal ? '<span class="tag amber">Lista con clave temporal</span> <span class="xs muted">Solo en este dispositivo.</span>' : '<span class="tag green">Lista</span>') : '<span class="tag amber">Falta la clave</span> <span class="xs muted">Cargá el secreto GEMINI_API_KEY en Supabase.</span>')
+        : `<span class="tag amber">No disponible</span> <span class="xs muted">${esc(r.motivo)}${r.sinFuncion ? ' Mientras tanto podés usar una clave temporal.' : ''}</span>`;
     };
+    $('[data-ia-clave]', main).onclick = async () => { const ok = await Gemini.pedirClave(); Coach.rerender(); if (ok) setTimeout(() => { const b = document.querySelector('[data-ia-probar]'); if (b) b.click(); }, 50); };
     $('[data-f=zonas]', main).onsubmit = (e) => {
       e.preventDefault();
       const f = U.formData(e.target);

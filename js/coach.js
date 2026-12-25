@@ -22,6 +22,7 @@ const Coach = (() => {
   }
   function sidebar(path) {
     const sol = DB.all('solicitudes').length;
+    const nFotos = Fotos.todas().length;
     const eqs = Logic.equipos();
     const actualEq = (path.match(/^#\/equipo\/([^/]+)/) || [])[1];
     return `
@@ -44,6 +45,7 @@ const Coach = (() => {
         ${navItem('#/rankings', ICON.chart, 'Rankings', path)}
         ${navItem('#/tecnico', ICON.whistle, 'Cuerpo técnico', path)}
         ${navItem('#/solicitudes', ICON.inbox, 'Solicitudes', path, sol ? `<span class="badge">${sol}</span>` : '')}
+        ${navItem('#/fotos', ICON.camera, 'Fotos para revisar', path, nFotos ? `<span class="badge">${nFotos}</span>` : '')}
         ${navItem('#/club', ICON.shield, 'Club', path)}
         <div class="nav-sec">Herramientas</div>
         ${navItem('#/calculadora', ICON.calc, 'Calculadora /500 y vatios', path)}
@@ -171,6 +173,8 @@ const Coach = (() => {
     return out;
   }
 
+  VIEWS.fotos = (host) => Fotos.vistaCoach(vista(host));
+
   VIEWS.panel = (host) => {
     const main = vista(host);
     const hoy = U.hoy();
@@ -193,6 +197,7 @@ const Coach = (() => {
       <div class="page-head">
         <div><div class="eyebrow">${esc(DB.club.nombre)}</div><h1>Panel general</h1></div>
       </div>
+      ${Fotos.avisoCoachHTML()}
       <div class="row gap wrap mb">
         <div class="week-nav">
           <button data-sem="-1" title="Semana anterior">${ICON.left}</button>

@@ -893,3 +893,11 @@ body.vivo-on .ath-page > .row:first-child .icon-btn { width: 36px; height: 36px;
 .zona-op:has(input:checked) { border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); box-shadow: 0 0 0 1px var(--c) inset; }
 .zona-op:has(input:focus-visible) { outline: 2px solid var(--c); outline-offset: 2px; }
 @media (max-width: 560px) { .zona-picker { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* Fotos que la IA no pudo leer */
+.aviso-fotos { display: flex; align-items: center; gap: 12px; color: var(--text); border-color: rgba(255, 181, 71, .45); background: rgba(255, 181, 71, .07); text-decoration: none; }
+.aviso-fotos > span:first-child svg { width: 22px; height: 22px; }
+.fotos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.foto-card .thumbs img { cursor: zoom-in; }
+.li-foto { width: 44px; height: 44px; object-fit: cover; border-radius: 8px; flex: none; cursor: zoom-in; }
+.reg-form .thumbs img { width: auto; height: 170px; max-width: 100%; object-fit: contain; background: #000; cursor: zoom-in; }
