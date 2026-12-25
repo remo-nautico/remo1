@@ -185,9 +185,17 @@ const Metas = (() => {
   }
   function logrosHTML(depId) {
     const l = logros(depId);
-    const hechos = l.filter((x) => x.hecho).length;
-    return `<div class="row between mt-l mb-s"><span class="eyebrow">Logros</span><span class="xs muted">${hechos} de ${l.length}</span></div>
-      <div class="logros">${l.map((x) => `<div class="logro ${x.hecho ? 'on' : ''}" title="${esc(x.desc)}"><span>${x.hecho ? ICON.check : ICON.flag}</span><b>${esc(x.nombre)}</b><small>${esc(x.desc)}</small>${x.hecho ? '' : `<i style="--p:${Math.round(x.avance * 100)}%"></i>`}</div>`).join('')}</div>`;
+    const hechos = l.filter((x) => x.hecho);
+    const tile = (x) => `<div class="logro ${x.hecho ? 'on' : ''}" title="${esc(x.desc)}"><span>${x.hecho ? ICON.check : ICON.flag}</span><b>${esc(x.nombre)}</b><small>${esc(x.desc)}</small>${x.hecho ? '' : `<i style="--p:${Math.round(x.avance * 100)}%"></i>`}</div>`;
+    // A la vista: los 2 más cerca de cumplirse y los 2 últimos conseguidos (el resto, plegado)
+    const proximos = l.filter((x) => !x.hecho).sort((a, b) => b.avance - a.avance).slice(0, 2);
+    const vista = [...proximos, ...hechos.slice(-2).reverse()];
+    const resto = l.filter((x) => !vista.includes(x));
+    return `<div class="row between mt-l mb-s"><span class="eyebrow">Logros</span><span class="xs muted">${hechos.length} de ${l.length}</span></div>
+      <div class="progress mb-s"><i style="width:${Math.round((hechos.length / (l.length || 1)) * 100)}%;background:var(--green)"></i></div>
+      ${proximos.length ? '<div class="xs muted mb-s">Lo próximo que podés conseguir y lo último que lograste:</div>' : ''}
+      <div class="logros">${vista.map(tile).join('')}</div>
+      ${resto.length ? `<details class="plegable mt-s"><summary>Ver los ${l.length} logros</summary><div class="logros mt-s">${resto.map(tile).join('')}</div></details>` : ''}`;
   }
   // Avisa una vez cada logro nuevo
   function avisarLogros() {

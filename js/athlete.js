@@ -164,34 +164,33 @@ const Athlete = (() => {
     main.innerHTML = `
       <div class="eyebrow">${esc(me.nombre)} · ${esc(Logic.nombresEquipos(me))}</div><h1>Mis datos</h1>
       <div class="mb">${Registro.toggleMedio(todos, st.ses)}</div>
-      <div class="mb">${Registro.chipsCategoria(todos, st.ses)}</div>
-      <div class="row gap-s wrap mb">${metricas.map(([k, t]) => `<button class="pill ${st.metrica === k ? 'on' : ''}" style="border:1px solid var(--line2)" data-met="${k}">${t}</button>`).join('')}</div>
-      <div class="card">
-        <div class="row between"><b class="small">Evolución · ${met.corto}${st.metrica === 'parcial' ? ' /500m' : ''} <span class="muted">· ${enAgua ? 'agua' : st.ses.medio === 'ergo' ? 'ergómetro' : 'otros'}</span></b></div>
-        <div class="pills mt-s">${[['4s', '4 sem'], ['3m', '3 m'], ['temp', 'Temp.']].map(([k, t]) => `<button class="pill ${st.periodo === k ? 'on solid' : ''}" data-per="${k}">${t}</button>`).join('')}</div>
-        ${ult ? `<div class="row between top mt"><div><span class="big-num">${met.fmt(met.de(ult))}</span> <span class="small muted">${U.fechaCorta(ult.fecha)}</span></div>
-          <div style="text-align:right">${delta !== null ? `<div class="mono small ${peor ? 'red' : 'green'}">${delta > 0 ? '+' : '−'}${st.metrica === 'parcial' ? Math.abs(delta).toFixed(1) + ' s' : met.fmt(Math.abs(delta))} vs ${U.fechaCorta(prev.fecha)}</div>` : ''}${best ? `<div class="xs muted">mejor ${met.fmt(met.de(best))} · ${U.fechaCorta(best.fecha)}</div>` : ''}</div></div>` : ''}
-        <div class="mt">${Charts.linea(Registro.seriesCategoria(rs, met.de, (r) => r.titulo), { invertir: met.menorEsMejor, fmt: met.fmt, area: true, mejor: true, puntos: true, alto: 230, ancho: 380 })}</div>
-        ${rs.length ? '<div class="xs muted mt-s">Tocá un punto del gráfico para ver el trabajo.</div>' : ''}
-      </div>
-      <div class="grid3 mt">
+      <div class="grid3 mb">
         ${st.ses.medio === 'ergo' ? `<div class="kpi g"><div class="lbl" style="font-size:9.5px">2000 m</div><div class="v">${m.mejor2000 ? U.fmtTiempo(m.mejor2000) : '—'}</div><div class="s">${m.mejor2000Res ? U.fechaCorta(m.mejor2000Res.fecha) : 'sin test'}</div></div>
         <div class="kpi c"><div class="lbl" style="font-size:9.5px">Mejor /500</div><div class="v">${m.mejorParcial ? U.fmtTiempo(m.mejorParcial) : '—'}</div><div class="s">${m.mejorParcialRes ? 'sesión ' + U.fechaCorta(m.mejorParcialRes.fecha) : ''}</div></div>`
         : `<div class="kpi g"><div class="lbl" style="font-size:9.5px">Sesiones</div><div class="v">${delMedio.length}</div><div class="s">${enAgua ? 'en el agua' : 'otros'}</div></div>
         <div class="kpi c"><div class="lbl" style="font-size:9.5px">Mejor /500${mejorAgua && Logic.claseDe(mejorAgua) ? ` · ${Logic.claseDe(mejorAgua)}` : ''}</div><div class="v">${mejorAgua ? U.fmtTiempo(mejorAgua.parcial) : '—'}</div><div class="s">${mejorAgua ? U.fechaCorta(mejorAgua.fecha) : ''}</div></div>`}
         <div class="kpi p"><div class="lbl" style="font-size:9.5px">Metros mes</div><div class="v">${U.fmtKm(metrosMes)}</div><div class="s">${U.MESES[new Date().getMonth()]}</div></div>
       </div>
+      <div class="chips-scroll mb-s">${Registro.chipsCategoria(todos, st.ses)}</div>
+      <div class="card">
+        <div class="row between gap"><b class="small">Evolución <span class="muted">· ${enAgua ? 'agua' : st.ses.medio === 'ergo' ? 'ergómetro' : 'otros'}</span></b><select class="input sel-met" data-met-sel aria-label="Qué ver en el gráfico">${metricas.map(([k, t]) => `<option value="${k}" ${st.metrica === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+        <div class="pills mt-s">${[['4s', '4 sem'], ['3m', '3 m'], ['temp', 'Temp.']].map(([k, t]) => `<button class="pill ${st.periodo === k ? 'on solid' : ''}" data-per="${k}">${t}</button>`).join('')}</div>
+        ${ult ? `<div class="row between top mt"><div><span class="big-num">${met.fmt(met.de(ult))}</span> <span class="small muted">${U.fechaCorta(ult.fecha)}</span></div>
+          <div style="text-align:right">${delta !== null ? `<div class="mono small ${peor ? 'red' : 'green'}">${delta > 0 ? '+' : '−'}${st.metrica === 'parcial' ? Math.abs(delta).toFixed(1) + ' s' : met.fmt(Math.abs(delta))} vs ${U.fechaCorta(prev.fecha)}</div>` : ''}${best ? `<div class="xs muted">mejor ${met.fmt(met.de(best))} · ${U.fechaCorta(best.fecha)}</div>` : ''}</div></div>` : ''}
+        <div class="mt">${Charts.linea(Registro.seriesCategoria(rs, met.de, (r) => r.titulo), { invertir: met.menorEsMejor, fmt: met.fmt, area: true, mejor: true, puntos: true, alto: 230, ancho: 380 })}</div>
+        ${rs.length ? '<div class="xs muted mt-s">Tocá un punto del gráfico para ver el trabajo.</div>' : ''}
+      </div>
       <div class="row between mt-l mb-s"><h2>Mis entrenamientos</h2><span class="tag">${enAgua ? 'Agua' : st.ses.medio === 'ergo' ? 'Ergómetro' : 'Otros'}</span></div>
       <div data-sesiones></div>
       <div class="xs muted mt">El número de color compara el /500 con la vez anterior que hiciste el mismo trabajo.</div>`;
-    U.on(main, 'click', '[data-medio]', (e, b) => { st.ses.medio = b.dataset.medio; vDatos(host); });
-    U.on(main, 'click', '[data-met]', (e, b) => { st.metrica = b.dataset.met; vDatos(host); });
+    U.on(main, 'click', '[data-medio]', (e, b) => { st.ses.medio = b.dataset.medio; st.ses.verTodo = false; vDatos(host); });
+    { const sm = $('[data-met-sel]', main); if (sm) sm.onchange = () => { st.metrica = sm.value; vDatos(host); }; }
     U.on(main, 'click', '[data-cat]', (e, b) => { st.ses.cat = b.dataset.cat; vDatos(host); });
     U.on(main, 'click', '[data-clase]', (e, b) => { st.ses.clase = b.dataset.clase; vDatos(host); });
     U.on(main, 'click', '[data-viento]', (e, b) => { st.ses.viento = b.dataset.viento; vDatos(host); });
     U.on(main, 'click', '[data-inc]', () => { st.ses.inc = !st.ses.inc; vDatos(host); });
     U.on(main, 'click', '[data-per]', (e, b) => { st.periodo = b.dataset.per; vDatos(host); });
-    Registro.montarSesiones($('[data-sesiones]', main), todos, st.ses, (id) => detalleResultado(DB.get('resultados', id), () => vDatos(host)));
+    Registro.montarSesiones($('[data-sesiones]', main), todos, st.ses, (id) => detalleResultado(DB.get('resultados', id), () => vDatos(host)), { limite: 8 });
     Charts.alTocar(main, (id) => { const r = DB.get('resultados', id); if (r) detalleResultado(r, () => vDatos(host)); });
   }
   function detalleResultado(r, ok) { Registro.detalleModal(r, { onGuardado: ok }); }
@@ -229,28 +228,56 @@ const Athlete = (() => {
     const me = yo();
     const hoy = U.hoy();
     const pendientes = DB.where('entrenos', (e) => e.fecha <= hoy && e.fecha >= U.addDias(hoy, -4) && e.anota && e.anota.length && Logic.entrenoDeEquipo(e, misEquipos(me)) && !Logic.resultadoDe(e.id, me.id)).sort((a, b) => b.fecha.localeCompare(a.fecha));
+    // El entreno del día (o el último sin anotar) va arriba, con las tres formas de anotarlo
+    const principal = pendientes.find((x) => x.fecha === hoy) || pendientes[0] || null;
+    const otros = pendientes.filter((x) => x !== principal);
+    let fotoDe = null; // a qué entreno se asocia la foto que se elija
+    const vistos = new Set();
+    const recientes = Logic.resultadosDep(me.id).filter((r) => r.fecha >= U.addDias(hoy, -21) && r.series && r.series.length).reverse()
+      .filter((r) => { const k = `${r.tipo}|${r.titulo}`; if (vistos.has(k)) return false; vistos.add(k); return true; }).slice(0, 3);
+    const item = (attr, icono, titulo, sub, extra = '') => `<div class="list-item click" ${attr}><span class="li-ic">${icono}</span><div class="grow" style="min-width:0"><b class="ellipsis" style="display:block">${titulo}</b>${sub ? `<div class="xs muted ellipsis">${sub}</div>` : ''}</div>${extra}<span class="dim">${ICON.right}</span></div>`;
     main.innerHTML = `
       <div class="eyebrow">Anotar</div><h1>¿Qué entrenaste?</h1>
-      <div class="card mt row gap click" data-vivo style="border-color:rgba(61,214,208,.45);background:rgba(61,214,208,.06)"><span class="cyan" style="font-size:22px">${ICON.bt || '📶'}</span><div class="grow"><b>Conectar al ergómetro</b><div class="small muted">Datos en vivo en el celular por Bluetooth (PM5 de Concept2)</div></div><span class="dim">${ICON.right}</span></div>
-      <div class="photo-zone mt">
-        <div class="ic">${ICON.camera}</div>
-        <b>Sacale una foto a la pantalla</b>
-        <div class="small muted mt-s">Del ergómetro o del cuenta remadas. La IA lee los datos y vos solo revisás.</div>
-        <div class="row gap mt" style="justify-content:center"><button class="btn primary" data-foto="camara">${ICON.camera} Cámara</button><button class="btn" data-foto="galeria">${ICON.image} Galería</button></div>
-        <div class="small mt-s" data-estado></div>
+      ${principal ? `<div class="card anotar-hoy mt">
+          <div class="row between gap"><span class="eyebrow">${principal.fecha === hoy ? 'Hoy' : esc(U.cuando(principal.fecha))}${principal.hora ? ' · ' + esc(principal.hora) : ''}</span><span class="tag">${esc((Logic.TIPOS[principal.tipo] || Logic.TIPOS.otro).corto)}</span></div>
+          <h2 class="mt-s">${esc(principal.titulo)}</h2>
+          <div class="small muted">${esc(U.descBloques(principal.bloques))}</div>
+          <div class="anotar-modos mt">
+            <button class="modo primary" data-p-foto>${ICON.camera}<b>Foto</b><small>La IA lee la pantalla</small></button>
+            ${principal.tipo === 'ergo' ? `<button class="modo vivo" data-p-vivo>${ICON.bt || '📶'}<b>En vivo</b><small>Conectado al PM5</small></button>` : ''}
+            <button class="modo" data-p-mano>${ICON.edit}<b>A mano</b><small>Serie por serie</small></button>
+          </div>
+          <button class="link-btn xs mt-s" data-p-galeria>${ICON.image} Elegir una foto de la galería</button>
+        </div>`
+      : `<div class="photo-zone mt">
+          <div class="ic">${ICON.camera}</div>
+          <b>Sacale una foto a la pantalla</b>
+          <div class="small muted mt-s">Del ergómetro o del cuenta remadas. La IA lee los datos y vos solo revisás.</div>
+          <div class="row gap mt" style="justify-content:center"><button class="btn primary" data-foto="camara">${ICON.camera} Cámara</button><button class="btn" data-foto="galeria">${ICON.image} Galería</button></div>
+        </div>
+        <div class="small muted mt-s">No tenés entrenos del plan sin anotar. 💪</div>`}
+      <div class="small" data-estado></div>
+      ${otros.length ? `<div class="eyebrow mt-l mb-s">También sin anotar</div>
+        <div class="card flush list">${otros.map((e) => item(`data-ent="${e.id}"`, ICON.cal, esc(e.titulo), `${esc(U.cuando(e.fecha))} · ${esc((Logic.TIPOS[e.tipo] || {}).nombre || '')}`)).join('')}</div>` : ''}
+      <div class="eyebrow mt-l mb-s">Otro trabajo</div>
+      <div class="card flush list">
+        ${item('data-vivo', `<span class="cyan">${ICON.bt || '📶'}</span>`, 'Conectar al ergómetro', 'Datos en vivo por Bluetooth (PM5)')}
+        ${principal ? item('data-foto="camara"', ICON.camera, 'Foto de otro trabajo', 'Que no está en el plan') : ''}
+        ${item('data-libre', ICON.plus, 'Sesión libre a mano', 'Cargás vos las series')}
+        ${recientes.map((r) => item(`data-repetir="${r.id}"`, ICON.clock, `Repetir: ${esc(r.titulo || 'Trabajo')}`, `${esc(U.cuando(r.fecha))} · ${r.series.length} serie${r.series.length > 1 ? 's' : ''}`)).join('')}
       </div>
-      <div class="eyebrow mt-l mb-s">Del plan${pendientes.length ? ' · sin anotar' : ''}</div>
-      ${pendientes.map((e) => `<div class="card tight click mb-s row gap" data-ent="${e.id}"><div class="grow"><div class="xs muted">${U.cuando(e.fecha)} · ${(Logic.TIPOS[e.tipo] || {}).nombre}</div><b>${esc(e.titulo)}</b></div><span class="green">${ICON.right}</span></div>`).join('') || '<div class="small muted mb">No tenés entrenos pendientes de anotar. 💪</div>'}
-      ${(() => {
-        // Trabajos recientes para repetir sin cargar todo de nuevo
-        const vistos = new Set();
-        const recientes = Logic.resultadosDep(me.id).filter((r) => r.fecha >= U.addDias(hoy, -21) && r.series && r.series.length).reverse()
-          .filter((r) => { const k = `${r.tipo}|${r.titulo}`; if (vistos.has(k)) return false; vistos.add(k); return true; }).slice(0, 4);
-        return recientes.length ? `<div class="eyebrow mt-l mb-s">Repetir un trabajo</div>${recientes.map((r) => `<div class="card tight click mb-s row gap" data-repetir="${r.id}"><div class="grow"><div class="xs muted">${U.cuando(r.fecha)} · ${(Logic.TIPOS[r.tipo] || {}).nombre || ''}</div><b>${esc(r.titulo || 'Trabajo')}</b></div><span class="xs muted">${r.series.length} serie${r.series.length > 1 ? 's' : ''}</span><span class="green">${ICON.right}</span></div>`).join('')}` : '';
-      })()}
-      <button class="btn block mt" data-libre>${ICON.plus} Sesión libre (no está en el plan)</button>
       <input type="file" accept="image/*" capture="environment" data-in="camara" hidden>
       <input type="file" accept="image/*" multiple data-in="galeria" hidden>`;
+    if (principal) {
+      U.on(main, 'click', '[data-p-foto]', () => { fotoDe = principal; $('[data-in="camara"]', main).click(); });
+      U.on(main, 'click', '[data-p-galeria]', () => { fotoDe = principal; $('[data-in="galeria"]', main).click(); });
+      U.on(main, 'click', '[data-p-vivo]', () => { flow = nuevoFlow(principal, { paso: 'vivo', desde: 'elegir' }); pintarFlow(host); });
+      U.on(main, 'click', '[data-p-mano]', () => {
+        // En el agua pasa por la pantalla del entreno (puede usar las series de su bote)
+        if (principal.tipo === 'agua') { flow = null; location.hash = '#/ergo/' + principal.id; return; }
+        flow = nuevoFlow(principal, { paso: 'serie', idx: 0 }); pintarFlow(host);
+      });
+    }
     U.on(main, 'click', '[data-ent]', (e, b) => { flow = null; location.hash = '#/ergo/' + b.dataset.ent; });
     U.on(main, 'click', '[data-libre]', () => { flow = nuevoFlow(null, { paso: 'libre' }); pintarFlow(host); });
     U.on(main, 'click', '[data-repetir]', (e, b) => {
@@ -264,15 +291,14 @@ const Athlete = (() => {
     });
     U.on(main, 'click', '[data-vivo]', () => { flow = nuevoFlow(ergoPendientes()[0] || null, { paso: 'vivo', desde: 'elegir' }); pintarFlow(host); });
     U.on(main, 'click', '[data-foto]', (e, b) => {
+      fotoDe = principal ? null : pendientes.find((x) => x.fecha === hoy) || null;
       $(`[data-in="${b.dataset.foto}"]`, main).click();
     });
     $$('input[type=file]', main).forEach((inp) => {
       inp.onchange = async () => {
         const files = [...inp.files]; inp.value = '';
         if (!files.length) return;
-        // Si hay un entreno de hoy sin anotar, la foto se asocia a ese
-        const e = pendientes.find((x) => x.fecha === hoy) || null;
-        flow = nuevoFlow(e, { paso: 'leyendo' });
+        flow = nuevoFlow(fotoDe, { paso: 'leyendo' });
         pintarFlow(host);
         await leerFotos(host, files);
       };
@@ -765,6 +791,7 @@ const Athlete = (() => {
 
   function bindFotos(main, host) {
     U.on(main, 'click', '[data-foto]', (e, b) => {
+      fotoDe = principal ? null : pendientes.find((x) => x.fecha === hoy) || null;
       $(`[data-in="${b.dataset.foto}"]`, main).click();
     });
     $$('input[type=file]', main).forEach((inp) => {
@@ -885,7 +912,8 @@ const Athlete = (() => {
       ${Wrapped.bannerHTML(me.id) ? `<div class="mt">${Wrapped.bannerHTML(me.id)}</div>` : ''}
       ${Metas.objetivosHTML(me)}
       ${Metas.logrosHTML(me.id)}
-      <div class="card flush list mt">
+      <div class="eyebrow mt-l mb-s">Club y ajustes</div>
+      <div class="card flush list">
         ${Metas.instalarHTML()}
         ${Metas.notifHTML()}
         ${App.temaHTML()}
@@ -893,13 +921,13 @@ const Athlete = (() => {
         <div class="list-item click" data-inc>${ICON.alert}<span class="grow">Reportar una incidencia</span><span class="dim">${ICON.right}</span></div>
         <a class="list-item click" href="#/perfil/calculadora" style="color:var(--text)">${ICON.calc}<span class="grow">Calculadora de parcial y vatios</span><span class="dim">${ICON.right}</span></a>
       </div>
-      <div class="eyebrow mt-l mb-s">Mis datos personales</div>
-      <form class="card" data-f><div class="form-grid">
+      <details class="plegable card mt-l"><summary><span class="grow">Mis datos personales</span><span class="xs muted">${[me.peso ? me.peso + ' kg' : '', me.altura ? me.altura + ' cm' : ''].filter(Boolean).join(' · ') || 'Completalos'}</span></summary>
+      <form class="mt" data-f><div class="form-grid">
         <div class="field"><label>Nacimiento</label><input type="date" name="nacimiento" value="${esc(me.nacimiento || '')}"></div>
         <div class="field"><label>Sexo</label><select name="sexo"><option value="">—</option><option value="F" ${me.sexo === 'F' ? 'selected' : ''}>Femenino</option><option value="M" ${me.sexo === 'M' ? 'selected' : ''}>Masculino</option></select></div>
         <div class="field"><label>Peso (kg)</label><input name="peso" inputmode="decimal" value="${esc(me.peso || '')}"></div>
         <div class="field"><label>Altura (cm)</label><input name="altura" inputmode="numeric" value="${esc(me.altura || '')}"></div>
-      </div><button class="btn primary">Guardar</button><div class="xs muted mt-s">El peso se usa para calcular tus vatios por kilo.</div></form>
+      </div><button class="btn primary">Guardar</button><div class="xs muted mt-s">El peso se usa para calcular tus vatios por kilo.</div></form></details>
       <button class="btn block mt-l" data-logout>${ICON.logout} Cerrar sesión</button>`;
     $('[data-f]', main).onsubmit = (e) => {
       e.preventDefault();
