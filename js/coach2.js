@@ -319,7 +319,7 @@
           <input class="input mono" type="number" inputmode="numeric" min="10" max="60" name="${k}_min" value="${z.min}" aria-label="${c.nombre} desde"><span class="muted">a</span><input class="input mono" type="number" inputmode="numeric" min="10" max="60" name="${k}_max" value="${z.max}" aria-label="${c.nombre} hasta"><span class="xs muted">spm</span></div>`; }).join('')}</div>
         <div class="row gap mt"><button class="btn primary">Guardar zonas</button><button type="button" class="btn ghost" data-zonas-def>Volver a los valores de fábrica</button></div></form>
         <div class="xs muted mt-s" data-zonas-estado></div></div>
-      <div class="card flush list mt">${App.temaHTML()}</div>
+      <div class="card flush list mt">${App.temaHTML()}<div class="list-item click" data-tutorial>${ICON.sparkle}<span class="grow">Ver el tutorial de la app</span><span class="dim">${ICON.right}</span></div></div>
       <div class="card mt"><div class="eyebrow mb">Copia de seguridad</div>
         <p class="small muted" style="margin-top:0">Baja un archivo con <b>todo lo del club</b>: deportistas, equipos, entrenos, resultados, barcos, eventos y miembros. Guardalo en la compu o en Drive de vez en cuando.</p>
         <button type="button" class="btn" data-copia>${ICON.download || ''} Descargar copia</button></div>
@@ -440,6 +440,7 @@
         },
       });
     });
+    U.on(main, 'click', '[data-tutorial]', () => Tutorial.abrir({ repetir: true }));
     U.on(main, 'click', '[data-copiar]', () => { navigator.clipboard?.writeText(DB.club.codigo || ''); U.toast('Código copiado'); });
     U.on(main, 'click', '[data-eq-nuevo]', () => equipoModal(null));
     U.on(main, 'click', '[data-eq]', (e, b) => equipoModal(DB.get('equipos', b.dataset.eq)));

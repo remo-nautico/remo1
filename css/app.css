@@ -901,3 +901,29 @@ body.vivo-on .ath-page > .row:first-child .icon-btn { width: 36px; height: 36px;
 .foto-card .thumbs img { cursor: zoom-in; }
 .li-foto { width: 44px; height: 44px; object-fit: cover; border-radius: 8px; flex: none; cursor: zoom-in; }
 .reg-form .thumbs img { width: auto; height: 170px; max-width: 100%; object-fit: contain; background: #000; cursor: zoom-in; }
+
+/* Tutorial de la primera entrada */
+.tuto { position: fixed; inset: 0; z-index: 9000; }
+.tuto-fondo { position: absolute; inset: 0; background: rgba(4, 8, 14, .78); backdrop-filter: blur(3px); }
+.tuto-hueco { position: absolute; border-radius: 14px; box-shadow: 0 0 0 9999px rgba(4, 8, 14, .78); outline: 2px solid var(--green); transition: all .25s ease; pointer-events: none; }
+.tuto-card { position: absolute; background: var(--panel); border: 1px solid var(--line2); border-radius: 18px; padding: 20px; box-shadow: 0 20px 60px rgba(0, 0, 0, .5); color: var(--text); }
+.tuto-card.centro { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(440px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; text-align: center; }
+.tuto-card.centro form { text-align: left; }
+.tuto-card.flota { transition: top .25s ease, left .25s ease; }
+.tuto-card h2 { margin: 6px 0 8px; }
+.tuto-card h3 { margin: 8px 0 6px; }
+.tuto-card p { margin: 0 0 8px; line-height: 1.45; }
+.tuto-ic { width: 56px; height: 56px; margin: 0 auto 6px; display: grid; place-items: center; border-radius: 16px; background: var(--green); color: #06110a; }
+.tuto-ic svg { width: 28px; height: 28px; }
+.tuto-puntos { display: flex; gap: 5px; }
+.tuto-puntos i { height: 4px; flex: 1; border-radius: 3px; background: var(--line2, #2a3646); }
+.tuto-puntos i.on { background: var(--green); }
+.tuto-puntos i.ok { background: color-mix(in srgb, var(--green) 45%, transparent); }
+.tuto-opciones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tuto-op { position: relative; display: block; cursor: pointer; }
+.tuto-op input { position: absolute; opacity: 0; }
+.tuto-op span { display: block; text-align: center; padding: 11px 8px; border: 1px solid var(--line2, #2a3646); border-radius: 10px; font-weight: 600; }
+.tuto-op input:checked + span { border-color: var(--green); background: color-mix(in srgb, var(--green) 14%, transparent); color: var(--green); }
+.tuto-op input:focus-visible + span { outline: 2px solid var(--green); outline-offset: 2px; }
+body.tuto-on { overflow: hidden; }
+body.tuto-on .toast { z-index: 9500; }

@@ -943,6 +943,7 @@ const Athlete = (() => {
         ${Metas.instalarHTML()}
         ${Metas.notifHTML()}
         ${App.temaHTML()}
+        <div class="list-item click" data-tutorial>${ICON.sparkle}<span class="grow">Ver el tutorial de la app</span><span class="dim">${ICON.right}</span></div>
         ${Gemini.tieneClave() ? `<div class="list-item click" data-clave-ia>${ICON.sparkle}<span class="grow">Clave temporal de Gemini<div class="xs muted">Guardada solo en este celular</div></span><span class="dim">${ICON.right}</span></div>` : ''}
       </div>
       <details class="plegable card mt-l"><summary><span class="grow">Mis datos personales</span><span class="xs muted">${[me.peso ? me.peso + ' kg' : '', me.altura ? me.altura + ' cm' : ''].filter(Boolean).join(' · ') || 'Completalos'}</span></summary>
@@ -959,6 +960,7 @@ const Athlete = (() => {
       DB.put('deportistas', { ...me, ...f, peso: f.peso ? Number(String(f.peso).replace(',', '.')) : null, altura: f.altura ? Number(f.altura) : null });
       U.toast('Guardado', 'ok');
     };
+    U.on(main, 'click', '[data-tutorial]', () => Tutorial.abrir({ repetir: true }));
     U.on(main, 'click', '[data-clave-ia]', async () => { await Gemini.pedirClave(); vPerfil(host); });
     U.on(main, 'click', '[data-logout]', () => App.logout());
   }

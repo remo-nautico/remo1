@@ -317,6 +317,18 @@ const DB = (() => {
     return session;
   }
 
+  // Cambia la contraseña del usuario que está adentro
+  async function cambiarPass(nueva) {
+    const c = cliente();
+    if (!c) throw new Error('Supabase no está configurado.');
+    if (!navigator.onLine) throw new Error('Sin conexión: probá cuando tengas señal.');
+    const { error } = await c.auth.updateUser({ password: nueva });
+    if (error) {
+      if (/different from the old|same/i.test(error.message || '')) throw new Error('La contraseña nueva tiene que ser distinta de la actual.');
+      throw traducirError(error);
+    }
+  }
+
   async function registrar({ nombre, usuario, pass, rolPedido }) {
     const c = cliente();
     if (!c) throw new Error('Supabase no está configurado (js/config.js).');
@@ -441,7 +453,7 @@ const DB = (() => {
 
 
   return {
-    init, login, registrar, logout, recargar,
+    init, login, registrar, cambiarPass, logout, recargar,
     all, get, where, put, putMuchos, guardarLote, del,
     guardarClub, token, aprobarSolicitud, rechazarSolicitud, quitarMiembro,
     supabaseDisponible,
