@@ -98,7 +98,7 @@ const App = (() => {
     root().innerHTML = `<div class="login-box" style="min-height:100vh"><div class="inner" style="text-align:center">
       <div class="logo mb">${ICON.oar} REMO</div>
       <h2>¡Ya casi, ${esc((DB.session.nombre || '').split(' ')[0])}!</h2>
-      <p class="muted">Tu solicitud llegó al club. Cuando un entrenador la apruebe vas a poder entrar.</p>
+      <p class="muted">${DB.session.rolPedido === 'entrenador' ? 'Tu solicitud como entrenador/a llegó al club. Cuando otro entrenador la apruebe vas a poder entrar.' : 'Tu cuenta ya está creada. En unos minutos vas a poder entrar: tocá Volver a comprobar.'}</p>
       <div class="row gap mt" style="justify-content:center"><button class="btn primary" data-re>Volver a comprobar</button><button class="btn" data-out>Cerrar sesión</button></div></div></div>`;
     $('[data-re]', root()).onclick = async () => { try { await DB.recargar(); route(); } catch (e) { U.toast(e.message, 'error'); } };
     $('[data-out]', root()).onclick = logout;
@@ -106,7 +106,7 @@ const App = (() => {
 
   // Versión de la app: tiene que coincidir con version.json y con los ?v= de index.html.
   // Si en el servidor hay una más nueva, se recarga con la URL cambiada para saltear el caché.
-  const VERSION = '53';
+  const VERSION = '55';
   function buscarVersionNueva() {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((v) => {
       if (!v || !v.v || v.v === VERSION || sessionStorage.getItem('remo-v') === v.v) return;

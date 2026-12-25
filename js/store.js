@@ -166,7 +166,7 @@ const DB = (() => {
       if (e1) throw traducirError(e1);
       if (!mem) { await IDB.del(claveSnap()); throw new Error('Tu usuario no pertenece a ningún club todavía.'); }
       const antes = { rol: session.rol, clubId: session.clubId };
-      session.clubId = mem.club_id; session.rol = mem.rol; session.nombre = mem.nombre;
+      session.clubId = mem.club_id; session.rol = mem.rol; session.nombre = mem.nombre; session.rolPedido = mem.rol_pedido || null;
       if (mem.rol === 'pendiente') { club = { id: mem.club_id, nombre: '' }; cache = vacio(); await IDB.del(claveSnap()); avisar(antes, 1); return; }
       if (antes.clubId && antes.clubId !== mem.club_id) completo = true;
 
@@ -457,6 +457,9 @@ const DB = (() => {
     all, get, where, put, putMuchos, guardarLote, del,
     guardarClub, token, aprobarSolicitud, rechazarSolicitud, quitarMiembro,
     supabaseDisponible,
+    // Mail con el que entra cada miembro (los usuarios creados a mano tienen usuario@remo.local)
+    email: (userId) => ((miembrosCache.find((m) => m.user_id === userId) || {}).email || ''),
+    tieneCuenta: (userId) => miembrosCache.some((m) => m.user_id === userId),
     onChange: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
     onSync: (fn) => { alSincronizar.add(fn); return () => alSincronizar.delete(fn); },
     get pendientes() { return cola.size; },
