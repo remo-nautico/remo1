@@ -928,3 +928,8 @@ body.vivo-on .ath-page > .row:first-child .icon-btn { width: 36px; height: 36px;
 body.tuto-on { overflow: hidden; }
 body.tuto-on .toast { z-index: 9500; }
 .nowrap { white-space: nowrap; }
+.tuto-insts { text-align: left; display: flex; flex-direction: column; gap: 10px; }
+.tuto-inst { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.4; }
+.tuto-n { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: color-mix(in srgb, var(--green) 18%, transparent); color: var(--green); }
+.tuto-card.centro { max-height: calc(100vh - 24px); overflow-y: auto; }
+.tuto-card .eyebrow + .tuto-ic { margin-top: 12px; }

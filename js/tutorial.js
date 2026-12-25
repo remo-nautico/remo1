@@ -6,7 +6,8 @@
    2. sus datos personales (solo deportistas: sexo, nacimiento,
       peso y altura);
    3. cambiar la contraseña provisoria (opcional);
-   4. recorrido por la app, resaltando cada parte.
+   4. guardar la app en la pantalla de inicio (si no está instalada);
+   5. recorrido por la app, resaltando cada parte.
    Se marca como visto en su ficha (deportistas) o en ajustes
    (entrenadores), así no se repite en otro celular. Se puede
    volver a ver desde Perfil (deportista) o Club (entrenador).
@@ -210,6 +211,30 @@ const Tutorial = (() => {
     if (alCerrar) { const f = alCerrar; alCerrar = null; f(); }
   }
 
+  // Guardar la app en la pantalla de inicio (si no la abrió ya como app)
+  function instalar(sig, nPaso) {
+    if (Metas.instalada()) return sig();
+    const ios = Metas.esIOS(), android = Metas.esAndroid();
+    const paso = (n, html) => `<div class="tuto-inst"><span class="tuto-n">${n}</span><div>${html}</div></div>`;
+    const compartir = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-3px"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>';
+    const instrucciones = ios
+      ? paso(1, `Abrí esta página en <b>Safari</b>.`) + paso(2, `Tocá <b>Compartir</b> ${compartir} (abajo en el iPhone, arriba en el iPad).`) + paso(3, 'Bajá y tocá <b>Agregar a inicio</b>.') + paso(4, 'Tocá <b>Agregar</b>. Listo: aparece el ícono de REMO.')
+      : android
+        ? paso(1, 'Abrí esta página en <b>Chrome</b>.') + paso(2, 'Tocá el menú <b>⋮</b> (arriba a la derecha).') + paso(3, 'Tocá <b>Instalar app</b> o <b>Agregar a pantalla principal</b>.') + paso(4, 'Confirmá con <b>Instalar</b>. Listo: aparece el ícono de REMO.')
+        : paso(1, 'En Chrome o Edge, tocá el ícono de <b>instalar</b> en la barra de direcciones (a la derecha), o el menú <b>⋮</b> → <b>Instalar REMO</b>.') + paso(2, 'Confirmá con <b>Instalar</b>. Queda como una app más en tu compu.');
+    const c = centrada(`<div class="eyebrow">Paso ${nPaso} · Instalar la app</div>
+      <div class="tuto-ic">${ICON.download}</div>
+      <h2>Guardá REMO en tu pantalla de inicio</h2>
+      <p class="muted small">Así la abrís con un toque como cualquier app, en pantalla completa, y ${ios ? 'te pueden llegar los avisos del entrenador' : 'funciona mejor sin señal'}.</p>
+      ${Metas.puedeInstalar() ? '<button class="btn primary block lg mt" data-inst>Instalar ahora</button><div class="xs muted mt-s center">O hacelo a mano:</div>' : ''}
+      <div class="tuto-insts mt">${instrucciones}</div>
+      <button class="btn ${Metas.puedeInstalar() ? 'ghost' : 'primary'} block mt" data-listo>${Metas.puedeInstalar() ? 'Ahora no, seguir' : 'Listo, seguir'}</button>
+      <div class="xs muted mt-s center">También lo tenés en ${esCoach() ? 'Club' : 'Perfil'} → Instalar la app.</div>`);
+    c.querySelector('[data-listo]').onclick = sig;
+    const b = c.querySelector('[data-inst]');
+    if (b) b.onclick = async () => { const ok = await Metas.pedirInstalar(); if (ok) { U.toast('¡Listo! REMO quedó en tu pantalla de inicio', 'ok'); sig(); } };
+  }
+
   // Arranca el tutorial completo. repetir = lo abrió a mano (sin los datos ni la contraseña)
   function abrir({ repetir = false } = {}) {
     if (abierto || !DB.session) return;
@@ -218,9 +243,9 @@ const Tutorial = (() => {
     window.addEventListener('resize', reubicar);
     const pasos = esCoach() ? PASOS_COACH : PASOS_DEP;
     const tour = () => { crearCapa(); window.addEventListener('resize', reubicar); recorrido(pasos, 0, final); };
-    if (repetir) return tour();
+    if (repetir) return instalar(tour, 1);
     const conDatos = !esCoach();
-    bienvenida(() => (conDatos ? datos(() => contrasena(tour, 2)) : contrasena(tour, 1)));
+    bienvenida(() => (conDatos ? datos(() => contrasena(() => instalar(tour, 3), 2)) : contrasena(() => instalar(tour, 2), 1)));
   }
 
   // Se llama después de cada pantalla: lo abre solo la primera vez

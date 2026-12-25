@@ -220,6 +220,18 @@ const Metas = (() => {
     if (esIOS()) return `<div class="list-item" data-instalar-wrap><span>${ICON.download}</span><div class="grow">Instalar la app<div class="xs muted">En Safari tocá <b>Compartir</b> y después <b>Agregar a inicio</b>. Así abre como app y te llegan los avisos.</div></div></div>`;
     return `<div class="list-item click" data-instalar-wrap ${promptInstalar ? '' : 'hidden'} data-instalar><span>${ICON.download}</span><div class="grow">Instalar la app<div class="xs muted">Queda en la pantalla de inicio y abre sin el navegador.</div></div><span class="dim">${ICON.right}</span></div>`;
   }
+  const esAndroid = () => /android/i.test(navigator.userAgent);
+  const puedeInstalar = () => !!promptInstalar;
+  // Abre el cartel de instalación del navegador (Chrome, Edge, Android). Devuelve true si la instaló
+  async function pedirInstalar() {
+    if (!promptInstalar) return false;
+    promptInstalar.prompt();
+    const r = await promptInstalar.userChoice.catch(() => null);
+    promptInstalar = null;
+    const ok = !!(r && r.outcome === 'accepted');
+    if (ok) document.querySelectorAll('[data-instalar-wrap]').forEach((x) => x.remove());
+    return ok;
+  }
   document.addEventListener('click', async (e) => {
     if (!e.target.closest('[data-instalar]') || !promptInstalar) return;
     promptInstalar.prompt();
@@ -228,5 +240,5 @@ const Metas = (() => {
     if (r && r.outcome === 'accepted') document.querySelectorAll('[data-instalar-wrap]').forEach((x) => x.remove());
   });
 
-  return { avisosHTML, avisosPara, notificar, notifHTML, objetivosHTML, bindObjetivos, progreso, TIPOS, racha, rachaHTML, logros, logrosHTML, avisarLogros, instalarHTML };
+  return { avisosHTML, avisosPara, notificar, notifHTML, objetivosHTML, bindObjetivos, progreso, TIPOS, racha, rachaHTML, logros, logrosHTML, avisarLogros, instalarHTML, instalada, esIOS, esAndroid, puedeInstalar, pedirInstalar };
 })();
