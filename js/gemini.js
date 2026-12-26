@@ -1,10 +1,13 @@
 /* ============================================================
-   REMO · Lectura de fotos con Google Gemini
+   REMO · Lectura de fotos con IA (Claude Haiku o Google Gemini)
    ------------------------------------------------------------
    El deportista saca una foto a la pantalla del ergómetro (PM5
    de Concept2, RP3, etc.) o del cuenta remadas del bote (NK
    SpeedCoach, CoxBox, relojes) y Gemini devuelve los datos en
    JSON. La app los muestra para revisar antes de guardar.
+   Si la función "claude" de Supabase está instalada y tiene la clave
+   (ANTHROPIC_API_KEY), se usa Claude Haiku 5.5 (pago, muy barato).
+   Si no, Gemini (gratis), como siempre.
    ============================================================ */
 const Gemini = (() => {
   const CFG = window.REMO_CONFIG || {};
@@ -68,6 +71,33 @@ Reglas:
   const claveLocal = () => { try { return (localStorage.getItem(CLAVE_LS) || '').trim(); } catch (e) { return ''; } };
   const guardarClave = (k) => { try { k ? localStorage.setItem(CLAVE_LS, k.trim()) : localStorage.removeItem(CLAVE_LS); } catch (e) { /* nada */ } };
   let directo = false; // ya se vio que la función no existe en esta sesión
+
+  // ---- Claude (función "claude" de Supabase) ----
+  const URL_CLAUDE = `${(CFG.SUPABASE_URL || '').replace(/\/$/, '')}/functions/v1/claude`;
+  let sinClaude = false; // no está instalada o no tiene clave: usar Gemini directo en esta sesión
+  async function pedirClaude(payload) {
+    const token = await DB.token();
+    if (!token) return null;
+    try {
+      return await fetch(URL_CLAUDE, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, apikey: CFG.SUPABASE_KEY },
+        body: JSON.stringify(payload),
+      });
+    } catch (e) { return null; }
+  }
+  // Devuelve las sesiones leídas por Claude, null si Claude no está disponible, o tira el error de Claude
+  async function conClaude(fotos) {
+    if (sinClaude) return null;
+    const res = await pedirClaude({ fotos: fotos.map((f) => ({ mime: f.mime, data: f.data })) });
+    if (!res) return null;
+    if (res.status === 404 || res.status === 412) { sinClaude = true; return null; }
+    const j = await res.json().catch(() => ({}));
+    if (res.ok && Array.isArray(j.sesiones)) return j.sesiones;
+    const e = new Error(j.error?.message || `Claude respondió ${res.status}.`);
+    e.claude = true; e.status = res.status; e.codigo = j.error?.codigo;
+    throw e;
+  }
 
   function sinFuncion() { const e = new Error(SIN_FUNCION); e.sinFuncion = true; return e; }
 
@@ -133,12 +163,17 @@ Reglas:
 
   // Para el entrenador: ¿la IA está lista? → { ok, configurada } o { ok: false, motivo }
   async function estado() {
+    const rc = await pedirClaude({ ping: true });
+    if (rc && rc.ok) {
+      const j = await rc.json().catch(() => ({}));
+      if (j.configurada) return { ok: true, configurada: true, ia: 'Claude Haiku 5.5' };
+    }
     try {
       const res = await llamar({ ping: true });
       if (res.status === 404) return { ok: false, sinFuncion: true, motivo: SIN_FUNCION };
       const j = await res.json().catch(() => ({}));
       if (!res.ok) return { ok: false, motivo: j.error?.message || `La función respondió ${res.status}.` };
-      return { ok: true, configurada: !!j.configurada, temporal: !!j.temporal };
+      return { ok: true, configurada: !!j.configurada, temporal: !!j.temporal, ia: 'Gemini' };
     } catch (e) {
       return { ok: false, motivo: 'No se pudo conectar con Supabase.' };
     }
@@ -169,6 +204,17 @@ Reglas:
     files = [...files].slice(0, MAX_FOTOS);
     onEstado('Preparando fotos…');
     const fotos = await Promise.all(files.map(fotoABase64));
+    // 1) Claude, si está instalado. Si falla por algo pasajero, se prueba con Gemini.
+    let errClaude = null;
+    onEstado('Leyendo la pantalla con IA…');
+    try {
+      const ses = await conClaude(fotos);
+      if (ses) return { sesiones: ses.map(normalizar), fotos };
+    } catch (e) {
+      // Sesión vencida o cuenta fuera del club: Gemini daría el mismo error
+      if ([401, 403].includes(e.status)) throw e;
+      errClaude = e;
+    }
     const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
     const cuerpo = (modelo) => {
       const generationConfig = { responseMimeType: 'application/json', responseSchema: ESQUEMA };
@@ -196,11 +242,11 @@ Reglas:
           continue modelos;
         }
         if (res.ok) { data = await res.json(); break modelos; }
-        if (res.status === 404 && !directo) throw sinFuncion();
+        if (res.status === 404 && !directo) { if (errClaude) throw new Error(errClaude.message); throw sinFuncion(); }
         let detalle = '', propio = false;
         try { const j = await res.json(); detalle = j.error?.message || ''; propio = !!j.remo; } catch (e) { /* nada */ }
         // Errores de la función (sesión, permisos, falta la clave): no tiene sentido reintentar
-        if (propio && res.status !== 502) throw new Error(detalle);
+        if (propio && res.status !== 502) throw new Error(errClaude && res.status === 412 ? errClaude.message : detalle);
         registro.push(`${modelo}: ${res.status}`);
         if (res.status === 400 && /api key/i.test(detalle)) throw new Error('la clave de Gemini no es válida.');
         if (res.status === 403) throw new Error('la clave de Gemini no tiene permiso (revisá las restricciones de la clave).');
@@ -214,7 +260,10 @@ Reglas:
         continue modelos;
       }
     }
-    if (!data) throw new Error(ultimo + (registro.length ? ` [${[...new Set(registro)].join(' · ')}]` : ''));
+    if (!data) {
+      if (errClaude) throw new Error(errClaude.message.replace(/\.$/, '') + ' (y Gemini tampoco respondió).');
+      throw new Error(ultimo + (registro.length ? ` [${[...new Set(registro)].join(' · ')}]` : ''));
+    }
     const texto = (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
     const i0 = texto.indexOf('{'), i1 = texto.lastIndexOf('}');
     if (i0 === -1 || i1 <= i0) throw new Error('la IA no devolvió datos legibles, probá con otra foto.');
