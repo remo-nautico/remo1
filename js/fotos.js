@@ -81,6 +81,64 @@ const Fotos = (() => {
     U.modal({ titulo: 'Foto', ancho: 900, html: `<img src="${url}" alt="" style="width:100%;border-radius:10px;display:block">` });
   }
 
+  /* ---------------- Exportar a otra IA ----------------
+     Para cuando la IA de la app no anda: se descargan (o comparten) las fotos y se copia
+     un texto con instrucciones para pegar en ChatGPT, Gemini, Claude u otra IA. Después
+     se pega la respuesta acá y se abre el editor con las series cargadas. */
+  const nombreArchivo = (f, i) => `${Logic.nombreDep(f.deportistaId)}-${f.fecha}-${i + 1}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w.-]+/g, '-').toLowerCase() + '.jpg';
+  function promptIA(f) {
+    const e = f.entrenoId ? DB.get('entrenos', f.entrenoId) : null;
+    const trabajo = e ? `${e.titulo || 'Entreno'}${(e.bloques || []).length ? ' (' + e.bloques.map((b) => `${b.reps > 1 ? b.reps + 'x' : ''}${b.tipo === 'tiempo' ? U.fmtTiempo(b.valor) : b.valor + 'm'}`).join(' + ') + ')' : ''}` : (f.titulo || 'sesión libre');
+    const n = (f.fotos || []).length;
+    return `Te paso ${n === 1 ? 'una foto' : n + ' fotos'} de la pantalla de un ergómetro de remo (PM5 de Concept2 u otro) o de un medidor de bote (SpeedCoach, CoxBox, reloj).
+Deportista: ${Logic.nombreDep(f.deportistaId)} · Fecha: ${f.fecha} · Trabajo programado: ${trabajo}.
+
+Leé los números de la pantalla y respondé SOLO con este JSON, sin texto antes ni después:
+{"sesiones":[{"medio":"ergo","fecha":null,"descripcion":"8x500m","metros":4000,"tiempo":"14:20.0","parcial":"1:47.5","spm":30,"ppm":null,"vatios":null,
+  "series":[{"metros":500,"tiempo":"1:46.2","parcial":"1:46.2","spm":31,"ppm":null,"vatios":null}]}]}
+
+Reglas:
+- "medio": "ergo" si es un ergómetro, "agua" si es un medidor de bote.
+- Si las fotos son del mismo entrenamiento (resumen + intervalos), unilas en UNA sola sesión.
+- Tiempos como texto "m:ss.d" o "h:mm:ss". "parcial" es el promedio /500m, "spm" las paladas por minuto, "ppm" el pulso.
+- En "series" va un elemento por cada intervalo o parcial, en orden. En un PM5 la primera fila de la tabla es el total: NO la repitas como serie.
+- Si un dato no se ve, poné null. No inventes datos.`;
+  }
+  function descargar(f) {
+    (f.fotos || []).forEach((u, i) => setTimeout(() => { const a = document.createElement('a'); a.href = u; a.download = nombreArchivo(f, i); document.body.appendChild(a); a.click(); a.remove(); }, i * 400));
+  }
+  const copiar = (txt) => (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => true, () => false);
+  function otraIAModal(f, alLeer) {
+    const archivos = (f.fotos || []).map((u, i) => new File([aFile(u, i)], nombreArchivo(f, i), { type: 'image/jpeg' }));
+    const puedeCompartir = !!(navigator.canShare && navigator.canShare({ files: archivos }));
+    const prompt = promptIA(f);
+    U.modal({
+      titulo: 'Leer con otra IA', sub: esc(Logic.nombreDep(f.deportistaId)), ancho: 620,
+      html: `<ol class="small pasos-ia" style="padding-left:18px;margin-top:0">
+          <li><b>Copiá las instrucciones</b> y las fotos.<div class="row gap wrap mt-s"><button class="btn sm primary" data-copiar-prompt>Copiar instrucciones</button>${puedeCompartir ? `<button class="btn sm" data-compartir>${ICON.camera} Compartir fotos</button>` : ''}<button class="btn sm" data-bajar>${ICON.download} Descargar ${archivos.length > 1 ? 'fotos' : 'foto'}</button></div></li>
+          <li class="mt">Abrí una IA, pegá las instrucciones y adjuntá las fotos.<div class="row gap wrap mt-s"><a class="btn sm ghost" href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a class="btn sm ghost" href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a><a class="btn sm ghost" href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a></div></li>
+          <li class="mt">Copiá la respuesta de la IA y pegala acá:</li></ol>
+        <textarea class="input mono" rows="6" data-respuesta placeholder='{"sesiones":[ … ]}' style="width:100%;font-size:12px"></textarea>
+        <details class="mt-s"><summary class="xs muted">Ver las instrucciones</summary><pre class="xs muted" style="white-space:pre-wrap;margin:8px 0 0">${esc(prompt)}</pre></details>
+        <div class="xs" data-msg></div>
+        <div class="row gap end mt"><button class="btn ghost" data-close>Cancelar</button><button class="btn primary" data-cargar>Cargar datos</button></div>`,
+      onMount: (el, close) => {
+        $('[data-copiar-prompt]', el).onclick = async () => { const ok = await copiar(prompt); U.toast(ok ? 'Instrucciones copiadas: pegalas en la IA' : 'No se pudo copiar: abrí «Ver las instrucciones» y copialas a mano', ok ? 'ok' : 'error'); };
+        $('[data-bajar]', el).onclick = () => { descargar(f); U.toast(archivos.length > 1 ? 'Descargando las fotos' : 'Descargando la foto', 'ok'); };
+        const comp = $('[data-compartir]', el);
+        if (comp) comp.onclick = async () => { await copiar(prompt); try { await navigator.share({ files: archivos, text: prompt }); } catch (e) { /* canceló */ } };
+        $('[data-cargar]', el).onclick = () => {
+          const msg = $('[data-msg]', el);
+          try {
+            const ses = Gemini.desdeTexto($('[data-respuesta]', el).value);
+            if (!ses.length) throw new Error('la respuesta no trae series con metros o tiempo.');
+            close(); alLeer(ses[0]);
+          } catch (err) { msg.innerHTML = `<span class="red">${esc(err.message)}</span>`; }
+        };
+      },
+    });
+  }
+
   /* ---------------- Entrenador ---------------- */
   function avisoCoachHTML() {
     const n = todas().length;
@@ -91,7 +149,7 @@ const Fotos = (() => {
   function vistaCoach(main) {
     const l = todas();
     main.innerHTML = `<div class="page-head"><div><div class="eyebrow">Foto + IA</div><h1>Fotos para revisar</h1></div></div>
-      <p class="small muted" style="margin-top:0">Fotos que los deportistas subieron y la IA no pudo leer (sin conexión, la IA caída o muy lenta). Leelas con IA desde acá o cargá los datos a mano: al guardar, el trabajo queda anotado y la foto se borra.</p>
+      <p class="small muted" style="margin-top:0">Fotos que los deportistas subieron y la IA no pudo leer (sin conexión, la IA caída o muy lenta). Leelas con IA desde acá, pasalas a <b>otra IA</b> (ChatGPT, Gemini, Claude) con las instrucciones listas para pegar, o cargá los datos a mano: al guardar, el trabajo queda anotado y la foto se borra.</p>
       ${l.length ? `<div class="fotos-grid">${l.map((f) => {
         const e = f.entrenoId ? DB.get('entrenos', f.entrenoId) : null;
         return `<div class="card foto-card" data-foto-id="${f.id}">
@@ -100,7 +158,7 @@ const Fotos = (() => {
           <div class="small">${esc(e ? e.titulo : f.titulo || 'Sesión libre')}</div>
           <div class="xs muted">${esc(cuandoTxt(f))}${f.intentos > 1 ? ` · ${f.intentos} intentos` : ''}</div>
           ${f.motivo ? `<div class="xs muted mt-s">Motivo: ${esc(f.motivo)}</div>` : ''}
-          <div class="row gap wrap mt"><button class="btn sm primary" data-ia>${ICON.sparkle} Leer con IA</button><button class="btn sm" data-mano>${ICON.edit} Cargar a mano</button><span class="grow"></span><button class="icon-btn sm" data-borrar title="Borrar foto">${ICON.trash}</button></div>
+          <div class="row gap wrap mt"><button class="btn sm primary" data-ia>${ICON.sparkle} Leer con IA</button><button class="btn sm" data-otra-ia title="Copiar instrucciones y fotos para ChatGPT, Gemini o Claude">${ICON.sparkle} Otra IA</button><button class="btn sm" data-mano>${ICON.edit} Cargar a mano</button><span class="grow"></span><button class="icon-btn sm" data-borrar title="Borrar foto">${ICON.trash}</button></div>
           <div class="xs" data-estado></div>
         </div>`;
       }).join('')}</div>` : '<div class="empty">No hay fotos pendientes. 👌</div>'}`;
@@ -121,6 +179,10 @@ const Fotos = (() => {
       });
     };
     U.on(main, 'click', '[data-mano]', (ev, b) => { const f = de(b); if (f) abrirEditor(f); });
+    U.on(main, 'click', '[data-otra-ia]', (ev, b) => {
+      const f = de(b); if (!f) return;
+      otraIAModal(f, (s) => abrirEditor(f, { series: s.series, tipo: f.entrenoId ? f.tipo : s.medio, titulo: f.entrenoId ? f.titulo : s.descripcion || f.titulo, fecha: f.entrenoId ? f.fecha : s.fecha || f.fecha }));
+    });
     U.on(main, 'click', '[data-ia]', async (ev, b) => {
       const f = de(b);
       if (!f) return;
@@ -137,7 +199,7 @@ const Fotos = (() => {
           out.innerHTML = `<span class="red">La IA no está disponible.</span> <button class="link-btn xs" data-clave>Usar clave temporal</button> o cargalo a mano.`;
           const c = $('[data-clave]', out);
           if (c) c.onclick = async () => { if (await Gemini.pedirClave()) b.click(); };
-        } else out.innerHTML = `<span class="red">No se pudo leer: ${esc(err.message)}</span> Probá de nuevo o cargalo a mano.`;
+        } else out.innerHTML = `<span class="red">No se pudo leer: ${esc(err.message)}</span> Probá de nuevo, usá <b>Otra IA</b> o cargalo a mano.`;
       }
       b.disabled = false;
     });

@@ -248,5 +248,16 @@ Reglas:
     };
   }
 
-  return { analizar, estado, pedirClave, tieneClave: () => !!claveLocal(), MAX_FOTOS };
+  // Lee la respuesta pegada desde otra IA (ChatGPT, Gemini, Claude…): busca el JSON y lo normaliza
+  function desdeTexto(texto) {
+    const t = String(texto || '').replace(/```(?:json)?/gi, '');
+    const i0 = t.indexOf('{'), i1 = t.lastIndexOf('}');
+    if (i0 === -1 || i1 <= i0) throw new Error('no encontré los datos en lo que pegaste. Copiá la respuesta completa de la IA.');
+    let obj;
+    try { obj = JSON.parse(t.slice(i0, i1 + 1)); } catch (e) { throw new Error('la respuesta no tiene el formato pedido. Pedile a la IA que responda solo con el JSON.'); }
+    const lista = Array.isArray(obj.sesiones) ? obj.sesiones : obj.series ? [obj] : [];
+    return lista.map(normalizar).filter((s) => s.series.length);
+  }
+
+  return { analizar, desdeTexto, estado, pedirClave, tieneClave: () => !!claveLocal(), MAX_FOTOS };
 })();
