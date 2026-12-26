@@ -331,6 +331,7 @@
 
   V.club = (host) => {
     const main = vista(host);
+    const ia = Gemini.proveedor();
     const eqs = Logic.equipos();
     main.innerHTML = `<div class="page-head"><div><div class="eyebrow">Ajustes</div><h1>Club</h1></div></div>
       <div class="grid2">
@@ -338,10 +339,14 @@
           <form data-f="club"><div class="field"><label>Nombre</label><input name="nombre" value="${esc(DB.club.nombre || '')}"></div>
           <div class="field"><label>Código para unirse</label><div class="row gap"><input class="input mono" readonly value="${esc(DB.club.codigo || '')}" style="font-size:18px;letter-spacing:.2em;color:var(--green)"><button type="button" class="btn" data-copiar>Copiar</button></div><div class="hint">Deportistas y entrenadores lo usan al registrarse. Después los aprobás en Solicitudes.</div></div>
           <button class="btn primary">Guardar</button></form></div>
-        <div class="card"><div class="row gap-s mb"><span class="green">${ICON.sparkle}</span><span class="eyebrow">Inteligencia artificial · Gemini</span></div>
-          <p class="small muted" style="margin-top:0">Los deportistas cargan entrenamientos <b>sacándole una foto</b> a la pantalla del ergómetro o del cuenta remadas. La clave de Gemini se guarda en Supabase como secreto (<span class="mono">GEMINI_API_KEY</span>): ningún usuario la puede ver, ni siquiera desde la app. Cómo configurarla: README → <i>Foto + IA</i>.</p>
-          <div class="row gap wrap"><button type="button" class="btn" data-ia-probar>Comprobar</button><button type="button" class="btn ghost" data-ia-clave>${Gemini.tieneClave() ? 'Cambiar clave temporal' : 'Usar clave temporal'}</button><span data-ia-estado class="small muted">Tocá Comprobar para ver si está lista.</span></div>
-          <div class="xs muted mt-s">¿Todavía no podés entrar a Supabase? Con <b>clave temporal</b> pegás una clave de Gemini que queda guardada solo en este dispositivo. Cada deportista que quiera usar fotos antes de que esté la función la carga en su celular la primera vez.</div></div>
+        <div class="card"><div class="row gap-s mb"><span class="green">${ICON.sparkle}</span><span class="eyebrow">Inteligencia artificial · ${ia === 'claude' ? 'Claude Haiku' : 'Gemini'}</span></div>
+          <p class="small muted" style="margin-top:0">Los deportistas cargan entrenamientos <b>sacándole una foto</b> a la pantalla del ergómetro o del cuenta remadas. Elegí qué IA las lee:</p>
+          <div class="pills mb"><button type="button" class="pill ${ia === 'gemini' ? 'on solid' : ''}" data-ia-prov="gemini">Gemini · gratis</button><button type="button" class="pill ${ia === 'claude' ? 'on solid' : ''}" data-ia-prov="claude">Claude Haiku · pago</button></div>
+          ${ia === 'claude'
+            ? `<p class="small muted" style="margin-top:0">Usa <b>Claude Haiku 5.5</b>, el modelo más barato de Claude: alrededor de <b>US$ 0,0004 por foto</b> (unas 2.500 fotos por dólar). Se paga aparte de claude.ai, con crédito cargado en la Claude Console. La clave va en Supabase como secreto (<span class="mono">ANTHROPIC_API_KEY</span>), nadie la ve. Si la función no está lista, la app usa Gemini. Cómo instalarla: README → <i>Foto + IA con Claude</i>.</p>`
+            : `<p class="small muted" style="margin-top:0">La clave de Gemini se guarda en Supabase como secreto (<span class="mono">GEMINI_API_KEY</span>): ningún usuario la puede ver, ni siquiera desde la app. Cómo configurarla: README → <i>Foto + IA</i>.</p>`}
+          <div class="row gap wrap"><button type="button" class="btn" data-ia-probar>Comprobar</button>${ia === 'gemini' ? `<button type="button" class="btn ghost" data-ia-clave>${Gemini.tieneClave() ? 'Cambiar clave temporal' : 'Usar clave temporal'}</button>` : ''}<span data-ia-estado class="small muted">Tocá Comprobar para ver si está lista.</span></div>
+          ${ia === 'gemini' ? '<div class="xs muted mt-s">¿Todavía no podés entrar a Supabase? Con <b>clave temporal</b> pegás una clave de Gemini que queda guardada solo en este dispositivo. Cada deportista que quiera usar fotos antes de que esté la función la carga en su celular la primera vez.</div>' : ''}</div>
       </div>
       <div class="card mt"><div class="eyebrow mb">Zonas de entrenamiento · paladas por minuto</div>
         <p class="small muted" style="margin-top:0">La zona de cada trabajo (Z1 a Z6) la elegís vos <b>al programar el entreno</b> o en la plantilla. Si un trabajo no tiene zona elegida (por ejemplo, una sesión libre), la app la detecta sola con estos rangos de paladas (spm), el título ("a 20", "UT1", "Z3") o la distancia. Cambiar los rangos no toca las zonas que elegiste a mano.</p>
@@ -376,10 +381,15 @@
       const r = await Gemini.estado();
       b.disabled = false;
       out.innerHTML = r.ok
-        ? (r.configurada ? (r.temporal ? '<span class="tag amber">Lista con clave temporal</span> <span class="xs muted">Solo en este dispositivo.</span>' : '<span class="tag green">Lista</span>') : '<span class="tag amber">Falta la clave</span> <span class="xs muted">Cargá el secreto GEMINI_API_KEY en Supabase.</span>')
-        : `<span class="tag amber">No disponible</span> <span class="xs muted">${esc(r.motivo)}${r.sinFuncion ? ' Mientras tanto podés usar una clave temporal.' : ''}</span>`;
+        ? (r.configurada ? (r.temporal ? '<span class="tag amber">Lista con clave temporal</span> <span class="xs muted">Solo en este dispositivo.</span>' : '<span class="tag green">Lista</span>') : `<span class="tag amber">Falta la clave</span> <span class="xs muted">Cargá el secreto ${ia === 'claude' ? 'ANTHROPIC_API_KEY' : 'GEMINI_API_KEY'} en Supabase.${ia === 'claude' ? ' Mientras tanto se usa Gemini.' : ''}</span>`)
+        : `<span class="tag amber">No disponible</span> <span class="xs muted">${esc(r.motivo)}${r.sinFuncion ? (ia === 'claude' ? ' Mientras tanto se usa Gemini.' : ' Mientras tanto podés usar una clave temporal.') : ''}</span>`;
     };
-    $('[data-ia-clave]', main).onclick = async () => { const ok = await Gemini.pedirClave(); Coach.rerender(); if (ok) setTimeout(() => { const b = document.querySelector('[data-ia-probar]'); if (b) b.click(); }, 50); };
+    U.on(main, 'click', '[data-ia-prov]', (e, b) => {
+      DB.put('ajustes', { ...(DB.get('ajustes', 'ia') || {}), id: 'ia', proveedor: b.dataset.iaProv });
+      U.toast(b.dataset.iaProv === 'claude' ? 'Las fotos se leen con Claude Haiku' : 'Las fotos se leen con Gemini', 'ok');
+      Coach.rerender(); setTimeout(() => { const x = document.querySelector('[data-ia-probar]'); if (x) x.click(); }, 50);
+    });
+    if ($('[data-ia-clave]', main)) $('[data-ia-clave]', main).onclick = async () => { const ok = await Gemini.pedirClave(); Coach.rerender(); if (ok) setTimeout(() => { const b = document.querySelector('[data-ia-probar]'); if (b) b.click(); }, 50); };
     $('[data-f=zonas]', main).onsubmit = (e) => {
       e.preventDefault();
       const f = U.formData(e.target);

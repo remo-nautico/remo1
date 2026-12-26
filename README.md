@@ -47,6 +47,17 @@ La clave de Gemini **no** está en la app ni en la base: la guarda Supabase como
 
 Los modelos que se prueban (y en qué orden) están en `js/config.js`.
 
+## Foto + IA con Claude (opcional, pago)
+
+En vez de Gemini, las fotos se pueden leer con **Claude Haiku 5.5**, el modelo más barato de Claude. Cuesta alrededor de **US$ 0,0004 por foto** (US$ 0,10 por millón de tokens de entrada y US$ 0,50 por millón de salida), unas 2.500 fotos por dólar. **No** entra en la suscripción de claude.ai: se paga aparte, con crédito cargado por adelantado.
+
+1. Entrá a la Claude Console (<https://platform.claude.com>), cargá crédito en **Billing** (con unos pocos dólares alcanza para miles de fotos) y creá una clave en **API Keys**.
+2. En Supabase → **Edge Functions** → **Secrets**, agregá `ANTHROPIC_API_KEY` con la clave.
+3. En Supabase → **Edge Functions** → **Deploy a new function** → **Via Editor**: nombre `claude`, pegá el contenido de `supabase/functions/claude/index.ts` y tocá **Deploy**. Desactivá **Verify JWT** (la función ya comprueba la sesión y que sea miembro del club).
+4. En la app, como entrenador: **Club → Inteligencia artificial → Claude Haiku · pago → Comprobar**. Tiene que decir *Lista*.
+
+La clave nunca llega al navegador, y las instrucciones para leer la pantalla están dentro de la función, así que solo sirve para leer fotos. Si la función `claude` no está instalada o le falta la clave, la app sigue usando Gemini sola. Para volver a Gemini, tocá **Gemini · gratis** en Club.
+
 ## Sin señal y caché en el celular
 
 La app guarda los datos del club en el celular (IndexedDB). Al abrir muestra lo guardado al instante y baja de Supabase solo lo que cambió. Sin señal se puede seguir usando: lo que se anota queda en una cola ("Sin conexión · N cambios por subir") y se sube solo cuando vuelve la conexión. Al cerrar sesión se borra la copia del celular.

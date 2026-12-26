@@ -1,10 +1,13 @@
 /* ============================================================
-   REMO · Lectura de fotos con Google Gemini
+   REMO · Lectura de fotos con IA (Google Gemini o Claude Haiku)
    ------------------------------------------------------------
    El deportista saca una foto a la pantalla del ergómetro (PM5
    de Concept2, RP3, etc.) o del cuenta remadas del bote (NK
    SpeedCoach, CoxBox, relojes) y Gemini devuelve los datos en
    JSON. La app los muestra para revisar antes de guardar.
+   El entrenador elige en Club qué IA usar: Gemini (gratis) o
+   Claude Haiku 5.5 (pago, muy barato). Si Claude no está lista,
+   se usa Gemini.
    ============================================================ */
 const Gemini = (() => {
   const CFG = window.REMO_CONFIG || {};
@@ -69,6 +72,47 @@ Reglas:
   const guardarClave = (k) => { try { k ? localStorage.setItem(CLAVE_LS, k.trim()) : localStorage.removeItem(CLAVE_LS); } catch (e) { /* nada */ } };
   let directo = false; // ya se vio que la función no existe en esta sesión
 
+  // ---- Claude Haiku (función "claude" de Supabase) ----
+  const URL_CLAUDE = `${(CFG.SUPABASE_URL || '').replace(/\/$/, '')}/functions/v1/claude`;
+  const proveedor = () => ((typeof DB !== 'undefined' && DB.get('ajustes', 'ia')) || {}).proveedor === 'claude' ? 'claude' : 'gemini';
+  async function llamarClaude(payload) {
+    const token = await DB.token();
+    if (!token) throw new Error('Tu sesión venció: volvé a entrar.');
+    return fetch(URL_CLAUDE, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, apikey: CFG.SUPABASE_KEY },
+      body: JSON.stringify(payload),
+    });
+  }
+  async function estadoClaude() {
+    try {
+      const res = await llamarClaude({ ping: true });
+      if (res.status === 404) return { ok: false, sinFuncion: true, motivo: 'Falta instalar la función "claude" en Supabase (ver README → Foto + IA con Claude).' };
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) return { ok: false, motivo: j.error?.message || `La función respondió ${res.status}.` };
+      return { ok: true, configurada: !!j.configurada };
+    } catch (e) { return { ok: false, motivo: e.message || 'No se pudo conectar con Supabase.' }; }
+  }
+  // Devuelve las sesiones, o null si Claude no está instalada/configurada (entonces se usa Gemini)
+  async function analizarClaude(fotos, onEstado) {
+    const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+    for (let intento = 1; intento <= 2; intento++) {
+      onEstado(intento === 1 ? 'Leyendo la pantalla con Claude…' : 'Reintentando con Claude…');
+      let res;
+      try { res = await llamarClaude({ fotos: fotos.map((f) => ({ mime: f.mime, data: f.data })) }); } catch (e) {
+        if (intento < 2) { await esperar(ESPERA_MS); continue; }
+        throw new Error('no hay conexión con Claude.');
+      }
+      if (res.status === 404) return null;
+      const j = await res.json().catch(() => ({}));
+      if (res.ok) return Array.isArray(j.sesiones) ? j.sesiones : [];
+      if (j.error?.codigo === 'sin_clave') return null;
+      if ((res.status === 429 || res.status >= 500) && intento < 2 && !['clave', 'permiso', 'salida'].includes(j.error?.codigo)) { await esperar(ESPERA_MS * 2); continue; }
+      throw new Error(j.error?.message || `Claude respondió ${res.status}.`);
+    }
+    return null;
+  }
+
   function sinFuncion() { const e = new Error(SIN_FUNCION); e.sinFuncion = true; return e; }
 
   async function llamarDirecto(payload) {
@@ -132,7 +176,8 @@ Reglas:
   }
 
   // Para el entrenador: ¿la IA está lista? → { ok, configurada } o { ok: false, motivo }
-  async function estado() {
+  async function estado(cual = proveedor()) {
+    if (cual === 'claude') return estadoClaude();
     try {
       const res = await llamar({ ping: true });
       if (res.status === 404) return { ok: false, sinFuncion: true, motivo: SIN_FUNCION };
@@ -169,6 +214,11 @@ Reglas:
     files = [...files].slice(0, MAX_FOTOS);
     onEstado('Preparando fotos…');
     const fotos = await Promise.all(files.map(fotoABase64));
+    if (proveedor() === 'claude') {
+      const ses = await analizarClaude(fotos, onEstado);
+      if (ses) return { sesiones: ses.map(normalizar), fotos };
+      // Claude todavía no está instalada o le falta la clave: se sigue con Gemini
+    }
     const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
     const cuerpo = (modelo) => {
       const generationConfig = { responseMimeType: 'application/json', responseSchema: ESQUEMA };
@@ -248,5 +298,5 @@ Reglas:
     };
   }
 
-  return { analizar, estado, pedirClave, tieneClave: () => !!claveLocal(), MAX_FOTOS };
+  return { analizar, estado, pedirClave, tieneClave: () => !!claveLocal(), proveedor, MAX_FOTOS };
 })();
