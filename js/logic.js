@@ -6,7 +6,7 @@ const Logic = (() => {
     ergo: { nombre: 'Ergómetro', corto: 'ERGO', color: '#6af28f' },
     agua: { nombre: 'Agua', corto: 'AGUA', color: '#3dd6d0' },
     gimnasio: { nombre: 'Gimnasio', corto: 'GYM', color: '#b48cff' },
-    carrera: { nombre: 'Carrera', corto: 'CARRERA', color: '#ffb547' },
+    carrera: { nombre: 'Trote', corto: 'TROTE', color: '#ffb547' }, // la clave sigue siendo 'carrera' para no tocar lo guardado
     otro: { nombre: 'Otro', corto: 'OTRO', color: '#9aa4b2' },
   };
   const ANOTA = { m: 'metros', t: 'tiempo', '/500': 'parcial', spm: 'paladas', ppm: 'pulso' };
@@ -20,6 +20,13 @@ const Logic = (() => {
   const VIENTOS = { sin: 'Sin viento', favor: 'A favor', contra: 'En contra', costado: 'De costado' };
   const AGUAS = { plana: 'Agua plana', picada: 'Picada', movida: 'Muy movida' };
 
+  // Trote: el ritmo es por kilómetro (min/km); en el remo, por 500 m
+  const porKm = (tipo) => tipo === 'carrera';
+  const ritmoTipo = (tipo, metros, seg) => (!metros || !seg ? null : porKm(tipo) ? (seg / metros) * 1000 : U.parcialDe(metros, seg));
+  const etqRitmo = (tipo) => (porKm(tipo) ? '/km' : '/500');
+  // La IA (foto) y el modo en vivo son solo para remo
+  const conFoto = (tipo) => !porKm(tipo);
+
   // Completa un resultado a partir de sus series: totales, parcial medio, vatios, etc.
   // Arma los totales de un resultado a partir de sus series (se usa al guardar y al recalcular)
   function armarResultado(r) {
@@ -27,10 +34,11 @@ const Logic = (() => {
     let series = (r.series || []).map((s) => {
       let metros = s.metros != null && s.metros !== '' ? Number(s.metros) : null;
       let tiempo = s.tiempo != null && s.tiempo !== '' ? Number(s.tiempo) : null;
-      let parcial = metros && tiempo ? U.parcialDe(metros, tiempo) : (s.parcial ? Number(s.parcial) : null);
+      let parcial = metros && tiempo ? ritmoTipo(r.tipo, metros, tiempo) : (s.parcial ? Number(s.parcial) : null);
       // Completar lo que falta con el /500: metros + /500 → tiempo · tiempo + /500 → metros
-      if (parcial && metros && !tiempo) tiempo = +((parcial * metros) / 500).toFixed(1);
-      if (parcial && tiempo && !metros) metros = Math.round((tiempo * 500) / parcial);
+      const base = porKm(r.tipo) ? 1000 : 500;
+      if (parcial && metros && !tiempo) tiempo = +((parcial * metros) / base).toFixed(1);
+      if (parcial && tiempo && !metros) metros = Math.round((tiempo * base) / parcial);
       return {
         metros: metros || null, tiempo: tiempo || null, parcial: parcial ? +parcial.toFixed(1) : null,
         spm: s.spm ? Number(s.spm) : null, ppm: s.ppm ? Number(s.ppm) : null,
@@ -50,8 +58,8 @@ const Logic = (() => {
     const metros = series.length ? sumM || (r.metros ? Number(r.metros) : null) : (r.metros != null && r.metros !== '' ? Number(r.metros) : null);
     const tiempo = series.length ? sumT || (!sumM && r.tiempo ? Number(r.tiempo) : null) : (r.tiempo ? Number(r.tiempo) : null);
     let parcial = null;
-    if (conMT.length) parcial = U.parcialDe(conMT.reduce((a, s) => a + s.metros, 0), conMT.reduce((a, s) => a + s.tiempo, 0));
-    else if (metros && tiempo) parcial = U.parcialDe(metros, tiempo);
+    if (conMT.length) parcial = ritmoTipo(r.tipo, conMT.reduce((a, s) => a + s.metros, 0), conMT.reduce((a, s) => a + s.tiempo, 0));
+    else if (metros && tiempo) parcial = ritmoTipo(r.tipo, metros, tiempo);
     else { const ps = series.map((s) => s.parcial).filter(Boolean); parcial = ps.length ? U.promedio(ps) : (r.parcial ? Number(r.parcial) : null); }
     const spm = U.promedio(series.map((s) => s.spm)) ?? (r.spm ? Number(r.spm) : null);
     const ppm = U.promedio(series.map((s) => s.ppm)) ?? (r.ppm ? Number(r.ppm) : null);
@@ -122,7 +130,7 @@ const Logic = (() => {
     const lista = rs.filter((r) => !r.incompleto && (porParcial ? r.parcial : r.metros))
       .sort((a, b) => (porParcial ? a.parcial - b.parcial : b.metros - a.metros))
       .slice(0, n)
-      .map((r) => ({ d: DB.get('deportistas', r.deportistaId) || { id: r.deportistaId, nombre: '—' }, r, v: porParcial ? `${U.fmtTiempo(r.parcial)} /500` : `${U.fmtM(r.metros)}` }));
+      .map((r) => ({ d: DB.get('deportistas', r.deportistaId) || { id: r.deportistaId, nombre: '—' }, r, v: porParcial ? `${U.fmtTiempo(r.parcial)} ${etqRitmo(r.tipo)}` : `${U.fmtM(r.metros)}` }));
     return { lista, porParcial, total: rs.length };
   }
   // Cuántos del club anotaron el trabajo de un entreno
@@ -442,7 +450,7 @@ const Logic = (() => {
   function nombreDep(id) { const d = DB.get('deportistas', id); return d ? d.nombre : '—'; }
 
   return {
-    TIPOS, ANOTA, MODALIDADES, CLASES, PLAZAS, NOMBRE_CLASE, VIENTOS, AGUAS, boteDe, claseDe, companerosDe, boteTxt, ultimoBote, anotadoPorTripulacion, conTimonel, esShell, METRICAS,
+    TIPOS, porKm, ritmoTipo, etqRitmo, conFoto, ANOTA, MODALIDADES, CLASES, PLAZAS, NOMBRE_CLASE, VIENTOS, AGUAS, boteDe, claseDe, companerosDe, boteTxt, ultimoBote, anotadoPorTripulacion, conTimonel, esShell, METRICAS,
     armarResultado, recalcularTodos, conCategoriaManual, equipo, equipos, equiposDe, enEquipo, nombresEquipos, conEquipos, equiposEntreno, entrenoDeEquipo, eqDeEntreno, deportistasDe, entrenosDia, entrenosRango, resultadoDe, resultadosDep,
     eventosOrden, eventosDe, topEntreno, anotaronEntreno, activo, activos, antiguos, MOTIVOS_AUS, idAusencia, ausenciaDe, txtAusencia, firma, quienAnoto, RANK_METRICAS, RANK_PERIODOS, tablaRanking, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, nombreBote, mejores, metrosMes, colorEquipo, nombreDep, CATEGORIAS, categoriaDe, categoriaAuto, esPieza2000, infoCategoria, es2000, tiempo2000, ZONAS_DEF, ZONAS, normZona, zonasConfig, zonaPorRitmo, rangoTxt,
   };

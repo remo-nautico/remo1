@@ -18,7 +18,7 @@ const Athlete = (() => {
           <a href="#/semana" data-tab="semana">${ICON.cal}<span>Semana</span></a>
           <a href="#/datos" data-tab="datos">${ICON.chart}<span>Mis datos</span></a>
           <a href="#/ergo" data-tab="ergo" class="center"><span class="ic">${ICON.plus}</span><span>Anotar</span></a>
-          <a href="#/tabla" data-tab="tabla">${ICON.users}<span>Tabla</span></a>
+          <a href="#/pesas" data-tab="pesas">${ICON.pesa}<span>Pesas</span></a>
           <a href="#/perfil" data-tab="perfil">${ICON.user}<span>Perfil</span></a>
         </nav></div>`;
     }
@@ -28,11 +28,11 @@ const Athlete = (() => {
 
   function render(root, path) {
     const [v, a] = path.replace(/^#\//, '').split('/');
-    const tab = ['semana', 'datos', 'ergo', 'tabla', 'perfil'].includes(v) ? v : 'semana';
-    const host = montar(root, tab);
+    const tab = ['semana', 'datos', 'ergo', 'tabla', 'pesas', 'perfil'].includes(v) ? v : 'semana';
+    // La tabla ya no tiene pestaña propia: se abre desde Mis datos
+    const host = montar(root, tab === 'tabla' ? 'datos' : tab);
     window.scrollTo(0, 0);
-    const me = yo();
-    ({ semana: vSemana, datos: vDatos, ergo: vErgo, tabla: vTabla, perfil: vPerfil })[tab](host, a);
+    ({ semana: vSemana, datos: vDatos, ergo: vErgo, tabla: vTabla, pesas: vPesas, perfil: vPerfil })[tab](host, a);
   }
 
   /* ---------------- Semana ---------------- */
@@ -69,7 +69,7 @@ const Athlete = (() => {
           ${e.bloques && (e.bloques.length > 1 || (e.bloques[0] && e.bloques[0].reps > 1)) && U.descBloques(e.bloques) !== e.titulo ? `<div class="small mt-s">${esc(U.descBloques(e.bloques))}</div>` : ''}
           ${e.notas ? `<div class="small muted mt-s">${esc(e.notas)}</div>` : ''}
           <div class="xs cyan mt-s">Tocá para ver el entreno completo ›</div>
-          ${res ? `<div class="row gap mt" style="border-top:1px solid var(--line);padding-top:10px"><span class="green">${ICON.check}</span><span class="small grow">Anotado · <b class="mono">${U.fmtTiempo(res.parcial)}</b> /500</span><span class="small green" data-go="#/ergo/${e.id}">Ver ›</span></div>`
+          ${res ? `<div class="row gap mt" style="border-top:1px solid var(--line);padding-top:10px"><span class="green">${ICON.check}</span><span class="small grow">Anotado · <b class="mono">${U.fmtTiempo(res.parcial)}</b> ${Logic.etqRitmo(res.tipo)}</span><span class="small green" data-go="#/ergo/${e.id}">Ver ›</span></div>`
           : aus ? `<div class="row gap mt" style="border-top:1px solid var(--line);padding-top:10px"><span class="amber">${ICON.x}</span><span class="small grow">${e.fecha < hoy ? 'No fuiste' : e.fecha === hoy ? 'Hoy no vas' : 'Avisaste que no vas'}${Logic.txtAusencia(aus) ? ` · <span class="muted">${esc(Logic.txtAusencia(aus))}</span>` : ''}</span><button class="link small cyan" data-no-fui="${e.id}">Cambiar</button></div>`
           : `${e.anota && e.anota.length && e.fecha <= hoy ? `<button class="btn primary block upper mt" data-go="#/ergo/${e.id}">${ICON.plus} Anotar resultados</button>` : e.anota && e.anota.length ? '<div class="xs muted mt-s">Ese día vas a anotar tus datos acá.</div>' : ''}
             <button class="link-btn xs mt-s" data-no-fui="${e.id}">${e.fecha < hoy ? 'No fui a este entreno' : 'Aviso que no voy'}</button>`}
@@ -132,7 +132,7 @@ const Athlete = (() => {
       ${e.tipo === 'agua' ? seccion('Botes', `${mb ? `<div class="card tight mb-s" style="background:rgba(61,214,208,.08);border-color:rgba(61,214,208,.35)"><div class="small">${ICON.boat} Vas en <b>${esc(mb.barco.nombre)}</b> <span class="xs muted">${esc(mb.barco.clase)}${mb.sinBote ? ' · bote a confirmar' : ''}</span> · <b>${esc(mb.asiento)}</b></div></div>` : '<div class="small muted mb-s">Todavía no te asignaron bote.</div>'}
         ${botes.length ? `<div class="grid2" style="gap:8px">${botes.map((x) => `<div class="card tight"><b class="small">${esc(x.barco ? x.barco.nombre : x.nombre)} <span class="xs muted">${esc(x.clase)}</span></b><div class="xs mt-s">${x.asientos.map((d, i) => `<div><span class="muted">${Logic.nombreAsiento(x.clase, i)}:</span> ${d ? `<span class="${d === me.id ? 'cyan' : ''}">${esc(Logic.nombreDep(d))}${d === me.id ? ' (vos)' : ''}</span>` : '<span class="dim">vacío</span>'}</div>`).join('')}</div></div>`).join('')}</div>` : ''}`) : ''}
       ${!res && Logic.ausenciaDe(e.id, me.id) ? seccion('Asistencia', `<div class="card tight small"><span class="amber">${ICON.x}</span> ${e.fecha < hoy ? 'No fuiste' : 'Avisaste que no vas'}${Logic.txtAusencia(Logic.ausenciaDe(e.id, me.id)) ? ' · ' + esc(Logic.txtAusencia(Logic.ausenciaDe(e.id, me.id))) : ''}</div>`) : ''}
-      ${res ? seccion('Tu resultado', `<div class="card tight row gap wrap"><span class="green">${ICON.check}</span>${res.metros ? `<span class="small"><b class="mono">${U.fmtM(res.metros)}</b></span>` : ''}${res.tiempo ? `<span class="small"><b class="mono">${esc(U.fmtDuracion(res.tiempo))}</b></span>` : ''}${res.parcial ? `<span class="small"><b class="mono">${U.fmtTiempo(res.parcial)}</b> /500</span>` : ''}</div>`) : ''}
+      ${res ? seccion('Tu resultado', `<div class="card tight row gap wrap"><span class="green">${ICON.check}</span>${res.metros ? `<span class="small"><b class="mono">${U.fmtM(res.metros)}</b></span>` : ''}${res.tiempo ? `<span class="small"><b class="mono">${esc(U.fmtDuracion(res.tiempo))}</b></span>` : ''}${res.parcial ? `<span class="small"><b class="mono">${U.fmtTiempo(res.parcial)}</b> ${Logic.etqRitmo(res.tipo)}</span>` : ''}</div>`) : ''}
       <div class="row gap end mt">
         ${res ? '' : `<button type="button" class="btn ghost" data-no-fui>${Logic.ausenciaDe(e.id, me.id) ? 'Cambiar asistencia' : e.fecha < hoy ? 'No fui' : 'No voy'}</button>`}
         <span class="grow"></span>
@@ -183,7 +183,7 @@ const Athlete = (() => {
     const mesAct = hoy.slice(0, 7);
     const metrosMes = delMedio.filter((r) => r.fecha.startsWith(mesAct)).reduce((a, r) => a + (r.metros || 0), 0);
     main.innerHTML = `
-      <div class="eyebrow">${esc(me.nombre)} · ${esc(Logic.nombresEquipos(me))}</div><h1>Mis datos</h1>
+      <div class="row between gap"><div style="min-width:0"><div class="eyebrow ellipsis">${esc(me.nombre)} · ${esc(Logic.nombresEquipos(me))}</div><h1>Mis datos</h1></div><a href="#/tabla" class="btn sm" data-ir-tabla>${ICON.users} Tabla del equipo</a></div>
       <div class="mb">${Registro.toggleMedio(todos, st.ses)}</div>
       <div class="grid3 mb">
         ${st.ses.medio === 'ergo' ? `<div class="kpi g"><div class="lbl" style="font-size:9.5px">2000 m</div><div class="v">${m.mejor2000 ? U.fmtTiempo(m.mejor2000) : '—'}</div><div class="s">${m.mejor2000Res ? U.fechaCorta(m.mejor2000Res.fecha) : 'sin test'}</div></div>
@@ -264,11 +264,11 @@ const Athlete = (() => {
           <h2 class="mt-s">${esc(principal.titulo)}</h2>
           <div class="small muted">${esc(U.descBloques(principal.bloques))}</div>
           <div class="anotar-modos mt">
-            <button class="modo primary" data-p-foto>${ICON.camera}<b>Foto</b><small>La IA lee la pantalla</small></button>
+            ${Logic.conFoto(principal.tipo) ? `<button class="modo primary" data-p-foto>${ICON.camera}<b>Foto</b><small>La IA lee la pantalla</small></button>` : ''}
             ${principal.tipo === 'ergo' ? `<button class="modo vivo" data-p-vivo>${ICON.bt || '📶'}<b>En vivo</b><small>Conectado al PM5</small></button>` : ''}
-            <button class="modo" data-p-mano>${ICON.edit}<b>A mano</b><small>Serie por serie</small></button>
+            <button class="modo ${Logic.conFoto(principal.tipo) ? '' : 'primary'}" data-p-mano>${ICON.edit}<b>${Logic.porKm(principal.tipo) ? 'Anotar el trote' : 'A mano'}</b><small>${Logic.porKm(principal.tipo) ? 'Tiempo de cada tramo' : 'Serie por serie'}</small></button>
           </div>
-          <div class="row between gap wrap mt-s"><button class="link-btn xs" data-p-galeria>${ICON.image} Elegir una foto de la galería</button><button class="link-btn xs" data-p-nofui>${ICON.x} No fui a este entreno</button></div>
+          <div class="row between gap wrap mt-s">${Logic.conFoto(principal.tipo) ? `<button class="link-btn xs" data-p-galeria>${ICON.image} Elegir una foto de la galería</button>` : '<span></span>'}<button class="link-btn xs" data-p-nofui>${ICON.x} No fui a este entreno</button></div>
         </div>`
       : `<div class="photo-zone mt">
           <div class="ic">${ICON.camera}</div>
@@ -283,10 +283,11 @@ const Athlete = (() => {
       ${Fotos.listaDepHTML(me.id)}
       <div class="eyebrow mt-l mb-s">Otro trabajo</div>
       <div class="card flush list">
+        ${item('data-libre', ICON.plus, 'Remo fuera del plan', 'Ergómetro o agua: con foto o a mano')}
+        ${item('data-trote', `<span class="amber">${ICON.clock}</span>`, 'Trote', 'Anotás el tiempo de cada kilómetro')}
+        ${item('data-ir-pesas', `<span style="color:#b48cff">${ICON.pesa}</span>`, 'Pesas', 'Subí o bajá el peso de cada máquina')}
         ${item('data-vivo', `<span class="cyan">${ICON.bt || '📶'}</span>`, 'Conectar al ergómetro', 'Datos en vivo por Bluetooth (PM5)')}
-        ${principal ? item('data-foto="camara"', ICON.camera, 'Foto de otro trabajo', 'Que no está en el plan') : ''}
-        ${item('data-libre', ICON.plus, 'Sesión libre a mano', 'Cargás vos las series')}
-        ${recientes.map((r) => item(`data-repetir="${r.id}"`, ICON.clock, `Repetir: ${esc(r.titulo || 'Trabajo')}`, `${esc(U.cuando(r.fecha))} · ${r.series.length} serie${r.series.length > 1 ? 's' : ''}`)).join('')}
+        ${recientes.slice(0, 2).map((r) => item(`data-repetir="${r.id}"`, ICON.clock, `Repetir: ${esc(r.titulo || 'Trabajo')}`, `${esc(U.cuando(r.fecha))} · ${r.series.length} serie${r.series.length > 1 ? 's' : ''}`)).join('')}
       </div>
       <input type="file" accept="image/*" capture="environment" data-in="camara" hidden>
       <input type="file" accept="image/*" multiple data-in="galeria" hidden>`;
@@ -316,6 +317,8 @@ const Athlete = (() => {
       DB.del('fotos', b.closest('[data-foto-id]').dataset.fotoId); vElegir(host);
     });
     U.on(main, 'click', '[data-libre]', () => { flow = nuevoFlow(null, { paso: 'libre' }); pintarFlow(host); });
+    U.on(main, 'click', '[data-trote]', () => { flow = nuevoFlow(null, { paso: 'libre', tipo: 'carrera', anota: ['m', 't', 'ppm'] }); pintarFlow(host); });
+    U.on(main, 'click', '[data-ir-pesas]', () => { location.hash = '#/pesas'; });
     U.on(main, 'click', '[data-repetir]', (e, b) => {
       const r = DB.get('resultados', b.dataset.repetir);
       if (!r) return;
@@ -419,23 +422,33 @@ const Athlete = (() => {
     }
 
     if (f.paso === 'libre') {
-      main.innerHTML = cabFlow('Sesión libre', 'Nueva sesión') + `
+      main.innerHTML = cabFlow(Logic.porKm(f.tipo) ? 'Trote' : 'Sesión libre', 'Nueva sesión') + `
         <form class="mt">
           <div class="field"><label>Fecha</label><input type="date" name="fecha" value="${f.fecha}"></div>
           <div class="field"><label>Tipo</label><select name="tipo">${Object.entries(Logic.TIPOS).filter(([k]) => k !== 'gimnasio').map(([k, t]) => `<option value="${k}" ${f.tipo === k ? 'selected' : ''}>${t.nombre}</option>`).join('')}</select></div>
-          <div class="row gap"><div class="field" style="width:80px"><label>Series</label><input name="reps" inputmode="numeric" value="1"></div><div class="field grow"><label>De</label><input name="valor" inputmode="decimal" value="2000"></div>
-          <div class="field" style="width:110px"><label>&nbsp;</label><select name="u"><option value="dist">metros</option><option value="tiempo">minutos</option></select></div></div>
-          <div class="photo-zone mb" style="padding:14px"><div class="small">¿Tenés foto de la pantalla?</div><div class="row gap mt-s" style="justify-content:center"><button type="button" class="btn sm primary" data-foto="camara">${ICON.camera} Cámara</button><button type="button" class="btn sm" data-foto="galeria">${ICON.image} Galería</button></div></div>
+          <div class="row gap"><div class="field" style="width:80px"><label>Series</label><input name="reps" inputmode="numeric" value="${Logic.porKm(f.tipo) ? 5 : 1}"></div><div class="field grow"><label>De</label><input name="valor" inputmode="decimal" value="${Logic.porKm(f.tipo) ? 1 : 2000}"></div>
+          <div class="field" style="width:110px"><label>&nbsp;</label><select name="u"><option value="dist">metros</option><option value="km" ${Logic.porKm(f.tipo) ? 'selected' : ''}>km</option><option value="tiempo">minutos</option></select></div></div>
+          <div class="xs muted mb" data-trote-hint ${Logic.porKm(f.tipo) ? '' : 'hidden'}>Trote: anotás el tiempo de cada tramo y la app saca tu ritmo por kilómetro. Por ejemplo, 5 series de 1 km.</div>
+          <div class="photo-zone mb" data-zona-foto style="padding:14px" ${Logic.conFoto(f.tipo) ? '' : 'hidden'}><div class="small">¿Tenés foto de la pantalla?</div><div class="row gap mt-s" style="justify-content:center"><button type="button" class="btn sm primary" data-foto="camara">${ICON.camera} Cámara</button><button type="button" class="btn sm" data-foto="galeria">${ICON.image} Galería</button></div></div>
           <button class="btn primary block lg upper">Anotar a mano ›</button>
         </form>
         <input type="file" accept="image/*" capture="environment" data-in="camara" hidden><input type="file" accept="image/*" multiple data-in="galeria" hidden>`;
       bindCab(main, host);
       bindFotos(main, host);
+      const selT = $('[name=tipo]', main);
+      selT.onchange = () => {
+        const trote = Logic.porKm(selT.value);
+        $('[data-zona-foto]', main).hidden = !Logic.conFoto(selT.value);
+        $('[data-trote-hint]', main).hidden = !trote;
+        if (trote) { $('[name=u]', main).value = 'km'; $('[name=valor]', main).value = '1'; $('[name=reps]', main).value = '5'; }
+      };
       $('form', main).onsubmit = (e) => {
         e.preventDefault();
         const d = U.formData(e.target);
         const reps = Math.max(1, Math.min(30, Number(d.reps) || 1));
-        const valor = d.u === 'tiempo' ? Math.round(Number(String(d.valor).replace(',', '.')) * 60) : Number(d.valor);
+        const num = Number(String(d.valor).replace(',', '.'));
+        const valor = d.u === 'tiempo' ? Math.round(num * 60) : d.u === 'km' ? Math.round(num * 1000) : num;
+        if (d.u === 'km') d.u = 'dist';
         if (!valor) { U.toast('Indicá la distancia o el tiempo.', 'error'); return; }
         const bloques = [{ reps, tipo: d.u, valor, descanso: 0 }];
         Object.assign(f, { fecha: d.fecha, tipo: d.tipo, titulo: U.descBloques(bloques), plan: U.seriesPlanas(bloques) });
@@ -446,6 +459,8 @@ const Athlete = (() => {
       return;
     }
 
+    // Trote: sin foto ni IA, se anota directo tramo por tramo
+    if (f.paso === 'modo' && !Logic.conFoto(f.tipo)) { f.paso = 'serie'; f.idx = 0; }
     if (f.paso === 'modo') {
       // ¿Ya lo anotó alguien de mi bote? Las series son las mismas para toda la tripulación
       const deTrip = f.tipo === 'agua' ? Logic.anotadoPorTripulacion(f.entrenoId, yo().id) : null;
@@ -458,7 +473,7 @@ const Athlete = (() => {
           <div class="small muted mt-s">Foto a la pantalla de resumen o de intervalos. Podés subir varias.</div>
           <div class="row gap mt" style="justify-content:center"><button class="btn primary" data-foto="camara">${ICON.camera} Cámara</button><button class="btn" data-foto="galeria">${ICON.image} Galería</button></div>
         </div>
-        <button class="btn block lg mt" data-vivo-ent style="border-color:rgba(61,214,208,.45);color:var(--cyan)">📶 Remar conectado al ergómetro</button>
+        ${f.tipo === 'ergo' ? '<button class="btn block lg mt" data-vivo-ent style="border-color:rgba(61,214,208,.45);color:var(--cyan)">📶 Remar conectado al ergómetro</button>' : ''}
         <button class="btn block lg mt-s" data-mano>${ICON.edit} Anotar serie por serie</button>
         <input type="file" accept="image/*" capture="environment" data-in="camara" hidden><input type="file" accept="image/*" multiple data-in="galeria" hidden>`;
       bindCab(main, host);
@@ -476,7 +491,7 @@ const Athlete = (() => {
         f.paso = 'revisar';
         pintarFlow(host);
       };
-      $('[data-vivo-ent]', main).onclick = () => { f.paso = 'vivo'; f.desde = 'modo'; pintarFlow(host); };
+      if ($('[data-vivo-ent]', main)) $('[data-vivo-ent]', main).onclick = () => { f.paso = 'vivo'; f.desde = 'modo'; pintarFlow(host); };
       return;
     }
 
@@ -517,23 +532,23 @@ const Athlete = (() => {
     if (f.paso === 'serie') {
       const plan = f.plan[f.idx] || { tipo: 'dist', valor: null };
       const s = f.series[f.idx] || (f.series[f.idx] = {});
-      const objetivo = plan.tipo === 'dist' ? `${plan.valor} m` : U.fmtDuracion(plan.valor);
+      const objetivo = plan.tipo === 'dist' ? (Logic.porKm(f.tipo) && plan.valor >= 1000 ? `${+(plan.valor / 1000).toFixed(2)} km` : `${plan.valor} m`) : U.fmtDuracion(plan.valor);
       const campo = (k, lbl, sub, val, ph, oblig) => `<div class="row-f" data-campo="${k}"><div><div class="lbl" style="color:var(--text)">${lbl} ${oblig ? '<span class="tag green" style="font-size:9px;padding:1px 5px">obligatorio</span>' : ''}</div><div class="xs muted">${sub}</div></div><input name="${k}" value="${val ?? ''}" placeholder="${ph}" inputmode="${k === 'tiempo' ? 'decimal' : 'numeric'}" autocomplete="off"></div>`;
       main.innerHTML = cabFlow('', `${f.titulo} · ${f.idx + 1}/${f.series.length}`) + `
         <div class="rep-card">
           <div class="row-f"><div><div class="eyebrow">Serie ${f.idx + 1}/${f.series.length} · ${objetivo}</div><div class="xs muted">${plan.descanso ? 'descanso ' + U.fmtDuracion(plan.descanso) : 'anotá lo que marca la pantalla'}</div></div></div>
           ${plan.tipo === 'dist' ? campo('tiempo', 'Tiempo', `en los ${plan.valor} m`, s.tiempo ? U.fmtTiempo(s.tiempo) : '', '0:00.0', true) : campo('metros', 'Metros', `en ${U.fmtDuracion(plan.valor)}`, s.metros, '0', true)}
-          ${pide('spm') ? campo('spm', 'Paladas por minuto', 'media de la serie', s.spm, '—', false) : ''}
+          ${pide('spm') && !Logic.porKm(f.tipo) ? campo('spm', 'Paladas por minuto', 'media de la serie', s.spm, '—', false) : ''}
           ${pide('ppm') ? campo('ppm', 'Pulso medio', 'al terminar', s.ppm, '—', false) : ''}
-          <div class="row-f"><div><div class="lbl">Parcial /500m <span class="tag" style="font-size:9px;padding:1px 5px">auto</span></div><div class="auto" data-parc>—</div></div>${f.tipo === 'agua' ? '' : `<div style="text-align:right"><div class="lbl">Vatios <span class="tag" style="font-size:9px;padding:1px 5px">auto</span></div><div class="auto" data-w>—</div></div>`}</div>
+          <div class="row-f"><div><div class="lbl">${Logic.porKm(f.tipo) ? 'Ritmo por km' : 'Parcial /500m'} <span class="tag" style="font-size:9px;padding:1px 5px">auto</span></div><div class="auto" data-parc>—</div></div>${f.tipo !== 'ergo' ? '' : `<div style="text-align:right"><div class="lbl">Vatios <span class="tag" style="font-size:9px;padding:1px 5px">auto</span></div><div class="auto" data-w>—</div></div>`}</div>
         </div>
         <div class="sticky-foot row gap"><button class="icon-btn" style="width:52px;height:52px" data-prev ${f.idx === 0 ? 'disabled' : ''}>${ICON.left}</button><button class="btn primary grow lg upper" data-next>${f.idx < f.series.length - 1 ? `Serie ${f.idx + 2} ›` : 'Siguiente ›'}</button></div>`;
       bindCab(main, host);
       const calc = () => {
         const t = plan.tipo === 'dist' ? U.parseTiempo($('[name=tiempo]', main).value) : plan.valor;
         const m = plan.tipo === 'dist' ? plan.valor : Number($('[name=metros]', main).value);
-        const p = m && t ? U.parcialDe(m, t) : null;
-        $('[data-parc]', main).textContent = p ? U.fmtTiempo(p) : '—';
+        const p = m && t ? Logic.ritmoTipo(f.tipo, m, t) : null;
+        $('[data-parc]', main).textContent = p ? U.fmtTiempo(p) + (Logic.porKm(f.tipo) ? ' /km' : '') : '—';
         if ($('[data-w]', main)) $('[data-w]', main).textContent = p ? U.vatiosDeParcial(p) + ' W' : '—';
         $$('.row-f[data-campo]', main).forEach((r) => r.classList.toggle('focus', r.contains(document.activeElement)));
       };
@@ -546,7 +561,7 @@ const Athlete = (() => {
       const guardar = () => {
         const g = (n) => { const el = $(`[name=${n}]`, main); return el ? el.value.trim() : ''; };
         if (plan.tipo === 'dist') { s.metros = plan.valor; s.tiempo = U.parseTiempo(g('tiempo')); } else { s.tiempo = plan.valor; s.metros = g('metros') ? Number(g('metros')) : null; }
-        if (pide('spm')) s.spm = g('spm') ? Number(g('spm')) : null;
+        if (pide('spm') && !Logic.porKm(f.tipo)) s.spm = g('spm') ? Number(g('spm')) : null;
         if (pide('ppm')) s.ppm = g('ppm') ? Number(g('ppm')) : null;
       };
       $('[data-prev]', main).onclick = () => { guardar(); f.idx--; pintarFlow(host); };
@@ -593,7 +608,7 @@ const Athlete = (() => {
       const res = Logic.armarResultado({ series: f.series, tipo: f.tipo, bote: f.bote, condiciones: f.condiciones, deportistaId: yo().id });
       main.innerHTML = cabFlow('Revisá y enviá', U.cuando(f.fecha).toUpperCase()) + `
         <div class="card hl"><div class="eyebrow">${esc(f.titulo || 'Sesión')}</div>
-          <div class="grid3 mt"><div><div class="lbl">Metros</div><div class="mono" style="font-size:20px;font-weight:700">${U.fmtMetros(res.metros)}</div></div><div><div class="lbl">/500 medio</div><div class="mono green" style="font-size:20px;font-weight:700">${U.fmtTiempo(res.parcial)}</div></div><div><div class="lbl">${f.tipo === 'agua' ? 'Spm' : 'Vatios'}</div><div class="mono" style="font-size:20px;font-weight:700">${(f.tipo === 'agua' ? res.spm : res.vatios) ?? '—'}</div></div></div></div>
+          <div class="grid3 mt"><div><div class="lbl">Metros</div><div class="mono" style="font-size:20px;font-weight:700">${U.fmtMetros(res.metros)}</div></div><div><div class="lbl">${Logic.porKm(f.tipo) ? 'Ritmo /km' : '/500 medio'}</div><div class="mono green" style="font-size:20px;font-weight:700">${U.fmtTiempo(res.parcial)}</div></div><div><div class="lbl">${f.tipo === 'agua' ? 'Spm' : f.tipo === 'ergo' ? 'Vatios' : 'Pulso'}</div><div class="mono" style="font-size:20px;font-weight:700">${(f.tipo === 'agua' ? res.spm : f.tipo === 'ergo' ? res.vatios : res.ppm) ?? '—'}</div></div></div></div>
         ${f.tipo === 'agua' ? `<div class="mt">${Registro.boteDetalle(res)}</div>` : ''}
         <div class="mt">${Registro.tablaSeries(res)}</div>
         <div class="small muted mt">${f.energia ? `Energía ${f.energia}/5 · ` : ''}${f.coste ? `Coste ${f.coste}/10` : ''}${f.comentario ? ` · “${esc(f.comentario)}”` : ''}</div>
@@ -874,6 +889,12 @@ const Athlete = (() => {
     });
   }
 
+  /* ---------------- Pesas ---------------- */
+  function vPesas(host) {
+    const main = vista(host);
+    Pesas.vistaDeportista(main, yo(), () => vPesas(host));
+  }
+
   /* ---------------- Tabla: comparar con los demás ---------------- */
   const medalla = (i) => ['🥇', '🥈', '🥉'][i] || String(i + 1);
   function vTabla(host) {
@@ -916,7 +937,7 @@ const Athlete = (() => {
         <div class="xs muted mb">Ordenado por parcial /500 promedio: cuanto más bajo, más rápido.</div>
         ${grupos.map((g) => `<div class="row between mt mb-s"><span class="eyebrow">${g.t}</span><span class="xs muted">${g.l.length}</span></div>${g.l.map((x, i) => fila(x, i, g.l)).join('')}`).join('')}`;
     }
-    main.innerHTML = `<div class="eyebrow">${esc(Logic.nombresEquipos(me))}</div><h1>Tabla</h1><div class="small muted mb">Parciales del último entreno</div>${cuerpo}`;
+    main.innerHTML = `<a href="#/datos" class="eyebrow">‹ Mis datos</a><h1>Tabla</h1><div class="small muted mb">Parciales del último entreno</div>${cuerpo}`;
   }
 
   /* ---------------- Perfil ---------------- */
@@ -956,6 +977,7 @@ const Athlete = (() => {
         ${Metas.instalarHTML()}
         ${Metas.notifHTML()}
         ${App.temaHTML()}
+        <div class="list-item click" data-novedades>${ICON.bell}<span class="grow">Novedades de la app</span><span class="dim">${ICON.right}</span></div>
         <div class="list-item click" data-tutorial>${ICON.sparkle}<span class="grow">Ver el tutorial de la app</span><span class="dim">${ICON.right}</span></div>
         ${Gemini.tieneClave() ? `<div class="list-item click" data-clave-ia>${ICON.sparkle}<span class="grow">Clave temporal de Gemini<div class="xs muted">Guardada solo en este celular</div></span><span class="dim">${ICON.right}</span></div>` : ''}
       </div>
@@ -974,6 +996,7 @@ const Athlete = (() => {
       U.toast('Guardado', 'ok');
     };
     U.on(main, 'click', '[data-tutorial]', () => Tutorial.abrir({ repetir: true }));
+    U.on(main, 'click', '[data-novedades]', () => Tutorial.novedades());
     U.on(main, 'click', '[data-clave-ia]', async () => { await Gemini.pedirClave(); vPerfil(host); });
     U.on(main, 'click', '[data-logout]', () => App.logout());
   }

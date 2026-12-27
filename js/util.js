@@ -267,6 +267,7 @@ const ICON = (() => {
     users: s('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.5 3-5.5 6.5-5.5s6 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M18 14.5c2 .6 3.3 2.4 3.5 5.5"/>'),
     user: s('<circle cx="12" cy="8" r="4"/><path d="M4 21c.6-4 3.8-6.5 8-6.5s7.4 2.5 8 6.5"/>'),
     chart: s('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),
+    pesa: s('<path d="M2 12h20"/><rect x="4" y="7" width="3" height="10" rx="1"/><rect x="17" y="7" width="3" height="10" rx="1"/><path d="M7 9v6M17 9v6"/>'),
     plus: s('<path d="M12 5v14M5 12h14"/>'),
     left: s('<path d="M15 5l-7 7 7 7"/>'),
     right: s('<path d="M9 5l7 7-7 7"/>'),
