@@ -12,12 +12,12 @@ const App = (() => {
     const path = location.hash || '';
     if (s.rol === 'entrenador') {
       document.body.classList.remove('ath');
-      if (!path || path === '#/' || !/^#\/(panel|calendario|plantillas|hangar|eventos|tecnico|solicitudes|club|calculadora|rankings|equipo|deportista|remeros|entrenamientos|agua|seguimiento|comparar|fotos)/.test(path)) { history.replaceState(null, '', '#/panel'); }
+      if (!path || path === '#/' || !/^#\/(panel|calendario|plantillas|hangar|eventos|tecnico|solicitudes|club|calculadora|rankings|equipo|deportista|remeros|entrenamientos|agua|seguimiento|comparar|fotos|pesas)/.test(path)) { history.replaceState(null, '', '#/panel'); }
       Coach.render(root(), location.hash);
       Tutorial.quizas();
     } else {
       document.body.classList.add('ath');
-      if (!/^#\/(semana|datos|ergo|tabla|perfil)/.test(path)) history.replaceState(null, '', '#/semana');
+      if (!/^#\/(semana|datos|ergo|tabla|pesas|perfil)/.test(path)) history.replaceState(null, '', '#/semana');
       Athlete.render(root(), location.hash);
       Metas.notificar();
       Tutorial.quizas();
@@ -106,7 +106,7 @@ const App = (() => {
 
   // Versión de la app: tiene que coincidir con version.json y con los ?v= de index.html.
   // Si en el servidor hay una más nueva, se recarga con la URL cambiada para saltear el caché.
-  const VERSION = '58';
+  const VERSION = '59';
   function buscarVersionNueva() {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((v) => {
       if (!v || !v.v || v.v === VERSION || sessionStorage.getItem('remo-v') === v.v) return;

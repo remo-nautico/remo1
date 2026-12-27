@@ -36,9 +36,9 @@ const Tutorial = (() => {
   // sel: lo que se resalta (el primero visible); ir: a qué pantalla se pasa antes
   const PASOS_DEP = [
     { ir: '#/semana', sel: ['[data-tab=semana]'], titulo: 'Semana', txt: 'Acá ves <b>el entreno de hoy y el próximo</b>, con el horario, el plan, la zona (Z1 a Z6) y en qué bote vas. Tocá un día para ver ese entreno, y tocá la tarjeta para ver el detalle completo. Si no podés ir (o no fuiste), tocá <b>Aviso que no voy</b> y elegí el motivo: le llega a tu entrenador.' },
-    { ir: '#/ergo', sel: ['[data-tab=ergo]'], titulo: 'Anotar', txt: 'Después de entrenar anotás tu trabajo de tres formas:<br>📷 <b>Foto</b>: le sacás una foto a la pantalla del ergómetro o del cuenta remadas y la IA lee los datos.<br>📶 <b>En vivo</b>: remás conectado al PM5 por Bluetooth.<br>✏️ <b>A mano</b>: cargás serie por serie.<br>Si la foto no se puede leer, queda guardada y el entrenador la carga.' },
-    { ir: '#/datos', sel: ['[data-tab=datos]'], titulo: 'Mis datos', txt: 'Tus números: metros, mejores parciales, tu 2000 y la lista de todos tus entrenamientos, con gráficos para ver cómo vas mejorando.' },
-    { ir: '#/tabla', sel: ['[data-tab=tabla]'], titulo: 'Tabla', txt: 'La tabla del <b>último entreno</b> de tu equipo: el parcial de cada 500 de todos, separada en chicas y chicos.' },
+    { ir: '#/ergo', sel: ['[data-tab=ergo]'], titulo: 'Anotar', txt: 'Después de entrenar anotás tu trabajo de tres formas:<br>📷 <b>Foto</b>: le sacás una foto a la pantalla del ergómetro o del cuenta remadas y la IA lee los datos.<br>📶 <b>En vivo</b>: remás conectado al PM5 por Bluetooth.<br>✏️ <b>A mano</b>: cargás serie por serie.<br>Si la foto no se puede leer, queda guardada y el entrenador la carga.<br>🏃 El <b>trote</b> se anota a mano: el tiempo de cada kilómetro.' },
+    { ir: '#/datos', sel: ['[data-tab=datos]'], titulo: 'Mis datos', txt: 'Tus números: metros, mejores parciales, tu 2000 y la lista de todos tus entrenamientos, con gráficos para ver cómo vas mejorando. Arriba está la <b>tabla del equipo</b> con los parciales del último entreno.' },
+    { ir: '#/pesas', sel: ['[data-tab=pesas]'], titulo: 'Pesas', txt: 'Las máquinas que cargó tu entrenador, del <b>gym de fuerza</b> y del <b>plan francés</b>. Tocá <b>+</b> o <b>−</b> para anotar el peso que usaste y mirá cómo va subiendo.' },
     { ir: '#/perfil', sel: ['[data-tab=perfil]'], titulo: 'Perfil', txt: 'Tus datos personales, el modo claro u oscuro, los avisos y cerrar sesión. Desde acá podés <b>volver a ver este tutorial</b> cuando quieras.' },
   ];
   const PASOS_COACH = [
@@ -46,6 +46,7 @@ const Tutorial = (() => {
     { sel: ['[data-ctab=programar]', '.main [data-programar]'], titulo: 'Programar entrenos', txt: 'Armá el entreno: equipos, horario, series, qué anotan los deportistas y la <b>zona del trabajo (Z1 a Z6)</b>. Podés usar plantillas y repetirlo cada semana.' },
     { ir: '#/calendario', sel: ['.side a[href="#/calendario"]', '[data-ctab=calendario]'], titulo: 'Calendario', txt: 'Todos los entrenos y eventos del mes. Desde acá los movés o copiás.' },
     { ir: '#/remeros', sel: ['.side a[href="#/remeros"]', '[data-ctab=remeros]'], titulo: 'Remeros del club', txt: 'Cada deportista con sus datos, resultados y evolución. También armás los equipos.' },
+    { ir: '#/pesas', sel: ['.side a[href="#/pesas"]', '[data-ctab=mas]'], titulo: 'Pesas', txt: 'Cargá las máquinas del <b>gym de fuerza</b> y del <b>plan francés</b> con su peso inicial. Los deportistas solo suben o bajan el peso, y acá ves cuánto levanta cada uno y cómo progresa.' },
     { ir: '#/fotos', sel: ['.side a[href="#/fotos"]', '[data-ctab=mas]'], titulo: 'Fotos para revisar', txt: 'Las fotos que la IA no pudo leer. Las leés con IA desde acá o cargás los datos a mano, y el trabajo queda anotado.' },
     { ir: '#/seguimiento', sel: ['.side a[href="#/seguimiento"]', '[data-ctab=mas]'], titulo: 'Seguimiento y rankings', txt: 'Quién mejora y quién está estancado, la carga semanal por zona, comparar deportistas y los rankings del club.' },
     { ir: '#/club', sel: ['.side a[href="#/club"]', '[data-ctab=mas]'], titulo: 'Club', txt: 'Datos del club, el código para sumarse, la IA, los rangos de paladas de cada zona, los equipos y la copia de seguridad. Desde acá podés <b>volver a ver este tutorial</b>.' },
@@ -204,6 +205,7 @@ const Tutorial = (() => {
 
   function terminar() {
     marcarVisto();
+    marcarNovedades(); // el tutorial ya muestra lo nuevo
     cerrarCapa();
     abierto = false;
     pasoActual = null;
@@ -248,12 +250,67 @@ const Tutorial = (() => {
     bienvenida(() => (conDatos ? datos(() => contrasena(() => instalar(tour, 3), 2)) : contrasena(() => instalar(tour, 2), 1)));
   }
 
+  /* ---------------- Novedades ----------------
+     Cuando sale algo nuevo se suma una entrada acá (con un id nuevo) y se
+     muestra una sola vez a quien ya usaba la app. Quien entra por primera
+     vez hace el tutorial completo, que ya lo incluye. */
+  const NOVEDADES = {
+    id: 'pesas-trote',
+    dep: [
+      { ic: '🏋️', titulo: 'Pesas', txt: 'Nueva pestaña <b>Pesas</b> abajo, con el <b>gym de fuerza</b> y el <b>plan francés</b>. Elegís la máquina y tocás <b>+</b> o <b>−</b> para anotar el peso. Tocá el nombre para ver cómo fue subiendo.', ir: '#/pesas' },
+      { ic: '🏃', titulo: 'Trote', txt: 'Lo que antes era “carrera” ahora es <b>trote</b>. Se anota a mano, sin foto: ponés el tiempo de cada kilómetro y la app saca tu <b>ritmo por km</b>.' },
+      { ic: '✨', titulo: 'Más simple', txt: 'La app quedó más ordenada: la <b>tabla del equipo</b> ahora está arriba en <b>Mis datos</b>, y en <b>Anotar</b> tenés todo a mano: remo, trote y pesas.' },
+    ],
+    coach: [
+      { ic: '🏋️', titulo: 'Pesas', txt: 'Nueva sección <b>Pesas</b>: cargá las máquinas del <b>gym de fuerza</b> y del <b>plan francés</b> con su peso inicial y de a cuánto sube. Los deportistas solo suman o restan peso, y vos ves la tabla de todos y cómo progresa cada uno (también en su ficha).', ir: '#/pesas' },
+      { ic: '🏃', titulo: 'Trote', txt: '“Carrera” ahora se llama <b>trote</b>. Se anota a mano, sin IA, y el ritmo se calcula <b>por kilómetro</b> en vez de cada 500 m.' },
+      { ic: '✨', titulo: 'App del deportista más simple', txt: 'Abajo ahora tienen <b>Semana · Mis datos · Anotar · Pesas · Perfil</b>. La tabla del equipo pasó a Mis datos.' },
+    ],
+  };
+  const nvKey = () => 'remo-novedades:' + DB.session.userId;
+  function novedadesVistas() {
+    try { if (localStorage.getItem(nvKey()) === NOVEDADES.id) return true; } catch (e) { /* nada */ }
+    if (esCoach()) { const a = DB.get('ajustes', 'novedades_' + DB.session.userId); return !!a && a.nov === NOVEDADES.id; }
+    return ficha().novedades === NOVEDADES.id;
+  }
+  function marcarNovedades() {
+    try { localStorage.setItem(nvKey(), NOVEDADES.id); } catch (e) { /* nada */ }
+    if (esCoach()) DB.put('ajustes', { id: 'novedades_' + DB.session.userId, nov: NOVEDADES.id, fecha: U.hoy() });
+    else if (ficha().novedades !== NOVEDADES.id) DB.put('deportistas', { ...ficha(), novedades: NOVEDADES.id });
+  }
+  function novedades() {
+    if (abierto) return;
+    abierto = true;
+    const lista = esCoach() ? NOVEDADES.coach : NOVEDADES.dep;
+    crearCapa();
+    const cerrar = (ir) => { marcarNovedades(); cerrarCapa(); abierto = false; if (ir) location.hash = ir; };
+    const paso = (i) => {
+      const n = lista[i];
+      const ult = i === lista.length - 1;
+      const c = centrada(`${puntos(lista.length, i)}<div class="eyebrow mt-s">Novedades en REMO</div>
+        <div class="tuto-nov-ic">${n.ic}</div>
+        <h2>${n.titulo}</h2>
+        <p>${n.txt}</p>
+        <div class="row gap mt">${i ? `<button class="btn ghost" data-ant>${ICON.left}</button>` : ''}<button class="btn primary grow lg" data-sig>${ult ? '¡Entendido!' : 'Siguiente ›'}</button></div>
+        ${n.ir ? `<button class="link-btn xs mt-s" data-ir>Ir a ${esc(n.titulo)} ›</button>` : ''}
+        ${ult ? '' : '<button class="link-btn xs mt-s" data-saltar style="display:block;margin-left:auto;margin-right:auto">Cerrar</button>'}`);
+      c.querySelector('[data-sig]').onclick = () => (ult ? cerrar() : paso(i + 1));
+      const a = c.querySelector('[data-ant]'); if (a) a.onclick = () => paso(i - 1);
+      const s = c.querySelector('[data-saltar]'); if (s) s.onclick = () => cerrar();
+      const ir = c.querySelector('[data-ir]'); if (ir) ir.onclick = () => cerrar(n.ir);
+    };
+    paso(0);
+  }
+
   // Se llama después de cada pantalla: lo abre solo la primera vez
   function quizas() {
     if (abierto || !DB.session || !DB.session.rol || DB.session.rol === 'pendiente') return;
-    if (visto()) return;
+    if (visto()) {
+      if (!novedadesVistas()) setTimeout(() => { if (!abierto && !novedadesVistas()) novedades(); }, 400);
+      return;
+    }
     setTimeout(() => { if (!visto()) abrir(); }, 300);
   }
 
-  return { quizas, abrir, visto };
+  return { quizas, abrir, visto, novedades };
 })();

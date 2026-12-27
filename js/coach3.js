@@ -298,7 +298,7 @@
      Buscador rápido (Ctrl+K o el botón Buscar)
      ============================================================ */
   const PAGINAS = [['#/panel', 'Programar entrenos'], ['#/calendario', 'Calendario'], ['#/plantillas', 'Crear plantillas'], ['#/remeros', 'Remeros del club'], ['#/entrenamientos', 'Entrenamientos'],
-    ['#/seguimiento', 'Seguimiento'], ['#/comparar', 'Comparar deportistas'], ['#/agua', 'Botes en el agua'], ['#/hangar', 'Hangar'], ['#/eventos', 'Eventos'], ['#/rankings', 'Rankings'],
+    ['#/seguimiento', 'Seguimiento'], ['#/comparar', 'Comparar deportistas'], ['#/agua', 'Botes en el agua'], ['#/pesas', 'Pesas (máquinas)'], ['#/hangar', 'Hangar'], ['#/eventos', 'Eventos'], ['#/rankings', 'Rankings'],
     ['#/solicitudes', 'Solicitudes'], ['#/club', 'Club'], ['#/calculadora', 'Calculadora /500 y vatios']];
   function buscar() {
     if (!DB.session || DB.session.rol !== 'entrenador' || document.querySelector('[data-buscador]')) return;

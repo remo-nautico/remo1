@@ -7,12 +7,12 @@
 const Registro = (() => {
   const { esc } = U;
 
-  function filaSerie(s, i) {
+  function filaSerie(s, i, tipo) {
     return `<tr data-i="${i}">
       <td class="mono dim">${i + 1}</td>
       <td><input class="input sm-in" name="metros" inputmode="numeric" value="${s.metros ?? ''}" placeholder="m"></td>
       <td><input class="input sm-in" name="tiempo" inputmode="decimal" value="${s.tiempo ? U.fmtTiempo(s.tiempo) : ''}" placeholder="m:ss.d"></td>
-      <td class="mono parc">${s.metros && s.tiempo ? U.fmtTiempo(U.parcialDe(s.metros, s.tiempo)) : '—'}</td>
+      <td class="mono parc">${s.metros && s.tiempo ? U.fmtTiempo(Logic.ritmoTipo(tipo, s.metros, s.tiempo)) : '—'}</td>
       <td><input class="input sm-in" name="spm" inputmode="numeric" value="${s.spm ?? ''}" placeholder="spm"></td>
       <td><input class="input sm-in" name="ppm" inputmode="numeric" value="${s.ppm ?? ''}" placeholder="ppm"></td>
       <td><button type="button" class="icon-btn sm" data-del-serie title="Quitar">${ICON.x}</button></td>
@@ -150,8 +150,8 @@ const Registro = (() => {
         </div>
         <div class="lbl mb-s">Series</div>
         <div class="table-wrap"><table class="t series-t">
-          <thead><tr><th>#</th><th>Metros</th><th>Tiempo</th><th>/500</th><th>Spm</th><th>Ppm</th><th></th></tr></thead>
-          <tbody data-series>${series.map(filaSerie).join('')}</tbody>
+          <thead><tr><th>#</th><th>Metros</th><th>Tiempo</th><th data-etq-ritmo>${Logic.etqRitmo(tipo)}</th><th>Spm</th><th>Ppm</th><th></th></tr></thead>
+          <tbody data-series>${series.map((s, i) => filaSerie(s, i, tipo)).join('')}</tbody>
         </table></div>
         <div class="row between mt-s"><button type="button" class="btn sm" data-add-serie>${ICON.plus} Serie</button><span class="small muted" data-total></span></div>
         <div class="form-grid mt">
@@ -190,11 +190,12 @@ const Registro = (() => {
         const total = () => {
           const ss = leerSeries(el);
           const res = Logic.armarResultado({ series: ss, tipo: selTipo.value });
-          U.$('[data-total]', el).textContent = res.metros ? `${U.fmtM(res.metros)} · ${U.fmtTiempo(res.tiempo)} · ${U.fmtTiempo(res.parcial)} /500${res.vatios ? ` · ${res.vatios} W` : ''}` : '';
+          U.$('[data-total]', el).textContent = res.metros ? `${U.fmtM(res.metros)} · ${U.fmtTiempo(res.tiempo)} · ${U.fmtTiempo(res.parcial)} ${Logic.etqRitmo(selTipo.value)}${res.vatios ? ` · ${res.vatios} W` : ''}` : '';
           U.$$('tr', tb).forEach((tr) => {
             const m = Number(U.$('[name=metros]', tr).value), t = U.parseTiempo(U.$('[name=tiempo]', tr).value);
-            U.$('.parc', tr).textContent = m && t ? U.fmtTiempo(U.parcialDe(m, t)) : '—';
+            U.$('.parc', tr).textContent = m && t ? U.fmtTiempo(Logic.ritmoTipo(selTipo.value, m, t)) : '—';
           });
+          U.$('[data-etq-ritmo]', el).textContent = Logic.etqRitmo(selTipo.value);
         };
         total();
         tb.addEventListener('input', total);
@@ -274,7 +275,7 @@ const Registro = (() => {
   function tablaSeries(r) {
     if (!r || !r.series || !r.series.length) return '<div class="small muted">Sin series anotadas.</div>';
     return `<div class="table-wrap"><table class="t series-t">
-      <thead><tr><th>#</th><th class="r">Metros</th><th class="r">Tiempo</th><th class="r">/500</th><th class="r">Vatios</th><th class="r">Spm</th><th class="r">Ppm</th></tr></thead>
+      <thead><tr><th>#</th><th class="r">Metros</th><th class="r">Tiempo</th><th class="r">${Logic.etqRitmo(r.tipo)}</th><th class="r">Vatios</th><th class="r">Spm</th><th class="r">Ppm</th></tr></thead>
       <tbody>${r.series.map((s, i) => `<tr><td class="mono dim">${i + 1}</td><td class="r num">${s.metros ?? '—'}</td><td class="r num">${U.fmtTiempo(s.tiempo)}</td><td class="r num">${U.fmtTiempo(s.parcial)}</td><td class="r num">${s.vatios ?? '—'}</td><td class="r num">${s.spm ?? '—'}</td><td class="r num">${s.ppm ?? '—'}</td></tr>`).join('')}
       <tr><td class="mono green">Σ</td><td class="r num">${r.metros ?? '—'}</td><td class="r num">${U.fmtTiempo(r.tiempo)}</td><td class="r num green">${U.fmtTiempo(r.parcial)}</td><td class="r num">${r.vatios ?? '—'}</td><td class="r num">${r.spm ?? '—'}</td><td class="r num">${r.ppm ?? '—'}</td></tr>
       </tbody></table></div>`;
@@ -289,7 +290,7 @@ const Registro = (() => {
     const kpi = (l, v, c = '') => `<div class="kpi"><div class="lbl">${l}</div><div class="v ${c}" style="font-size:18px">${v}</div></div>`;
     U.modal({
       titulo: r.titulo || 'Sesión', sub: [dep, U.fechaLarga(r.fecha), tipo].filter(Boolean).join(' · '), ancho: 560,
-      html: `<div class="row gap wrap mb-s">${tagCategoria(r, true)}${r.incompleto ? '<span class="tag red">No terminado</span>' : ''}${DB.session.rol === 'entrenador' ? `<label class="row gap-s xs muted" style="margin-left:auto;max-width:100%;min-width:0">Zona <select class="input sm" data-cat-rapida style="width:auto;max-width:100%;min-width:0;flex:1;padding:4px 8px">${selectCategoria(r.catEntrenador ? Logic.normZona(r.categoria) : '', Logic.categoriaDe({ ...r, categoria: null, catEntrenador: false }), 'Como el entreno / automática')}</select></label>` : ''}</div>${r.tipo === 'agua' ? boteDetalle(r) : ''}<div class="grid3 mb">${kpi('Metros', r.metros ?? '—')}${kpi('Tiempo', U.fmtTiempo(r.tiempo))}${kpi('/500', U.fmtTiempo(r.parcial), 'green')}${kpi('Vatios', r.vatios ?? '—')}${kpi('Spm', r.spm ?? '—')}${kpi('Pulso', r.ppm ?? '—')}</div>
+      html: `<div class="row gap wrap mb-s">${tagCategoria(r, true)}${r.incompleto ? '<span class="tag red">No terminado</span>' : ''}${DB.session.rol === 'entrenador' ? `<label class="row gap-s xs muted" style="margin-left:auto;max-width:100%;min-width:0">Zona <select class="input sm" data-cat-rapida style="width:auto;max-width:100%;min-width:0;flex:1;padding:4px 8px">${selectCategoria(r.catEntrenador ? Logic.normZona(r.categoria) : '', Logic.categoriaDe({ ...r, categoria: null, catEntrenador: false }), 'Como el entreno / automática')}</select></label>` : ''}</div>${r.tipo === 'agua' ? boteDetalle(r) : ''}<div class="grid3 mb">${kpi('Metros', r.metros ?? '—')}${kpi('Tiempo', U.fmtTiempo(r.tiempo))}${kpi(Logic.porKm(r.tipo) ? 'Ritmo /km' : '/500', U.fmtTiempo(r.parcial), 'green')}${kpi('Vatios', r.vatios ?? '—')}${kpi('Spm', r.spm ?? '—')}${kpi('Pulso', r.ppm ?? '—')}</div>
         ${r.series && r.series.length ? tablaSeries(r) : ''}
         <div class="small muted mt">${[r.energia ? `Energía ${r.energia}/5` : '', r.coste ? `Coste ${r.coste}/10` : ''].filter(Boolean).join(' · ')}${r.comentario ? `<br>“${e(r.comentario)}”` : ''}</div>
         <div class="xs dim mt-s">${ICON.user} ${e(Logic.quienAnoto(r))}${r.creado ? ' · ' + e(U.cuando(r.creado.slice(0, 10))) + ' ' + e(new Date(r.creado).toTimeString().slice(0, 5)) : ''}</div>
