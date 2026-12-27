@@ -941,3 +941,162 @@ body.tuto-on .toast { z-index: 9500; }
 .pesa-btn { width: 58px; height: 58px; border-radius: 16px; font-size: 28px; font-weight: 700; padding: 0; flex: none; }
 .pesa.pulso [data-kg] { animation: pesaPulso .35s ease; }
 @keyframes pesaPulso { 0% { transform: scale(1); } 40% { transform: scale(1.12); color: var(--green); } 100% { transform: scale(1); } }
+
+/* ============================================================
+   LIQUID GLASS
+   Paneles translúcidos sobre un fondo de color fijo: la app se
+   ve como vidrio esmerilado con brillo en los bordes. Todo lo
+   de arriba sigue valiendo; esto solo cambia el material.
+   ============================================================ */
+:root {
+  --r: 18px;
+  --r-s: 13px;
+  --glass: rgba(255, 255, 255, .055);
+  --glass-2: rgba(255, 255, 255, .09);
+  --glass-3: rgba(255, 255, 255, .13);
+  --glass-line: rgba(255, 255, 255, .11);
+  --glass-line-2: rgba(255, 255, 255, .2);
+  --glass-hi: inset 0 1px 0 rgba(255, 255, 255, .13), inset 0 -1px 0 rgba(255, 255, 255, .03);
+  --glass-sombra: 0 10px 30px rgba(0, 0, 0, .28);
+  --blur: blur(18px) saturate(170%);
+  --blur-fuerte: blur(28px) saturate(190%);
+  --line: rgba(255, 255, 255, .09);
+  --line2: rgba(255, 255, 255, .16);
+  --panel: rgba(255, 255, 255, .055);
+  --panel2: rgba(255, 255, 255, .1);
+  --bg: #070b14;
+  --bg2: rgba(255, 255, 255, .03);
+}
+:root[data-tema="claro"] {
+  --glass: rgba(255, 255, 255, .58);
+  --glass-2: rgba(255, 255, 255, .72);
+  --glass-3: rgba(255, 255, 255, .85);
+  --glass-line: rgba(255, 255, 255, .75);
+  --glass-line-2: rgba(255, 255, 255, .95);
+  --glass-hi: inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 -1px 0 rgba(15, 23, 32, .04);
+  --glass-sombra: 0 10px 30px rgba(30, 50, 80, .12);
+  --line: rgba(15, 23, 32, .08);
+  --line2: rgba(15, 23, 32, .16);
+  --panel: rgba(255, 255, 255, .58);
+  --panel2: rgba(255, 255, 255, .8);
+  --bg: #e9eef5;
+  --bg2: rgba(255, 255, 255, .35);
+}
+
+/* Fondo: manchas de color quietas detrás de todo (el vidrio las refracta) */
+html { background: var(--bg); }
+body, body.ath, :root[data-tema="claro"] body.ath { background: transparent; }
+body::before {
+  content: ''; position: fixed; inset: -10vmax; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(38vmax 38vmax at 12% 8%, rgba(61, 214, 208, .36), transparent 70%),
+    radial-gradient(42vmax 42vmax at 92% 22%, rgba(76, 141, 255, .38), transparent 70%),
+    radial-gradient(40vmax 40vmax at 30% 92%, rgba(106, 242, 143, .24), transparent 70%),
+    radial-gradient(36vmax 36vmax at 85% 88%, rgba(180, 140, 255, .32), transparent 70%),
+    var(--bg);
+  animation: vidrioDeriva 70s ease-in-out infinite alternate;
+}
+:root[data-tema="claro"] body::before {
+  background:
+    radial-gradient(38vmax 38vmax at 12% 8%, rgba(61, 214, 208, .45), transparent 70%),
+    radial-gradient(42vmax 42vmax at 92% 22%, rgba(120, 170, 255, .45), transparent 70%),
+    radial-gradient(40vmax 40vmax at 30% 92%, rgba(120, 230, 160, .38), transparent 70%),
+    radial-gradient(36vmax 36vmax at 85% 88%, rgba(200, 170, 255, .42), transparent 70%),
+    var(--bg);
+}
+@keyframes vidrioDeriva { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(-3vmax, 2vmax, 0) scale(1.06); } }
+
+/* Contenedores de la app: transparentes para que se vea el fondo */
+.ath-app { background: transparent; border-left: 0; border-right: 0; }
+.coach, .main { background: transparent; }
+
+/* El material */
+.card, .kpi, .modal, .rep-card, .table-wrap, .logro, .buscar-btn, .tuto-card, .anotar-hoy, .hero-week, .photo-zone {
+  background-color: var(--glass);
+  border: 1px solid var(--glass-line);
+  box-shadow: var(--glass-hi), var(--glass-sombra);
+  -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+}
+.card, .kpi, .rep-card, .table-wrap, .logro { border-radius: var(--r); }
+.card.click:hover, .list-item.click:hover { background-color: var(--glass-2); }
+.card.hl, .anotar-hoy { border-color: rgba(106, 242, 143, .38); background-image: linear-gradient(160deg, rgba(106, 242, 143, .12), transparent 65%); }
+.hero-week { background-image: linear-gradient(135deg, rgba(106, 242, 143, .22), rgba(61, 214, 208, .08) 60%, transparent); border-color: rgba(106, 242, 143, .32); border-radius: 22px; }
+.photo-zone { border-style: dashed; border-color: rgba(106, 242, 143, .45); border-radius: 22px; }
+.kpi.g, .kpi.c, .kpi.p { border-color: var(--glass-line); }
+.card.flush .list-item + .list-item { border-top: 1px solid var(--line); }
+
+/* Modales, avisos y tutorial: vidrio más denso */
+.modal-bg { background: rgba(3, 6, 12, .45); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.modal, .tuto-card { background-color: rgba(22, 30, 44, .62); -webkit-backdrop-filter: var(--blur-fuerte); backdrop-filter: var(--blur-fuerte); border-radius: 26px; border-color: var(--glass-line-2); box-shadow: var(--glass-hi), 0 30px 80px rgba(0, 0, 0, .5); }
+:root[data-tema="claro"] .modal, :root[data-tema="claro"] .tuto-card { background-color: rgba(255, 255, 255, .78); box-shadow: var(--glass-hi), 0 30px 80px rgba(30, 50, 80, .22); }
+.toast { background: rgba(22, 30, 44, .7); -webkit-backdrop-filter: var(--blur-fuerte); backdrop-filter: var(--blur-fuerte); border: 1px solid var(--glass-line-2); border-radius: 999px; box-shadow: var(--glass-hi), 0 12px 30px rgba(0, 0, 0, .35); }
+
+/* Botones: cápsulas de vidrio */
+.btn { border-radius: 999px; border-color: var(--glass-line); background: var(--glass); box-shadow: var(--glass-hi); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); transition: background-color .2s ease, transform .15s ease, box-shadow .2s ease; }
+.btn:hover { background: var(--glass-2); border-color: var(--glass-line-2); }
+.btn:active { transform: scale(.97); }
+.btn.ghost { background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; border-color: transparent; }
+.btn.primary { background: linear-gradient(180deg, #8ff8ab, var(--green) 55%, #4fe07a); border-color: rgba(255, 255, 255, .35); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 8px 24px rgba(106, 242, 143, .28); }
+.btn.primary:hover { background: linear-gradient(180deg, #a6fbbd, #7af59b 55%, #5fe887); }
+:root[data-tema="claro"] .btn.primary { background: linear-gradient(180deg, #23a85c, var(--green) 55%, var(--green-d)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 8px 22px rgba(14, 143, 69, .25); }
+.btn.danger { background: rgba(255, 107, 94, .08); }
+.icon-btn { border-radius: 999px; background: var(--glass); border-color: var(--glass-line); box-shadow: var(--glass-hi); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+
+/* Pastillas y campos */
+.pills { background: var(--glass); border-color: var(--glass-line); box-shadow: var(--glass-hi); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.pills.sueltas { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.pills.sueltas .pill { background: var(--glass); }
+.pill.on.solid { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 4px 14px rgba(106, 242, 143, .25); }
+.input, .field input:not([type=checkbox]):not([type=radio]), .field select, .field textarea, select.input {
+  background-color: rgba(255, 255, 255, .045); border-color: var(--glass-line); border-radius: var(--r-s); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .18);
+}
+:root[data-tema="claro"] .input, :root[data-tema="claro"] .field input:not([type=checkbox]):not([type=radio]), :root[data-tema="claro"] .field select, :root[data-tema="claro"] .field textarea, :root[data-tema="claro"] select.input {
+  background-color: rgba(255, 255, 255, .7); box-shadow: inset 0 1px 2px rgba(15, 23, 32, .06);
+}
+.input:focus, .field input:focus, .field select:focus, .field textarea:focus { box-shadow: 0 0 0 3px var(--green-bg); }
+:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+
+/* Deportista: barra de abajo flotante, una cápsula de vidrio */
+.tabbar {
+  bottom: calc(10px + env(safe-area-inset-bottom)); width: calc(100% - 24px); max-width: 456px;
+  border: 1px solid var(--glass-line-2); border-radius: 30px; padding: 7px 6px;
+  background: rgba(20, 28, 42, .55); -webkit-backdrop-filter: var(--blur-fuerte); backdrop-filter: var(--blur-fuerte);
+  box-shadow: var(--glass-hi), 0 14px 40px rgba(0, 0, 0, .4);
+}
+:root[data-tema="claro"] .tabbar { background: rgba(255, 255, 255, .66); box-shadow: var(--glass-hi), 0 14px 40px rgba(30, 50, 80, .18); }
+.tabbar a { border-radius: 22px; transition: background-color .2s ease, color .2s ease; }
+.tabbar a.on:not(.center) { background: var(--glass-2); box-shadow: var(--glass-hi); }
+.tabbar a.center .ic { border-radius: 18px; margin-top: -2px; background: linear-gradient(180deg, #8ff8ab, var(--green) 55%, #4fe07a); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 6px 20px rgba(106, 242, 143, .35); }
+.ath-app { padding-bottom: 110px; }
+.sticky-foot { bottom: calc(92px + env(safe-area-inset-bottom)); background: none; }
+body.ath .toast { bottom: calc(100px + env(safe-area-inset-bottom)); }
+
+/* Entrenador: barra lateral y barra del celular en vidrio */
+.side { background: rgba(255, 255, 255, .035); border-right: 1px solid var(--glass-line); -webkit-backdrop-filter: var(--blur-fuerte); backdrop-filter: var(--blur-fuerte); }
+:root[data-tema="claro"] .side { background: rgba(255, 255, 255, .5); }
+.nav a, .nav button.nav-a { border-radius: 12px; }
+.nav a:hover, .nav button.nav-a:hover { background: var(--glass-2); }
+.coach-tabbar { background: rgba(20, 28, 42, .55); -webkit-backdrop-filter: var(--blur-fuerte); backdrop-filter: var(--blur-fuerte); border-top: 1px solid var(--glass-line-2); }
+:root[data-tema="claro"] .coach-tabbar { background: rgba(255, 255, 255, .7); }
+.avatar { border-radius: 999px; background: var(--glass-2); border-color: var(--glass-line); }
+
+/* Celular girado: la barra vuelve a ser una columna pegada al costado */
+@media (orientation: landscape) and (max-height: 600px) {
+  body.ath .tabbar { bottom: 0; width: calc(88px + env(safe-area-inset-left)); max-width: none; border-radius: 0; border-width: 0 1px 0 0; }
+  body.ath .sticky-foot { bottom: 0; }
+}
+
+/* Accesibilidad y equipos lentos: sin transparencias ni movimiento */
+@media (prefers-reduced-motion: reduce) { body::before { animation: none; } .btn:active { transform: none; } }
+@media (prefers-reduced-transparency: reduce) {
+  .card, .kpi, .modal, .rep-card, .table-wrap, .logro, .tuto-card, .tabbar, .coach-tabbar, .side, .toast, .btn, .pills, .icon-btn, .photo-zone, .anotar-hoy, .hero-week {
+    -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  }
+  .card, .kpi, .rep-card, .table-wrap, .logro { background-color: #121a26; }
+  .modal, .tuto-card, .tabbar, .coach-tabbar, .toast { background-color: #182232; }
+  :root[data-tema="claro"] .card, :root[data-tema="claro"] .kpi, :root[data-tema="claro"] .modal, :root[data-tema="claro"] .tabbar { background-color: #fff; }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .card, .kpi, .rep-card, .table-wrap, .logro { background-color: rgba(18, 26, 38, .92); }
+  .modal, .tuto-card, .tabbar, .coach-tabbar, .toast { background-color: rgba(24, 34, 50, .96); }
+}
