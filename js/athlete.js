@@ -21,6 +21,14 @@ const Athlete = (() => {
           <a href="#/pesas" data-tab="pesas">${ICON.pesa}<span>Pesas</span></a>
           <a href="#/perfil" data-tab="perfil">${ICON.user}<span>Perfil</span></a>
         </nav></div>`;
+      // Al tocar una pestaña se marca y se cambia de pantalla en el acto,
+      // sin esperar el "click" (que en el celular llega un poco después)
+      $('.tabbar', root).addEventListener('pointerdown', (e) => {
+        const a = e.target.closest('a[data-tab]');
+        if (!a || e.button > 0) return;
+        $$('.tabbar a', root).forEach((x) => x.classList.toggle('on', x === a));
+        if (location.hash !== a.getAttribute('href')) location.hash = a.getAttribute('href');
+      });
     }
     $$('.tabbar a', root).forEach((a) => a.classList.toggle('on', a.dataset.tab === tab));
     return $('.ath-main', root);
@@ -977,8 +985,6 @@ const Athlete = (() => {
         ${Metas.instalarHTML()}
         ${Metas.notifHTML()}
         ${App.temaHTML()}
-        <div class="list-item click" data-novedades>${ICON.bell}<span class="grow">Novedades de la app</span><span class="dim">${ICON.right}</span></div>
-        <div class="list-item click" data-tutorial>${ICON.sparkle}<span class="grow">Ver el tutorial de la app</span><span class="dim">${ICON.right}</span></div>
         ${Gemini.tieneClave() ? `<div class="list-item click" data-clave-ia>${ICON.sparkle}<span class="grow">Clave temporal de Gemini<div class="xs muted">Guardada solo en este celular</div></span><span class="dim">${ICON.right}</span></div>` : ''}
       </div>
       <details class="plegable card mt-l"><summary><span class="grow">Mis datos personales</span><span class="xs muted">${[me.peso ? me.peso + ' kg' : '', me.altura ? me.altura + ' cm' : ''].filter(Boolean).join(' · ') || 'Completalos'}</span></summary>
@@ -995,8 +1001,6 @@ const Athlete = (() => {
       DB.put('deportistas', { ...me, ...f, peso: f.peso ? Number(String(f.peso).replace(',', '.')) : null, altura: f.altura ? Number(f.altura) : null });
       U.toast('Guardado', 'ok');
     };
-    U.on(main, 'click', '[data-tutorial]', () => Tutorial.abrir({ repetir: true }));
-    U.on(main, 'click', '[data-novedades]', () => Tutorial.novedades());
     U.on(main, 'click', '[data-clave-ia]', async () => { await Gemini.pedirClave(); vPerfil(host); });
     U.on(main, 'click', '[data-logout]', () => App.logout());
   }

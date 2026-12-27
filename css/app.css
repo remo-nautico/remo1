@@ -938,8 +938,17 @@ body.tuto-on .toast { z-index: 9500; }
 .tuto-nov-ic { font-size: 44px; line-height: 1; margin: 10px auto 4px; }
 
 /* Pesas */
-.pesa-btn { width: 58px; height: 58px; border-radius: 16px; font-size: 28px; font-weight: 700; padding: 0; flex: none; }
-.pesa.pulso [data-kg] { animation: pesaPulso .35s ease; }
+.pesa-btn { width: 58px; height: 58px; border-radius: 999px; font-size: 28px; font-weight: 700; padding: 0; flex: none; }
+.pesa-nombre { display: flex; align-items: baseline; gap: 8px; width: 100%; text-align: left; min-width: 0; }
+.pesa-nombre b { min-width: 0; }
+.pesa-nombre .xs { flex: 1; min-width: 0; }
+.pesa-nombre .pesa-ver { margin-left: auto; flex: none; align-self: center; }
+.pesa-ctl { display: flex; align-items: center; gap: 10px; }
+.pesa-centro { flex: 1; min-width: 0; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.pesa-kg { background: none; border: 1px dashed transparent; border-radius: 14px; padding: 2px 10px; font-family: var(--mono); font-size: 30px; font-weight: 700; color: var(--text); letter-spacing: -.02em; }
+.pesa-kg:hover, .pesa-kg:focus-visible { border-color: var(--glass-line-2); }
+.pesa-input { width: 130px; text-align: center; font-family: var(--mono); font-size: 28px !important; font-weight: 700; padding: 4px 8px; border-radius: 14px; border: 1px solid var(--green); background: var(--green-bg); color: var(--text); outline: none; }
+.pesa.pulso [data-kg] { display: inline-block; animation: pesaPulso .35s ease; }
 @keyframes pesaPulso { 0% { transform: scale(1); } 40% { transform: scale(1.12); color: var(--green); } 100% { transform: scale(1); } }
 
 /* ============================================================
@@ -994,7 +1003,6 @@ body::before {
     radial-gradient(40vmax 40vmax at 30% 92%, rgba(106, 242, 143, .24), transparent 70%),
     radial-gradient(36vmax 36vmax at 85% 88%, rgba(180, 140, 255, .32), transparent 70%),
     var(--bg);
-  animation: vidrioDeriva 70s ease-in-out infinite alternate;
 }
 :root[data-tema="claro"] body::before {
   background:
@@ -1004,18 +1012,19 @@ body::before {
     radial-gradient(36vmax 36vmax at 85% 88%, rgba(200, 170, 255, .42), transparent 70%),
     var(--bg);
 }
-@keyframes vidrioDeriva { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(-3vmax, 2vmax, 0) scale(1.06); } }
 
 /* Contenedores de la app: transparentes para que se vea el fondo */
 .ath-app { background: transparent; border-left: 0; border-right: 0; }
 .coach, .main { background: transparent; }
 
-/* El material */
+/* El material. El desenfoque real (backdrop-filter) queda solo en lo que
+   flota sobre el contenido: barra de abajo, menú, modales y avisos. Las
+   tarjetas van sobre el fondo liso, donde se vería igual y en el celular
+   cuesta mucho: con eso cambiar de pestaña se sentía lento. */
 .card, .kpi, .modal, .rep-card, .table-wrap, .logro, .buscar-btn, .tuto-card, .anotar-hoy, .hero-week, .photo-zone {
   background-color: var(--glass);
   border: 1px solid var(--glass-line);
   box-shadow: var(--glass-hi), var(--glass-sombra);
-  -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
 }
 .card, .kpi, .rep-card, .table-wrap, .logro { border-radius: var(--r); }
 .card.click:hover, .list-item.click:hover { background-color: var(--glass-2); }
@@ -1032,19 +1041,19 @@ body::before {
 .toast { background: rgba(22, 30, 44, .7); -webkit-backdrop-filter: var(--blur-fuerte); backdrop-filter: var(--blur-fuerte); border: 1px solid var(--glass-line-2); border-radius: 999px; box-shadow: var(--glass-hi), 0 12px 30px rgba(0, 0, 0, .35); }
 
 /* Botones: cápsulas de vidrio */
-.btn { border-radius: 999px; border-color: var(--glass-line); background: var(--glass); box-shadow: var(--glass-hi); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); transition: background-color .2s ease, transform .15s ease, box-shadow .2s ease; }
+.btn { border-radius: 999px; border-color: var(--glass-line); background: var(--glass); box-shadow: var(--glass-hi); transition: background-color .2s ease, transform .15s ease, box-shadow .2s ease; }
 .btn:hover { background: var(--glass-2); border-color: var(--glass-line-2); }
 .btn:active { transform: scale(.97); }
-.btn.ghost { background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; border-color: transparent; }
+.btn.ghost { background: transparent; box-shadow: none; border-color: transparent; }
 .btn.primary { background: linear-gradient(180deg, #8ff8ab, var(--green) 55%, #4fe07a); border-color: rgba(255, 255, 255, .35); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 8px 24px rgba(106, 242, 143, .28); }
 .btn.primary:hover { background: linear-gradient(180deg, #a6fbbd, #7af59b 55%, #5fe887); }
 :root[data-tema="claro"] .btn.primary { background: linear-gradient(180deg, #23a85c, var(--green) 55%, var(--green-d)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 8px 22px rgba(14, 143, 69, .25); }
 .btn.danger { background: rgba(255, 107, 94, .08); }
-.icon-btn { border-radius: 999px; background: var(--glass); border-color: var(--glass-line); box-shadow: var(--glass-hi); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.icon-btn { border-radius: 999px; background: var(--glass); border-color: var(--glass-line); box-shadow: var(--glass-hi); }
 
 /* Pastillas y campos */
-.pills { background: var(--glass); border-color: var(--glass-line); box-shadow: var(--glass-hi); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
-.pills.sueltas { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.pills { background: var(--glass); border-color: var(--glass-line); box-shadow: var(--glass-hi); }
+.pills.sueltas { background: none; box-shadow: none; }
 .pills.sueltas .pill { background: var(--glass); }
 .pill.on.solid { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 4px 14px rgba(106, 242, 143, .25); }
 .input, .field input:not([type=checkbox]):not([type=radio]), .field select, .field textarea, select.input {
@@ -1087,7 +1096,7 @@ body.ath .toast { bottom: calc(100px + env(safe-area-inset-bottom)); }
 }
 
 /* Accesibilidad y equipos lentos: sin transparencias ni movimiento */
-@media (prefers-reduced-motion: reduce) { body::before { animation: none; } .btn:active { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .btn:active { transform: none; } }
 @media (prefers-reduced-transparency: reduce) {
   .card, .kpi, .modal, .rep-card, .table-wrap, .logro, .tuto-card, .tabbar, .coach-tabbar, .side, .toast, .btn, .pills, .icon-btn, .photo-zone, .anotar-hoy, .hero-week {
     -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
