@@ -38,6 +38,10 @@ const Pesas = (() => {
     return DB.put('deportistas', { ...dep, pesos: { ...(dep.pesos || {}), [maqId]: h } });
   }
 
+  // El entrenador decide si los deportistas ya pueden ver su progreso
+  const progresoOn = () => Logic.funcion('progresoPesas');
+  const verProgreso = () => DB.session.rol === 'entrenador' || progresoOn();
+
   const pills = (sel, attr) => `<div class="pills mb">${Object.entries(CATS).map(([k, c]) => `<button class="pill ${sel === k ? 'on solid' : ''}" ${attr}="${k}">${c.nombre}</button>`).join('')}</div>`;
   const textoCambio = (c) => (!c || !c.kg ? '' : `<span class="${c.kg > 0 ? 'green' : 'amber'}">${c.kg > 0 ? '▲ +' : '▼ '}${kg(c.kg)}</span>${c.desde ? ` desde el ${esc(U.fechaCorta(c.desde))}` : ' desde el inicio'}`);
 
@@ -60,9 +64,9 @@ const Pesas = (() => {
       titulo: m.nombre, sub: `${(CATS[m.categoria] || CATS.gym).nombre}${yo ? '' : ' · ' + dep.nombre}`, ancho: 480,
       html: `${m.nota ? `<div class="small muted mb">${esc(m.nota)}</div>` : ''}
         <div class="row between mb"><div><div class="lbl">Peso actual</div><div class="big-num" style="font-size:32px">${kg(actual(dep, m))}</div></div><div class="small muted" style="text-align:right">${textoCambio(cambio(dep, m))}</div></div>
-        ${grafico(dep, m)}
+        ${verProgreso() ? grafico(dep, m) : ''}
         ${yo || DB.session.rol === 'entrenador' ? `<form class="row gap mt" data-exacto><input class="input mono" name="kg" inputmode="decimal" placeholder="Peso exacto" style="max-width:140px"><button class="btn">Anotar hoy</button></form>` : ''}
-        ${h.length ? `<div class="eyebrow mt mb-s">Historial</div><div class="card flush list">${h.slice(0, 30).map((x) => `<div class="list-item"><span class="grow small">${esc(U.fechaMedia(x.f))}</span><b class="mono">${kg(x.kg)}</b></div>`).join('')}</div>` : ''}`,
+        ${h.length && verProgreso() ? `<div class="eyebrow mt mb-s">Historial</div><div class="card flush list">${h.slice(0, 30).map((x) => `<div class="list-item"><span class="grow small">${esc(U.fechaMedia(x.f))}</span><b class="mono">${kg(x.kg)}</b></div>`).join('')}</div>` : ''}`,
       onMount: (el, close) => {
         const f = $('[data-exacto]', el);
         if (f) f.onsubmit = (e) => {
@@ -76,22 +80,38 @@ const Pesas = (() => {
   }
 
   /* ---------- Deportista ---------- */
-  // Progreso de todas las máquinas de una categoría: una línea por máquina
-  function progresoHTML(dep, ms) {
-    const con = ms.filter((m) => historial(dep, m.id).length);
-    if (!con.length) return `<div class="small muted">Cuando anotes pesos vas a ver acá cómo suben.</div>`;
-    const subido = con.reduce((a, m) => { const c = cambio(dep, m); return a + (c && c.kg > 0 ? c.kg : 0); }, 0);
-    const series = con.map((m, i) => {
-      const h = historial(dep, m.id);
-      // Arranca en el peso que puso el entrenador, si el primer registro es otro
-      const pts = h.map((x) => ({ fecha: x.f, y: x.kg, txt: kg(x.kg) }));
-      return { nombre: m.nombre, color: Charts.PALETA[i % Charts.PALETA.length], puntos: pts };
+  // Progreso: se elige una máquina y se ve cuánto subió a lo largo del tiempo
+  function progresoModal(depId, catInicial) {
+    const dep = () => DB.get('deportistas', depId) || { id: depId, pesos: {} };
+    const todas = maquinas();
+    if (!todas.length) { U.toast('Todavía no hay máquinas cargadas', 'error'); return; }
+    const conDatos = (m) => historial(dep(), m.id).length > 0;
+    let sel = (todas.find((m) => m.categoria === catInicial && conDatos(m)) || todas.find(conDatos) || todas.find((m) => m.categoria === catInicial) || todas[0]).id;
+    U.modal({
+      titulo: 'Mi progreso', sub: DB.session.userId === depId ? 'Pesas' : (dep().nombre || ''), ancho: 520,
+      html: `<select class="input mb" data-maq-sel aria-label="Máquina">${Object.entries(CATS).map(([k, c]) => {
+          const l = todas.filter((m) => m.categoria === k);
+          return l.length ? `<optgroup label="${c.nombre}">${l.map((m) => `<option value="${m.id}">${esc(m.nombre)}${conDatos(m) ? '' : ' (sin datos)'}</option>`).join('')}</optgroup>` : '';
+        }).join('')}</select><div data-prog></div>`,
+      onMount: (el) => {
+        const s1 = $('[data-maq-sel]', el);
+        s1.value = sel;
+        const pintar = () => {
+          const m = DB.get('maquinas', sel);
+          const d = dep();
+          const h = historial(d, m.id);
+          const ini = h.length ? (m.peso != null && m.peso < h[0].kg ? m.peso : h[0].kg) : m.peso;
+          const hoy = actual(d, m);
+          const dif = ini != null && hoy != null ? +(hoy - ini).toFixed(2) : null;
+          const kpi = (l, v, c = '') => `<div class="kpi"><div class="lbl">${l}</div><div class="v ${c}" style="font-size:20px">${v}</div></div>`;
+          $('[data-prog]', el).innerHTML = `<div class="grid3 mb">${kpi('Empezaste', kg(ini))}${kpi('Hoy', kg(hoy))}${kpi('Subiste', dif == null ? '—' : (dif > 0 ? '+' : '') + kg(dif), dif > 0 ? 'green' : dif < 0 ? 'amber' : '')}</div>
+            ${grafico(d, m, 220)}
+            ${h.length ? `<div class="eyebrow mt mb-s">Historial</div><div class="card flush list">${h.slice().reverse().slice(0, 30).map((x, i, arr) => { const prev = arr[i + 1]; const d2 = prev ? +(x.kg - prev.kg).toFixed(2) : null; return `<div class="list-item"><span class="grow small">${esc(U.fechaMedia(x.f))}</span>${d2 ? `<span class="xs ${d2 > 0 ? 'green' : 'amber'}">${d2 > 0 ? '+' : ''}${kg(d2)}</span>` : ''}<b class="mono">${kg(x.kg)}</b></div>`; }).join('')}</div>` : ''}`;
+        };
+        s1.onchange = () => { sel = s1.value; pintar(); };
+        pintar();
+      },
     });
-    const dias = new Set(con.flatMap((m) => historial(dep, m.id).map((x) => x.f))).size;
-    return `<div class="row gap wrap mb-s"><div class="grow"><div class="lbl">Subiste en total</div><div class="big-num" style="font-size:26px">${subido > 0 ? '+' + kg(subido) : kg(0)}</div></div>
-        <div style="text-align:right"><div class="lbl">Días anotados</div><div class="big-num" style="font-size:26px">${dias}</div></div></div>
-      ${dias > 1 || con.length > 1 ? Charts.linea(series, { fmt: (v) => `${Math.round(v)} kg`, puntos: true, alto: 210, ancho: 380 }) : '<div class="small muted">Anotá otro día para ver la línea de progreso.</div>'}
-      <div class="xs muted mt-s">Tocá el nombre de una máquina para ver su historial.</div>`;
   }
 
   /* ---------- Deportista ---------- */
@@ -100,11 +120,11 @@ const Pesas = (() => {
     const dep = () => DB.get('deportistas', me.id) || me;
     main.innerHTML = `<div class="eyebrow">Pesas</div><h1>¿Cuánto levantaste?</h1>
       <div class="small muted mb">Tocá <b>+</b> o <b>−</b>, o tocá el número para escribir el peso. Se guarda solo.</div>
-      ${pills(st.cat, 'data-pcat')}
+      <div class="pesas-top mb">${pills(st.cat, 'data-pcat').replace('pills mb', 'pills')}<button class="icon-btn prog-btn ${progresoOn() ? '' : 'off'}" data-progreso-ver aria-label="Ver mi progreso" title="Mi progreso">${ICON.linea}</button></div>
       ${ms.length ? `<div class="col gap">${ms.map((m) => {
         const paso = m.paso || 2.5;
         return `<div class="card pesa" data-maq="${m.id}">
-          <button class="link-btn pesa-nombre" data-ver="${m.id}"><b class="ellipsis">${esc(m.nombre)}</b>${m.nota ? `<span class="xs muted ellipsis">${esc(m.nota)}</span>` : ''}<span class="dim pesa-ver">${ICON.chart}</span></button>
+          <div class="pesa-nombre"><b class="ellipsis">${esc(m.nombre)}</b>${m.nota ? `<span class="xs muted ellipsis">${esc(m.nota)}</span>` : ''}</div>
           <div class="pesa-ctl mt">
             <button class="btn pesa-btn" data-menos="${m.id}" aria-label="Restar ${paso} kg">−</button>
             <div class="pesa-centro">
@@ -113,9 +133,7 @@ const Pesas = (() => {
             </div>
             <button class="btn primary pesa-btn" data-mas="${m.id}" aria-label="Sumar ${paso} kg">+</button>
           </div></div>`;
-      }).join('')}</div>
-      <div class="card mt"><div class="card-head"><b>Tu progreso · ${CATS[st.cat].nombre}</b></div><div data-progreso>${progresoHTML(dep(), ms)}</div></div>` : `<div class="empty">Tu entrenador todavía no cargó máquinas de ${CATS[st.cat].nombre.toLowerCase()}.</div>`}`;
-    const prog = main.querySelector('[data-progreso]');
+      }).join('')}</div>` : `<div class="empty">Tu entrenador todavía no cargó máquinas de ${CATS[st.cat].nombre.toLowerCase()}.</div>`}`;
     const pintar = (id, valor) => {
       const m = DB.get('maquinas', id);
       const card = main.querySelector(`[data-maq="${id}"]`);
@@ -123,7 +141,6 @@ const Pesas = (() => {
       card.querySelector('[data-kg]').textContent = kg(valor);
       card.querySelector('[data-cambio]').innerHTML = textoCambio(cambio(dep(), m)) || `de a ${kg(m.paso || 2.5)}`;
       card.classList.remove('pulso'); void card.offsetWidth; card.classList.add('pulso');
-      if (prog) { prog.innerHTML = progresoHTML(dep(), ms); Charts.interactivo(prog); }
     };
     const guardar = (id, valor) => { anotar(me.id, id, valor); pintar(id, Math.max(0, Math.round(Number(valor) * 100) / 100)); };
     U.on(main, 'click', '[data-pcat]', (e, b) => { st.cat = b.dataset.pcat; refrescar(); });
@@ -133,7 +150,10 @@ const Pesas = (() => {
     };
     U.on(main, 'click', '[data-mas]', (e, b) => mover(b.dataset.mas, 1));
     U.on(main, 'click', '[data-menos]', (e, b) => mover(b.dataset.menos, -1));
-    U.on(main, 'click', '[data-ver]', (e, b) => detalle(me.id, b.dataset.ver, refrescar));
+    U.on(main, 'click', '[data-progreso-ver]', () => {
+      if (!progresoOn()) { U.toast('El progreso todavía no está disponible. Lo habilita tu entrenador.'); return; }
+      progresoModal(me.id, st.cat);
+    });
     // Tocar el número: se vuelve un campo para escribir el peso
     U.on(main, 'click', '[data-escribir]', (e, b) => {
       const id = b.dataset.escribir;
@@ -160,7 +180,6 @@ const Pesas = (() => {
       inp.addEventListener('blur', () => cerrar(true));
       void centro;
     });
-    if (prog) Charts.interactivo(prog);
   }
 
   /* ---------- Entrenador ---------- */
@@ -204,6 +223,7 @@ const Pesas = (() => {
     const deps = Logic.deportistasDe(st.eq || undefined).sort((a, b) => a.nombre.localeCompare(b.nombre));
     main.innerHTML = `<div class="page-head"><div><div class="eyebrow">${esc(DB.club.nombre)}</div><h1>Pesas</h1><div class="sub">Las máquinas que cargues acá les aparecen a los deportistas. Ellos solo suman o restan peso.</div></div>
         <button class="btn primary upper" data-nueva>${ICON.plus} Máquina</button></div>
+      <div class="xs muted mb">${ICON.linea} El progreso para los deportistas está <b>${progresoOn() ? 'activado' : 'apagado'}</b>. Se cambia en <a href="#/club">Club → Funciones</a>.</div>
       ${pills(st.catCoach, 'data-ccat')}
       ${ms.length ? `<div class="card flush list mb">${ms.map((m) => `<div class="list-item click" data-editar="${m.id}"><span class="li-ic" style="color:${CATS[m.categoria].color}">${ICON.pesa}</span><div class="grow" style="min-width:0"><b>${esc(m.nombre)}</b><div class="xs muted ellipsis">Peso inicial ${kg(m.peso)} · sube de a ${kg(m.paso || 2.5)}${m.nota ? ' · ' + esc(m.nota) : ''}</div></div><span class="dim">${ICON.edit}</span></div>`).join('')}</div>` : `<div class="empty mb">Todavía no hay máquinas de ${CATS[st.catCoach].nombre.toLowerCase()}. Tocá <b>+ Máquina</b> para agregar la primera.</div>`}
       ${ms.length ? `<div class="row between gap wrap mb-s"><span class="eyebrow">Peso de cada deportista</span><select class="input" data-peq style="width:auto"><option value="">Todo el club</option>${eqs.map((q) => `<option value="${q.id}" ${st.eq === q.id ? 'selected' : ''}>${esc(q.nombre)}</option>`).join('')}</select></div>
@@ -212,6 +232,7 @@ const Pesas = (() => {
         </tbody></table></div><div class="xs dim mt-s">Tocá un peso para ver cómo fue subiendo. En verde, cuánto subió desde que empezó.</div>` : ''}`;
     U.on(main, 'click', '[data-ccat]', (e, b) => { st.catCoach = b.dataset.ccat; refrescar(); });
     U.on(main, 'click', '[data-nueva]', () => maquinaModal(null, refrescar));
+
     U.on(main, 'click', '[data-editar]', (e, b) => maquinaModal(DB.get('maquinas', b.dataset.editar), refrescar));
     const sel = $('[data-peq]', main);
     if (sel) sel.onchange = () => { st.eq = sel.value; refrescar(); };
@@ -226,5 +247,5 @@ const Pesas = (() => {
       <div class="card flush list">${ms.map((m) => `<div class="list-item click" data-pesa-ver="${m.id}"><span class="tag" style="color:${CATS[m.categoria].color};border-color:${CATS[m.categoria].color}">${CATS[m.categoria].corto}</span><span class="grow small">${esc(m.nombre)}</span><b class="mono">${kg(actual(dep, m))}</b>${(() => { const c = cambio(dep, m); return c && c.kg ? `<span class="xs ${c.kg > 0 ? 'green' : 'amber'}">${c.kg > 0 ? '+' : ''}${kg(c.kg)}</span>` : ''; })()}</div>`).join('')}</div></div>`;
   }
 
-  return { CATS, maquinas, actual, historial, cambio, anotar, detalle, vistaDeportista, vistaCoach, fichaHTML, kg };
+  return { CATS, progresoOn, progresoModal, maquinas, actual, historial, cambio, anotar, detalle, vistaDeportista, vistaCoach, fichaHTML, kg };
 })();

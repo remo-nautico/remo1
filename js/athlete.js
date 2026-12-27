@@ -261,9 +261,6 @@ const Athlete = (() => {
     const principal = pendientes.find((x) => x.fecha === hoy) || pendientes[0] || null;
     const otros = pendientes.filter((x) => x !== principal);
     let fotoDe = null; // a qué entreno se asocia la foto que se elija
-    const vistos = new Set();
-    const recientes = Logic.resultadosDep(me.id).filter((r) => r.fecha >= U.addDias(hoy, -21) && r.series && r.series.length).reverse()
-      .filter((r) => { const k = `${r.tipo}|${r.titulo}`; if (vistos.has(k)) return false; vistos.add(k); return true; }).slice(0, 3);
     const item = (attr, icono, titulo, sub, extra = '') => `<div class="list-item click" ${attr}><span class="li-ic">${icono}</span><div class="grow" style="min-width:0"><b class="ellipsis" style="display:block">${titulo}</b>${sub ? `<div class="xs muted ellipsis">${sub}</div>` : ''}</div>${extra}<span class="dim">${ICON.right}</span></div>`;
     main.innerHTML = `
       <div class="eyebrow">Anotar</div><h1>¿Qué entrenaste?</h1>
@@ -273,7 +270,7 @@ const Athlete = (() => {
           <div class="small muted">${esc(U.descBloques(principal.bloques))}</div>
           <div class="anotar-modos mt">
             ${Logic.conFoto(principal.tipo) ? `<button class="modo primary" data-p-foto>${ICON.camera}<b>Foto</b><small>La IA lee la pantalla</small></button>` : ''}
-            ${principal.tipo === 'ergo' ? `<button class="modo vivo" data-p-vivo>${ICON.bt || '📶'}<b>En vivo</b><small>Conectado al PM5</small></button>` : ''}
+            ${principal.tipo === 'ergo' && Logic.funcion('vivo') ? `<button class="modo vivo" data-p-vivo>${ICON.bt || '📶'}<b>En vivo</b><small>Conectado al PM5</small></button>` : ''}
             <button class="modo ${Logic.conFoto(principal.tipo) ? '' : 'primary'}" data-p-mano>${ICON.edit}<b>${Logic.porKm(principal.tipo) ? 'Anotar el trote' : 'A mano'}</b><small>${Logic.porKm(principal.tipo) ? 'Tiempo de cada tramo' : 'Serie por serie'}</small></button>
           </div>
           <div class="row between gap wrap mt-s">${Logic.conFoto(principal.tipo) ? `<button class="link-btn xs" data-p-galeria>${ICON.image} Elegir una foto de la galería</button>` : '<span></span>'}<button class="link-btn xs" data-p-nofui>${ICON.x} No fui a este entreno</button></div>
@@ -294,8 +291,7 @@ const Athlete = (() => {
         ${item('data-libre', ICON.plus, 'Remo fuera del plan', 'Ergómetro o agua: con foto o a mano')}
         ${item('data-trote', `<span class="amber">${ICON.clock}</span>`, 'Trote', 'Anotás el tiempo de cada kilómetro')}
         ${item('data-ir-pesas', `<span style="color:#b48cff">${ICON.pesa}</span>`, 'Pesas', 'Subí o bajá el peso de cada máquina')}
-        ${item('data-vivo', `<span class="cyan">${ICON.bt || '📶'}</span>`, 'Conectar al ergómetro', 'Datos en vivo por Bluetooth (PM5)')}
-        ${recientes.slice(0, 2).map((r) => item(`data-repetir="${r.id}"`, ICON.clock, `Repetir: ${esc(r.titulo || 'Trabajo')}`, `${esc(U.cuando(r.fecha))} · ${r.series.length} serie${r.series.length > 1 ? 's' : ''}`)).join('')}
+        ${Logic.funcion('vivo') ? item('data-vivo', `<span class="cyan">${ICON.bt || '📶'}</span>`, 'Conectar al ergómetro', 'Datos en vivo por Bluetooth (PM5)') : ''}
       </div>
       <input type="file" accept="image/*" capture="environment" data-in="camara" hidden>
       <input type="file" accept="image/*" multiple data-in="galeria" hidden>`;
@@ -327,15 +323,6 @@ const Athlete = (() => {
     U.on(main, 'click', '[data-libre]', () => { flow = nuevoFlow(null, { paso: 'libre' }); pintarFlow(host); });
     U.on(main, 'click', '[data-trote]', () => { flow = nuevoFlow(null, { paso: 'libre', tipo: 'carrera', anota: ['m', 't', 'ppm'] }); pintarFlow(host); });
     U.on(main, 'click', '[data-ir-pesas]', () => { location.hash = '#/pesas'; });
-    U.on(main, 'click', '[data-repetir]', (e, b) => {
-      const r = DB.get('resultados', b.dataset.repetir);
-      if (!r) return;
-      // Mismo plan que la vez pasada: las distancias (o tiempos) de cada serie, hoy
-      const plan = r.series.map((x) => (x.metros && (!x.tiempo || x.metros % 50 === 0) ? { tipo: 'dist', valor: x.metros } : { tipo: 'tiempo', valor: Math.round(x.tiempo) }));
-      flow = nuevoFlow(null, { paso: 'serie', idx: 0, tipo: r.tipo, titulo: r.titulo, anota: ['m', 't', '/500', 'spm', 'ppm'], plan, bote: r.bote || null });
-      flow.series = plan.map((s2) => ({ metros: s2.tipo === 'dist' ? s2.valor : null, tiempo: s2.tipo === 'tiempo' ? s2.valor : null, spm: null, ppm: null }));
-      pintarFlow(host);
-    });
     U.on(main, 'click', '[data-vivo]', () => { flow = nuevoFlow(ergoPendientes()[0] || null, { paso: 'vivo', desde: 'elegir' }); pintarFlow(host); });
     U.on(main, 'click', '[data-foto]', (e, b) => {
       fotoDe = principal ? null : pendientes.find((x) => x.fecha === hoy) || null;
@@ -481,7 +468,7 @@ const Athlete = (() => {
           <div class="small muted mt-s">Foto a la pantalla de resumen o de intervalos. Podés subir varias.</div>
           <div class="row gap mt" style="justify-content:center"><button class="btn primary" data-foto="camara">${ICON.camera} Cámara</button><button class="btn" data-foto="galeria">${ICON.image} Galería</button></div>
         </div>
-        ${f.tipo === 'ergo' ? '<button class="btn block lg mt" data-vivo-ent style="border-color:rgba(61,214,208,.45);color:var(--cyan)">📶 Remar conectado al ergómetro</button>' : ''}
+        ${f.tipo === 'ergo' && Logic.funcion('vivo') ? '<button class="btn block lg mt" data-vivo-ent style="border-color:rgba(61,214,208,.45);color:var(--cyan)">📶 Remar conectado al ergómetro</button>' : ''}
         <button class="btn block lg mt-s" data-mano>${ICON.edit} Anotar serie por serie</button>
         <input type="file" accept="image/*" capture="environment" data-in="camara" hidden><input type="file" accept="image/*" multiple data-in="galeria" hidden>`;
       bindCab(main, host);
