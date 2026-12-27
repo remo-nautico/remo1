@@ -76,33 +76,91 @@ const Pesas = (() => {
   }
 
   /* ---------- Deportista ---------- */
+  // Progreso de todas las máquinas de una categoría: una línea por máquina
+  function progresoHTML(dep, ms) {
+    const con = ms.filter((m) => historial(dep, m.id).length);
+    if (!con.length) return `<div class="small muted">Cuando anotes pesos vas a ver acá cómo suben.</div>`;
+    const subido = con.reduce((a, m) => { const c = cambio(dep, m); return a + (c && c.kg > 0 ? c.kg : 0); }, 0);
+    const series = con.map((m, i) => {
+      const h = historial(dep, m.id);
+      // Arranca en el peso que puso el entrenador, si el primer registro es otro
+      const pts = h.map((x) => ({ fecha: x.f, y: x.kg, txt: kg(x.kg) }));
+      return { nombre: m.nombre, color: Charts.PALETA[i % Charts.PALETA.length], puntos: pts };
+    });
+    const dias = new Set(con.flatMap((m) => historial(dep, m.id).map((x) => x.f))).size;
+    return `<div class="row gap wrap mb-s"><div class="grow"><div class="lbl">Subiste en total</div><div class="big-num" style="font-size:26px">${subido > 0 ? '+' + kg(subido) : kg(0)}</div></div>
+        <div style="text-align:right"><div class="lbl">Días anotados</div><div class="big-num" style="font-size:26px">${dias}</div></div></div>
+      ${dias > 1 || con.length > 1 ? Charts.linea(series, { fmt: (v) => `${Math.round(v)} kg`, puntos: true, alto: 210, ancho: 380 }) : '<div class="small muted">Anotá otro día para ver la línea de progreso.</div>'}
+      <div class="xs muted mt-s">Tocá el nombre de una máquina para ver su historial.</div>`;
+  }
+
+  /* ---------- Deportista ---------- */
   function vistaDeportista(main, me, refrescar) {
     const ms = maquinas(st.cat);
-    const dep = DB.get('deportistas', me.id) || me;
+    const dep = () => DB.get('deportistas', me.id) || me;
     main.innerHTML = `<div class="eyebrow">Pesas</div><h1>¿Cuánto levantaste?</h1>
-      <div class="small muted mb">Tocá <b>+</b> o <b>−</b> para cambiar el peso de cada máquina. Se guarda solo.</div>
+      <div class="small muted mb">Tocá <b>+</b> o <b>−</b>, o tocá el número para escribir el peso. Se guarda solo.</div>
       ${pills(st.cat, 'data-pcat')}
       ${ms.length ? `<div class="col gap">${ms.map((m) => {
         const paso = m.paso || 2.5;
         return `<div class="card pesa" data-maq="${m.id}">
-          <div class="row between gap"><button class="link-btn grow" data-ver="${m.id}" style="text-align:left;min-width:0"><b class="ellipsis" style="display:block">${esc(m.nombre)}</b>${m.nota ? `<span class="xs muted ellipsis" style="display:block">${esc(m.nota)}</span>` : ''}</button><span class="dim">${ICON.chart}</span></div>
-          <div class="row gap mt" style="align-items:center">
+          <button class="link-btn pesa-nombre" data-ver="${m.id}"><b class="ellipsis">${esc(m.nombre)}</b>${m.nota ? `<span class="xs muted ellipsis">${esc(m.nota)}</span>` : ''}<span class="dim pesa-ver">${ICON.chart}</span></button>
+          <div class="pesa-ctl mt">
             <button class="btn pesa-btn" data-menos="${m.id}" aria-label="Restar ${paso} kg">−</button>
-            <div class="grow center"><div class="big-num" style="font-size:30px" data-kg>${kg(actual(dep, m))}</div><div class="xs muted">${textoCambio(cambio(dep, m)) || `de a ${kg(paso)}`}</div></div>
+            <div class="pesa-centro">
+              <button class="pesa-kg" data-escribir="${m.id}" aria-label="Escribir el peso de ${esc(m.nombre)}"><span data-kg>${kg(actual(dep(), m))}</span></button>
+              <div class="xs muted" data-cambio>${textoCambio(cambio(dep(), m)) || `de a ${kg(paso)}`}</div>
+            </div>
             <button class="btn primary pesa-btn" data-mas="${m.id}" aria-label="Sumar ${paso} kg">+</button>
           </div></div>`;
-      }).join('')}</div>` : `<div class="empty">Tu entrenador todavía no cargó máquinas de ${CATS[st.cat].nombre.toLowerCase()}.</div>`}`;
+      }).join('')}</div>
+      <div class="card mt"><div class="card-head"><b>Tu progreso · ${CATS[st.cat].nombre}</b></div><div data-progreso>${progresoHTML(dep(), ms)}</div></div>` : `<div class="empty">Tu entrenador todavía no cargó máquinas de ${CATS[st.cat].nombre.toLowerCase()}.</div>`}`;
+    const prog = main.querySelector('[data-progreso]');
+    const pintar = (id, valor) => {
+      const m = DB.get('maquinas', id);
+      const card = main.querySelector(`[data-maq="${id}"]`);
+      if (!card) return;
+      card.querySelector('[data-kg]').textContent = kg(valor);
+      card.querySelector('[data-cambio]').innerHTML = textoCambio(cambio(dep(), m)) || `de a ${kg(m.paso || 2.5)}`;
+      card.classList.remove('pulso'); void card.offsetWidth; card.classList.add('pulso');
+      if (prog) { prog.innerHTML = progresoHTML(dep(), ms); Charts.interactivo(prog); }
+    };
+    const guardar = (id, valor) => { anotar(me.id, id, valor); pintar(id, Math.max(0, Math.round(Number(valor) * 100) / 100)); };
     U.on(main, 'click', '[data-pcat]', (e, b) => { st.cat = b.dataset.pcat; refrescar(); });
     const mover = (id, signo) => {
-      const m = DB.get('maquinas', id); const d = DB.get('deportistas', me.id) || me;
-      const nuevo = Math.max(0, (actual(d, m) || 0) + signo * (m.paso || 2.5));
-      anotar(me.id, id, nuevo);
-      const card = main.querySelector(`[data-maq="${id}"]`);
-      if (card) { card.querySelector('[data-kg]').textContent = kg(nuevo); card.classList.remove('pulso'); void card.offsetWidth; card.classList.add('pulso'); }
+      const m = DB.get('maquinas', id);
+      guardar(id, Math.max(0, (actual(dep(), m) || 0) + signo * (m.paso || 2.5)));
     };
     U.on(main, 'click', '[data-mas]', (e, b) => mover(b.dataset.mas, 1));
     U.on(main, 'click', '[data-menos]', (e, b) => mover(b.dataset.menos, -1));
     U.on(main, 'click', '[data-ver]', (e, b) => detalle(me.id, b.dataset.ver, refrescar));
+    // Tocar el número: se vuelve un campo para escribir el peso
+    U.on(main, 'click', '[data-escribir]', (e, b) => {
+      const id = b.dataset.escribir;
+      const m = DB.get('maquinas', id);
+      const centro = b.parentNode;
+      const previo = actual(dep(), m);
+      const inp = document.createElement('input');
+      inp.className = 'pesa-input'; inp.inputMode = 'decimal'; inp.enterKeyHint = 'done'; inp.autocomplete = 'off';
+      inp.value = previo == null ? '' : String(previo).replace('.', ',');
+      inp.setAttribute('aria-label', 'Peso en kg');
+      b.replaceWith(inp);
+      inp.focus(); inp.select();
+      let listo = false;
+      const cerrar = (ok) => {
+        if (listo) return; listo = true;
+        const txt = String(inp.value).trim().replace(/\s*kg$/i, '').replace(',', '.');
+        const v = /^\d{1,3}(\.\d{1,2})?$/.test(txt) ? Number(txt) : NaN;
+        inp.replaceWith(b);
+        if (!ok || txt === '') return;
+        if (Number.isNaN(v)) { U.toast('Escribí el peso en kg, por ejemplo 42,5', 'error'); return; }
+        if (v !== previo) guardar(id, v);
+      };
+      inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); cerrar(true); } else if (ev.key === 'Escape') cerrar(false); });
+      inp.addEventListener('blur', () => cerrar(true));
+      void centro;
+    });
+    if (prog) Charts.interactivo(prog);
   }
 
   /* ---------- Entrenador ---------- */
