@@ -54,6 +54,25 @@ const Fotos = (() => {
       .finally(() => clearTimeout(t));
   }
 
+  // Lee las fotos con Gemini y, si Gemini no anda (caído, sin cuota, sin clave o muy lento),
+  // con el lector propio del celular. Devuelve { sesiones, fotos, local }.
+  async function leer(files, onEstado = () => {}) {
+    try {
+      return await conTiempo(Gemini.analizar(files, onEstado));
+    } catch (err) {
+      // Sesión vencida o cuenta fuera del club: no es problema de la IA
+      if (/sesión|iniciar sesión|no fue aprobada|no está en el club/i.test(err.message || '')) throw err;
+      try {
+        const r = await conTiempo(Lector.leer(files, onEstado), 90000);
+        if (r.sesiones.length && r.sesiones[0].series.length) {
+          const fotos = await Promise.all([...files].slice(0, Gemini.MAX_FOTOS).map(Gemini.fotoABase64));
+          return { sesiones: r.sesiones, fotos, local: true };
+        }
+      } catch (e2) { console.warn('Lector del celular:', e2); }
+      throw err;
+    }
+  }
+
   // Guarda (o actualiza) la foto pendiente de un deportista
   function guardar({ id, deportistaId, entrenoId, fecha, tipo, titulo, fotos, motivo }) {
     const viejo = id ? DB.get('fotos', id) : null;
@@ -189,7 +208,8 @@ Reglas:
       const out = $('[data-estado]', b.closest('[data-foto-id]'));
       b.disabled = true;
       try {
-        const { sesiones } = await conTiempo(Gemini.analizar(aFiles(f), (t) => { out.textContent = t; }));
+        const { sesiones, local } = await leer(aFiles(f), (t) => { out.textContent = t; });
+        if (local) U.toast('Gemini no respondió: lo leyó el lector del celular. Revisá bien los números.');
         out.textContent = '';
         const s = sesiones[0];
         if (!s || !s.series.length) throw new Error('no se encontraron datos en la foto.');
@@ -218,5 +238,5 @@ Reglas:
       }).join('')}</div>`;
   }
 
-  return { prepararChicas, aFiles, conTiempo, guardar, todas, deDep, resolver, verGrande, avisoCoachHTML, vistaCoach, listaDepHTML, ESPERA_IA_MS };
+  return { prepararChicas, aFiles, conTiempo, leer, guardar, todas, deDep, resolver, verGrande, avisoCoachHTML, vistaCoach, listaDepHTML, ESPERA_IA_MS };
 })();

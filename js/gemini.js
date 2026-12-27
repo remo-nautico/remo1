@@ -259,5 +259,5 @@ Reglas:
     return lista.map(normalizar).filter((s) => s.series.length);
   }
 
-  return { analizar, desdeTexto, estado, pedirClave, tieneClave: () => !!claveLocal(), MAX_FOTOS };
+  return { analizar, desdeTexto, estado, pedirClave, tieneClave: () => !!claveLocal(), fotoABase64, MAX_FOTOS };
 })();
