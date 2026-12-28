@@ -32,6 +32,35 @@ const Logic = (() => {
 
   // Completa un resultado a partir de sus series: totales, parcial medio, vatios, etc.
   // Arma los totales de un resultado a partir de sus series (se usa al guardar y al recalcular)
+  /* Trabajo de corrido con parciales: el monitor (PM5) muestra una columna ACUMULADA.
+     5:00 1210 · 10:00 1205 · 15:00 1207 son tres parciales de 5 minutos, no series de 5, 10 y 15.
+     Devuelve las series con lo de cada parcial, o null si no son acumuladas. No toca las pirámides
+     (5', 10', 15'): ahí los metros también crecen y el ritmo queda parejo.
+     total: { metros, tiempo } de la sesión, si se conoce (sirve cuando las dos columnas acumulan) */
+  function desacumular(series, tipo, total) {
+    let l = series || [];
+    if (l.length < 2 || !l.every((s) => s.metros > 0 && s.tiempo > 0)) return null;
+    const suma = (k, x) => x.reduce((a, s) => a + s[k], 0), casi = (a, b) => a > 0 && b > 0 && Math.abs(a - b) <= Math.max(2, b * 0.01);
+    // Primera fila con el total de la sesión: no es un parcial
+    const resto = l.slice(1), ult = l[l.length - 1];
+    if (resto.length > 1 && ((casi(l[0].tiempo, ult.tiempo) && casi(l[0].metros, suma('metros', resto))) || (casi(l[0].metros, ult.metros) && casi(l[0].tiempo, suma('tiempo', resto))))) l = resto;
+    const crece = (k) => l.every((s, i) => !i || s[k] > l[i - 1][k]);
+    const ritmos = (x) => x.map((s) => ritmoTipo(tipo, s.metros, s.tiempo));
+    const [min, max] = porKm(tipo) ? [150, 900] : [70, 270];
+    const parejo = (x) => { const p = ritmos(x); return p.every((v) => v >= min && v <= max) && Math.max(...p) / Math.min(...p) <= 1.35; };
+    const resta = (ks) => l.map((s, i) => ({ ...s, parcial: null, vatios: null, ...Object.fromEntries(ks.map((k) => [k, +(i ? s[k] - l[i - 1][k] : s[k]).toFixed(1)])) }));
+    if (total && crece('metros') && crece('tiempo') && casi(ult.metros, total.metros) && casi(ult.tiempo, total.tiempo)) { const x = resta(['metros', 'tiempo']); if (parejo(x)) return x; }
+    const p = ritmos(l);
+    if (Math.max(...p) / Math.min(...p) < 1.6) return null; // los ritmos ya son parejos: está bien así
+    for (const k of ['tiempo', 'metros']) {
+      if (!crece(k)) continue;
+      const x = resta([k]);
+      if (parejo(x)) return x;
+      // La foto no muestra los primeros parciales (empieza en 15:00): el primero dura lo mismo que el segundo
+      if (x.length > 2) { const y = [{ ...x[0], [k]: x[1][k] }, ...x.slice(1)]; if (l[0][k] > x[1][k] * 1.5 && parejo(y)) return y; }
+    }
+    return null;
+  }
   function armarResultado(r) {
     const conVatios = r.tipo === 'ergo' || !r.tipo;
     let series = (r.series || []).map((s) => {
@@ -242,7 +271,7 @@ const Logic = (() => {
   // ¿Es una pieza continua de 2000 m (ergo o agua)?
   function esPieza2000(r) {
     if (!r || (r.tipo !== 'ergo' && r.tipo !== 'agua')) return false;
-    if (intervalos(r.titulo) || /\d\s*['’]|\br\s*\d|c\s*\/|\brec\b|pausa|descanso/.test(sinAc(r.titulo))) return false;
+    if (!r.corrido && (intervalos(r.titulo) || /\d\s*['’]|\br\s*\d|c\s*\/|\brec\b|pausa|descanso/.test(sinAc(r.titulo)))) return false;
     const m = Number(r.metros) || (r.series || []).reduce((a, s) => a + (Number(s.metros) || 0), 0);
     return Math.abs(m - 2000) <= 5;
   }
@@ -264,7 +293,7 @@ const Logic = (() => {
     if (/sprint|\ban\b|salida|arranque|largadas/.test(t)) return 'z6';
     if (de2000 && /test|evaluaci|prueba|time trial|regata|competenc|campeonato/.test(t) && !/previo|antes del/.test(t)) return 'z5';
     const full = /\bfull\b|\bmax|a tope/.test(base);
-    const iv = intervalos(r.titulo);
+    const iv = r.corrido ? null : intervalos(r.titulo);
     const rate = ritmoDe(r);
     if (iv) {
       const corto = (iv.metros && iv.metros <= 500) || (iv.seg && iv.seg <= 120);
@@ -300,7 +329,7 @@ const Logic = (() => {
     if (!r || r.tipo !== 'ergo' || r.incompleto) return null;
     const t = sinAc(r.titulo);
     // Si el título habla de intervalos, descansos o minutos, no es un 2000 (aunque sume 2000 m)
-    if (intervalos(r.titulo) || /\d\s*['’]|\br\s*\d|c\s*\/|\brec\b|pausa|descanso/.test(t)) return null;
+    if (!r.corrido && (intervalos(r.titulo) || /\d\s*['’]|\br\s*\d|c\s*\/|\brec\b|pausa|descanso/.test(t))) return null;
     const cerca = (m) => Math.abs(m - 2000) <= 5;
     const ss = (r.series || []).map((s) => {
       const m = Number(s.metros) || 0, p = Number(s.parcial) || 0;
@@ -471,7 +500,7 @@ const Logic = (() => {
   function colorEquipo(id) { const e = equipo(id); return e ? e.color : '#9aa4b2'; }
   function nombreDep(id) { const d = DB.get('deportistas', id); return d ? d.nombre : '—'; }
 
-  return {
+  return { desacumular, intervalos,
     TIPOS, porKm, ritmoTipo, etqRitmo, etqLista, nombreRitmo, conFoto, ANOTA, MODALIDADES, CLASES, PLAZAS, NOMBRE_CLASE, VIENTOS, AGUAS, boteDe, claseDe, companerosDe, boteTxt, ultimoBote, anotadoPorTripulacion, conTimonel, esShell, METRICAS,
     armarResultado, recalcularTodos, conCategoriaManual, equipo, equipos, equiposDe, enEquipo, nombresEquipos, conEquipos, equiposEntreno, entrenoDeEquipo, eqDeEntreno, deportistasDe, entrenosDia, entrenosRango, resultadoDe, resultadosDep,
     eventosOrden, eventosDe, topEntreno, anotaronEntreno, activo, activos, antiguos, MOTIVOS_AUS, idAusencia, ausenciaDe, txtAusencia, PLAZO_ANOTAR, pideDatos, estadoAsistencia, firma, quienAnoto, RANK_METRICAS, RANK_PERIODOS, tablaRanking, FUNCIONES, funcion, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, nombreBote, mejores, metrosMes, colorEquipo, nombreDep, CATEGORIAS, categoriaDe, categoriaAuto, esPieza2000, infoCategoria, es2000, tiempo2000, ZONAS_DEF, ZONAS, normZona, zonasConfig, zonaPorRitmo, rangoTxt,

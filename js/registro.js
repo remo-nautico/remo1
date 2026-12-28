@@ -11,21 +11,29 @@ const Registro = (() => {
      Cada serie tiene distancia y tiempo a la vista, con minutos y segundos por separado (el teclado
      numérico del celular no tiene ":"). Lo que se escribe queda como texto en `st`, así no se pierde
      si la pantalla se vuelve a pintar.
-     st = { por: 'dist' | 'tiempo' (qué es igual en todas), unidad: 'm' | 'km', filas: [{ dist, min, seg, spm, ppm }] } */
+     corrido: fue una sola pieza sin pausas y cada fila es un parcial, no una serie.
+     st = { corrido, por: 'dist' | 'tiempo' (qué es igual en todas), unidad: 'm' | 'km', filas: [{ dist, min, seg, spm, ppm }] } */
   const filaVacia = () => ({ dist: '', min: '', seg: '', spm: '', ppm: '' });
-  function estadoSeries({ series, plan, tipo }) {
+  // Trabajo de corrido: un solo bloque, o bloques sin descanso entre medio
+  const planCorrido = (plan) => !!plan && plan.length > 0 && !plan.slice(0, -1).some((p) => p.descanso);
+  const tituloCorrido = (t) => /^\s*(\d+:\d{2}(:\d{2})?(\.\d)?|[\d.,]+\s*(m|mts|km|k|min|'|’))\s*$/i.test(t || '');
+  function estadoSeries({ series, plan, tipo, corrido, titulo, corregir = false }) {
     const km = Logic.porKm(tipo);
     const base = km ? 1000 : 500;
     // Una foto puede traer solo el ritmo y la distancia (o el tiempo): se completa lo que falta
     const completa = (s) => (!s.parcial || (s.metros && s.tiempo) ? s : { ...s, tiempo: s.tiempo || (s.metros ? (s.parcial * s.metros) / base : null), metros: s.metros || (s.tiempo ? Math.round((s.tiempo * base) / s.parcial) : null) });
-    const l = (series && series.length ? series.map(completa) : (plan || []).map((p) => ({ metros: p.tipo === 'dist' ? p.valor : null, tiempo: p.tipo === 'tiempo' ? p.valor : null })));
+    let leidas = series && series.length ? series.map(completa) : null;
+    // El monitor mostraba el tiempo (o los metros) acumulados: se pasa a lo de cada parcial
+    const arreglo = leidas && corregir ? Logic.desacumular(leidas, tipo) : null;
+    if (arreglo) leidas = arreglo;
+    const l = leidas || (plan || []).map((p) => ({ metros: p.tipo === 'dist' ? p.valor : null, tiempo: p.tipo === 'tiempo' ? p.valor : null }));
     const unidad = km && !l.some((s) => s.metros && s.metros < 1000) ? 'km' : 'm';
     const txt = (v) => (v == null || v === '' ? '' : String(v));
     const filas = l.map((s) => {
       const t = s.tiempo ? Math.round(s.tiempo * 10) : 0, seg = (t % 600) / 10;
       return { dist: s.metros ? String(unidad === 'km' ? +(s.metros / 1000).toFixed(3) : s.metros).replace('.', ',') : '', min: t ? String(Math.floor(t / 600)) : '', seg: t && seg ? (seg < 10 ? '0' : '') + String(seg).replace('.', ',') : '', spm: txt(s.spm), ppm: txt(s.ppm) };
     });
-    return { por: plan && plan.length && plan[0].tipo === 'tiempo' ? 'tiempo' : 'dist', unidad, filas: filas.length ? filas : [filaVacia()] };
+    return { corrido: !!(corrido ?? (arreglo || (leidas ? leidas.length > 1 && (tituloCorrido(titulo) || planCorrido(plan)) : planCorrido(plan)))), arreglado: !!arreglo, por: plan && plan.length && plan[0].tipo === 'tiempo' ? 'tiempo' : 'dist', unidad, filas: filas.length ? filas : [filaVacia()] };
   }
   function datosFila(x, unidad) {
     const tiempo = U.leerNum(x.min) * 60 + U.leerNum(x.seg);
@@ -38,10 +46,12 @@ const Registro = (() => {
     const raro = (p) => !!p && o.tipo !== 'otro' && o.tipo !== 'gimnasio' && (Logic.porKm(o.tipo) ? p < 120 || p > 1200 : p < 60 || p > 360);
     const ritmoTxt = (p) => (p ? `${U.fmtTiempo(p, Logic.porKm(o.tipo) ? 0 : 1)} ${Logic.etqRitmo(o.tipo)}${o.tipo === 'ergo' ? ` · ${U.vatiosDeParcial(p)} W` : ''}` : '');
     const inp = (k, x, ph, etq, modo = 'numeric') => `<input class="input" data-k="${k}" inputmode="${modo}" autocomplete="off" placeholder="${ph}" aria-label="${etq}" value="${esc(x[k])}">`;
+    const nom = (n = 1) => (st.corrido ? (n === 1 ? 'parcial' : 'parciales') : n === 1 ? 'serie' : 'series');
+    const Nom = (n) => nom(n)[0].toUpperCase() + nom(n).slice(1);
     function pintar() {
       const km = Logic.porKm(o.tipo), conSpm = o.spm && !km;
       const campos = (x, i) => {
-        const de = o.uno ? '' : ` de la serie ${i + 1}`;
+        const de = o.uno ? '' : ` · ${nom()} ${i + 1}`;
         const dist = `<div class="sf-c"><span>${st.unidad === 'km' ? 'Kilómetros' : 'Metros'}</span>${inp('dist', x, st.unidad === 'km' ? 'Ej: 5,3' : 'Ej: 500', 'Distancia' + de, 'decimal')}</div>`;
         const tiempo = `<div class="sf-c sf-t"><span>Tiempo</span><div class="sf-tiempo">${inp('min', x, 'min', 'Minutos' + de)}<b>:</b>${inp('seg', x, 'seg', 'Segundos' + de, 'decimal')}</div></div>`;
         return (st.por === 'tiempo' ? tiempo + dist : dist + tiempo)
@@ -49,16 +59,19 @@ const Registro = (() => {
           + (o.ppm ? `<div class="sf-c"><span>Pulso (ppm)</span>${inp('ppm', x, '—', 'Pulso' + de)}</div>` : '');
       };
       el.innerHTML = `${o.uno ? '' : `<div class="sf-top">
-          <div class="row gap-s"><span class="small muted">Series</span><button type="button" class="icon-btn sm" data-menos aria-label="Una serie menos" ${st.filas.length < 2 ? 'disabled' : ''}>−</button><b class="mono" data-n>${st.filas.length}</b><button type="button" class="icon-btn sm" data-sumar aria-label="Una serie más">+</button></div>
+          ${o.tipo === 'gimnasio' ? '' : `<div class="row gap-s"><span class="small muted">Fue</span><div class="seg">${[[1, 'de corrido'], [0, 'por series']].map(([k, t]) => `<button type="button" class="${!!k === !!st.corrido ? 'on' : ''}" data-corrido="${k}">${t}</button>`).join('')}</div></div>`}
+          <div class="row gap-s"><span class="small muted">${Nom(2)}</span><button type="button" class="icon-btn sm" data-menos aria-label="Quitar ${nom()}" ${st.filas.length < 2 ? 'disabled' : ''}>−</button><b class="mono" data-n>${st.filas.length}</b><button type="button" class="icon-btn sm" data-sumar aria-label="Sumar ${nom()}">+</button></div>
           <div class="row gap-s"><span class="small muted">Por</span><div class="seg">${[['dist', 'distancia'], ['tiempo', 'tiempo']].map(([k, t]) => `<button type="button" class="${st.por === k ? 'on' : ''}" data-por="${k}">${t}</button>`).join('')}</div></div>
           ${km ? `<div class="row gap-s"><span class="small muted">En</span><div class="seg">${[['km', 'km'], ['m', 'metros']].map(([k, t]) => `<button type="button" class="${st.unidad === k ? 'on' : ''}" data-unidad="${k}">${t}</button>`).join('')}</div></div>` : ''}
-        </div>`}
+        </div>
+        ${st.arreglado ? '<div class="small cyan mb-s" data-arreglado>El monitor mostraba el tiempo o los metros acumulados: ya los pasé a lo de cada parcial. Revisá que esté bien.</div>' : st.corrido ? '<div class="small muted mb-s">Una sola pieza sin pausas. Cada parcial lleva solo su tiempo y sus metros. Si no tenés parciales, dejá uno con el total.</div>' : ''}`}
         <div class="sf-lista ${o.uno ? 'sf-uno' : ''}">${st.filas.map((x, i) => `<div class="sf" data-fila="${i}">
-          <div class="row between gap-s sf-cab">${o.uno ? '' : `<span class="eyebrow muted">Serie ${i + 1}</span>`}<span class="mono small green grow" style="text-align:right" data-ritmo></span>${o.uno || st.filas.length < 2 ? '' : `<button type="button" class="icon-btn sm" data-quitar aria-label="Quitar la serie ${i + 1}">${ICON.x}</button>`}</div>
+          <div class="row between gap-s sf-cab">${o.uno ? '' : `<span class="eyebrow muted">${Nom()} ${i + 1}</span>`}<span class="mono small green grow" style="text-align:right" data-ritmo></span>${o.uno || st.filas.length < 2 ? '' : `<button type="button" class="icon-btn sm" data-quitar aria-label="Quitar ${nom()} ${i + 1}">${ICON.x}</button>`}</div>
           <div class="sf-campos">${campos(x, i)}</div></div>`).join('')}</div>
-        ${o.uno ? '' : `<button type="button" class="btn block mt-s" data-mas>${ICON.plus} Agregar serie</button>
+        ${o.uno ? '' : `<button type="button" class="btn block mt-s" data-mas>${ICON.plus} Agregar ${nom()}</button>
         <div class="card tight mt-s row between gap"><span class="small muted">Total</span><b class="mono small" style="text-align:right" data-total></b></div>`}
-        <div class="small amber mt-s" data-aviso hidden></div>`;
+        <div class="small amber mt-s" data-aviso hidden></div>
+        <button type="button" class="btn block mt-s" data-acumulado hidden>El tiempo está acumulado: pasarlo a parciales</button>`;
       totales();
     }
     function resumen() {
@@ -74,6 +87,7 @@ const Registro = (() => {
         tot.textContent = r.conAlgo.length ? [t.metros ? (Logic.porKm(o.tipo) ? kmTxt(t.metros) : `${t.metros.toLocaleString('es-AR')} m`) : '', t.tiempo ? U.fmtTiempo(t.tiempo) : '', ritmoTxt(t.parcial)].filter(Boolean).join(' · ') : '—';
       }
       const av = U.$('[data-aviso]', el);
+      U.$('[data-acumulado]', el).hidden = o.uno || r.completas.length < r.ds.length || !Logic.desacumular(r.ds, o.tipo);
       av.hidden = !r.malo; av.textContent = r.malo ? 'Hay un ritmo que no parece posible (en amarillo): revisá la distancia y el tiempo.' : '';
     }
     const cambio = () => { if (o.alCambiar) o.alCambiar(); };
@@ -107,10 +121,15 @@ const Registro = (() => {
     U.on(el, 'click', '[data-sumar]', () => { if (st.filas.length < 60) { nueva(); pintar(); cambio(); } });
     U.on(el, 'click', '[data-menos]', () => {
       const d = datosFila(st.filas[st.filas.length - 1], st.unidad);
-      if ((d.metros && d.tiempo) || d.spm || d.ppm) { U.toast('La última serie ya tiene datos: sacala con su ✕.', 'error'); return; }
+      if ((d.metros && d.tiempo) || d.spm || d.ppm) { U.toast(`${st.corrido ? 'El último parcial' : 'La última serie'} ya tiene datos: usá su ✕.`, 'error'); return; }
       st.filas.pop(); pintar(); cambio();
     });
     U.on(el, 'click', '[data-quitar]', (e, b) => { st.filas.splice(Number(b.closest('[data-fila]').dataset.fila), 1); pintar(); cambio(); });
+    U.on(el, 'click', '[data-corrido]', (e, b) => { st.corrido = b.dataset.corrido === '1'; pintar(); cambio(); });
+    U.on(el, 'click', '[data-acumulado]', () => {
+      const x = Logic.desacumular(resumen().ds, o.tipo);
+      if (x) { Object.assign(st, estadoSeries({ series: x, tipo: o.tipo, corrido: true }), { por: st.por, arreglado: true }); pintar(); cambio(); }
+    });
     U.on(el, 'click', '[data-por]', (e, b) => { st.por = b.dataset.por; pintar(); });
     U.on(el, 'click', '[data-unidad]', (e, b) => {
       if (b.dataset.unidad === st.unidad) return;
@@ -120,6 +139,7 @@ const Registro = (() => {
     pintar();
     return {
       resumen,
+      corrido: () => !!(o.uno || st.corrido),
       setTipo: (t) => { o.tipo = t; if (!Logic.porKm(t) && st.unidad === 'km') { st.filas.forEach((x) => { const m = datosFila(x, 'km').metros; if (m) x.dist = String(m); }); st.unidad = 'm'; } else if (Logic.porKm(t) && !resumen().ds.some((d) => d.metros)) st.unidad = 'km'; pintar(); },
       // Carga las series de un entreno del plan, si todavía no se anotó nada
       setPlan: (plan) => { if (resumen().ds.every((d) => !(d.metros && d.tiempo) && !d.spm && !d.ppm)) { Object.assign(st, estadoSeries({ plan, tipo: o.tipo })); pintar(); } },
@@ -128,11 +148,11 @@ const Registro = (() => {
       async confirmar({ conservar = false, vacio = false } = {}) {
         const { conAlgo, completas, malo } = resumen();
         const seguir = (t) => U.confirmar(t, { ok: 'Seguir igual' });
-        if (!conAlgo.length) { if (vacio) return []; U.toast(o.uno ? 'Anotá la distancia y el tiempo.' : 'Anotá la distancia y el tiempo de al menos una serie.', 'error'); return null; }
+        if (!conAlgo.length) { if (vacio) return []; U.toast(o.uno ? 'Anotá la distancia y el tiempo.' : `Anotá la distancia y el tiempo de al menos ${st.corrido ? 'un parcial' : 'una serie'}.`, 'error'); return null; }
         if (malo && !(await seguir('Hay un ritmo que no parece posible. ¿Seguir igual?'))) return null;
         const faltan = conAlgo.length - completas.length;
         if (!faltan || conservar) return conAlgo;
-        if (completas.length) return (await seguir(faltan === 1 ? 'Hay 1 serie incompleta que no se va a guardar. ¿Seguir igual?' : `Hay ${faltan} series incompletas que no se van a guardar. ¿Seguir igual?`)) ? completas : null;
+        if (completas.length) return (await seguir(faltan === 1 ? `Hay 1 ${nom()} sin completar que no se va a guardar. ¿Seguir igual?` : `Hay ${faltan} ${nom(2)} sin completar que no se van a guardar. ¿Seguir igual?`)) ? completas : null;
         const falta = conAlgo.every((d) => d.metros) ? 'el tiempo' : conAlgo.every((d) => d.tiempo) ? 'la distancia' : 'la distancia o el tiempo';
         return (await seguir(`Falta ${falta}: no se va a calcular el ritmo. ¿Seguir igual?`)) ? conAlgo : null;
       },
@@ -144,14 +164,22 @@ const Registro = (() => {
     return l.length > 1 && Logic.porKm(e.tipo) && !l.some((p) => p.descanso) && l.every((p) => p.tipo === l[0].tipo) ? [{ tipo: l[0].tipo, valor: l.reduce((a, p) => a + p.valor, 0) }] : l;
   }
   // Nombre para una sesión fuera del plan: "8 × 500 m", "Trote 5,3 km", "3 × 10'"
-  function tituloSeries(series, tipo) {
+  function tituloSeries(series, tipo, corrido) {
     if (!series.length) return '';
+    // De corrido: el total de la pieza ("35' de corrido", "2000 m")
+    if (corrido && series.length > 1) {
+      const suma = (k) => series.reduce((a, s) => a + (s[k] || 0), 0), t = Math.round(suma('tiempo')), m = suma('metros');
+      return `${Logic.porKm(tipo) ? 'Trote ' : ''}${m && m % 500 === 0 ? `${m} m` : t ? U.fmtDuracion(t) : `${m} m`} de corrido`;
+    }
     const km = Logic.porKm(tipo), pre = km ? 'Trote ' : '', n = series.length, s = series[0];
     const dist = (m) => (km && m >= 1000 ? kmTxt(m) : `${m} m`), rep = n > 1 ? `${n} × ` : '';
     if (s.metros && series.every((x) => x.metros === s.metros)) return pre + rep + dist(s.metros);
     if (s.tiempo && series.every((x) => x.tiempo === s.tiempo)) return pre + rep + (U.fmtDuracion(Math.round(s.tiempo)) || U.fmtTiempo(s.tiempo));
     return `${pre}${n} series`;
   }
+
+  // La IA puede llamar "7 × 5:00" a un trabajo de corrido: si no viene del plan, se le pone el nombre correcto
+  const tituloFinal = (t, ss, tipo, corrido, delPlan) => (t && !(corrido && !delPlan && ss.length > 1 && Logic.intervalos(t)) ? t : tituloSeries(ss, tipo, corrido));
 
   /* ---------- Bote del trabajo en el agua (clase, bote, asiento, tripulación y condiciones) ---------- */
   // Bote propuesto: el guardado, el que armó el entrenador para el entreno o el último que usó
@@ -238,7 +266,7 @@ const Registro = (() => {
       ...(existente || {}),
       id: existente ? existente.id : base.entrenoId ? `res_${base.entrenoId}_${depId}` : undefined,
       deportistaId: depId, entrenoId: base.entrenoId, fecha: base.fecha, tipo: 'agua', titulo: base.titulo,
-      categoria: base.categoria, incompleto: base.incompleto, series: ss,
+      categoria: base.categoria, incompleto: base.incompleto, series: ss, corrido: !!base.corrido,
       bote: { ...b, asiento: b.tripulacion.indexOf(depId) }, condiciones: base.condiciones, grupo: base.grupo,
       energia: existente ? existente.energia ?? null : null, coste: existente ? existente.coste ?? null : null, comentario: existente ? existente.comentario || '' : '',
       fuente: existente ? existente.fuente : 'tripulacion', creado: existente ? existente.creado : new Date().toISOString(),
@@ -310,7 +338,7 @@ const Registro = (() => {
         boteCtl = montarBote(U.$('[data-bote]', el), opts.deportistaId, botePropuesto(opts.deportistaId, r, r.entrenoId || (e && e.id)), r.condiciones, actualizarTrip);
         actualizarTrip();
         const fuente = r.fuente || opts.fuente || 'manual';
-        const series = montarSeries(U.$('[data-series-ed]', el), estadoSeries({ series: opts.series || r.series, plan: planAnotar(e), tipo }), { tipo, fuente });
+        const series = montarSeries(U.$('[data-series-ed]', el), estadoSeries({ series: opts.series || r.series, plan: planAnotar(e), tipo, corrido: r.corrido, titulo: r.titulo || opts.titulo, corregir: fuente !== 'manual' }), { tipo, fuente });
         const ent = U.$('[name=entrenoId]', el);
         const verBote = () => { wrapBote.hidden = selTipo.value !== 'agua'; series.setTipo(selTipo.value); };
         selTipo.addEventListener('change', verBote);
@@ -343,7 +371,7 @@ const Registro = (() => {
             id: r.id || (f.entrenoId ? `res_${f.entrenoId}_${opts.deportistaId}` : undefined),
             deportistaId: opts.deportistaId,
             entrenoId: f.entrenoId || null,
-            fecha: f.fecha, tipo: f.tipo, titulo: f.titulo || tituloSeries(ss, f.tipo) || 'Sesión',
+            fecha: f.fecha, tipo: f.tipo, titulo: tituloFinal(f.titulo, ss, f.tipo, series.corrido(), !!f.entrenoId) || 'Sesión', corrido: series.corrido(),
             ...(DB.session.rol === 'entrenador' ? { categoria: f.categoria || null, catEntrenador: !!f.categoria } : {}),
             incompleto: !!f.incompleto,
             series: ss,
@@ -402,7 +430,7 @@ const Registro = (() => {
     const tipo = (Logic.TIPOS[r.tipo] || {}).nombre || '';
     const kpi = (l, v, c = '') => `<div class="kpi"><div class="lbl">${l}</div><div class="v ${c}" style="font-size:18px">${v}</div></div>`;
     U.modal({
-      titulo: r.titulo || 'Sesión', sub: [dep, U.fechaLarga(r.fecha), tipo].filter(Boolean).join(' · '), ancho: 560,
+      titulo: r.titulo || 'Sesión', sub: [dep, U.fechaLarga(r.fecha), tipo, r.corrido && r.series && r.series.length > 1 ? 'de corrido' : ''].filter(Boolean).join(' · '), ancho: 560,
       html: `<div class="row gap wrap mb-s">${tagCategoria(r, true)}${r.incompleto ? '<span class="tag red">No terminado</span>' : ''}${DB.session.rol === 'entrenador' ? `<label class="row gap-s xs muted" style="margin-left:auto;max-width:100%;min-width:0">Zona <select class="input sm" data-cat-rapida style="width:auto;max-width:100%;min-width:0;flex:1;padding:4px 8px">${selectCategoria(r.catEntrenador ? Logic.normZona(r.categoria) : '', Logic.categoriaDe({ ...r, categoria: null, catEntrenador: false }), 'Como el entreno / automática')}</select></label>` : ''}</div>${r.tipo === 'agua' ? boteDetalle(r) : ''}<div class="grid3 mb">${kpi('Metros', r.metros ?? '—')}${kpi('Tiempo', U.fmtTiempo(r.tiempo))}${kpi(Logic.porKm(r.tipo) ? 'Ritmo /km' : '/500', U.fmtTiempo(r.parcial), 'green')}${kpi('Vatios', r.vatios ?? '—')}${kpi('Spm', r.spm ?? '—')}${kpi('Pulso', r.ppm ?? '—')}</div>
         ${r.series && r.series.length ? tablaSeries(r) : ''}
         <div class="small muted mt">${[r.energia ? `Energía ${r.energia}/5` : '', r.coste ? `Coste ${r.coste}/10` : ''].filter(Boolean).join(' · ')}${r.comentario ? `<br>“${e(r.comentario)}”` : ''}</div>
@@ -624,5 +652,5 @@ const Registro = (() => {
     lista.addEventListener('click', (e) => { if (e.target.closest('[data-ver-todo]')) { estado.verTodo = true; pintar(); return; } const r = e.target.closest('[data-res]'); if (r) onAbrir(r.dataset.res); });
   }
 
-  return { planAnotar, estadoSeries, montarSeries, tituloSeries, kmTxt, marcarNoFui, montarBote, botePropuesto, boteDetalle, editorModal, tablaSeries, detalleModal, toggleMedio, delMedio, medioDe, montarSesiones, chipsCategoria, delCat, seriesCategoria, selectCategoria, zonaPicker, setZona, tagCategoria, ausenciaModal, quitarAusencia };
+  return { tituloFinal, planAnotar, estadoSeries, montarSeries, tituloSeries, kmTxt, marcarNoFui, montarBote, botePropuesto, boteDetalle, editorModal, tablaSeries, detalleModal, toggleMedio, delMedio, medioDe, montarSesiones, chipsCategoria, delCat, seriesCategoria, selectCategoria, zonaPicker, setZona, tagCategoria, ausenciaModal, quitarAusencia };
 })();
