@@ -96,13 +96,16 @@ Reglas:
     const token = await DB.token();
     if (!token) {
       if (claveLocal()) return llamarDirecto(payload, signal);
-      throw new Error('Tu sesión venció: volvé a entrar.');
+      const e = new Error('Tu sesión venció: volvé a entrar.'); e.sesion = true; throw e;
     }
-    const res = await fetch(URL_FUNCION, {
+    const pedir = (t) => fetch(URL_FUNCION, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, apikey: CFG.SUPABASE_KEY },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t}`, apikey: CFG.SUPABASE_KEY },
       body: JSON.stringify(payload), signal,
     });
+    let res = await pedir(token);
+    // La función no aceptó la sesión: se renueva y se prueba una vez más
+    if (res.status === 401) { const nuevo = await DB.renovarToken(); if (nuevo) res = await pedir(nuevo); }
     if (res.status === 404 && claveLocal()) { directo = true; return llamarDirecto(payload, signal); }
     return res;
   }
@@ -151,7 +154,7 @@ Reglas:
       if (!res.ok) return { ok: false, motivo: j.error?.message || `La función respondió ${res.status}.` };
       return { ok: true, configurada: !!j.configurada, temporal: !!j.temporal };
     } catch (e) {
-      return { ok: false, motivo: 'No se pudo conectar con Supabase.' };
+      return { ok: false, motivo: e.sesion ? e.message : 'No se pudo conectar con Supabase.' };
     }
   }
 
@@ -235,6 +238,7 @@ Si no podés leer un trabajo, poné "sesiones": [] para ese código.`;
         try {
           res = await llamar({ modelo, cuerpo: cuerpo(modelo) }, signal);
         } catch (e) {
+          if (e.sesion) throw e;
           ultimo = 'no hay conexión con Gemini.';
           if (intento < REINTENTOS) { await esperar(ESPERA_MS * 2 ** (intento - 1)); continue; }
           continue modelos;

@@ -68,6 +68,10 @@ const DB = (() => {
   let derivados = new Set();        // deportistas que salen de miembros (sin ficha propia)
   let cola = new Map();             // cambios sin subir: "col\u0001id" → { op, col, id, data }
   let sincronizando = null;
+  // Supabase cerró la sesión sin que la persona lo pida. Se trabaja como sin señal: lo que se anota
+  // espera en la cola y no se borra nada del celular hasta que vuelva a entrar.
+  let vencida = false, saliendo = false;
+  const VENCIDA = 'Tu sesión venció: volvé a entrar.';
   const claveSnap = () => 'snap:' + session.userId;
   const claveCola = () => 'cola:' + session.userId;
 
@@ -78,7 +82,13 @@ const DB = (() => {
     return !!(CFG.SUPABASE_URL && CFG.SUPABASE_KEY && window.supabase && window.supabase.createClient);
   }
   function cliente() {
-    if (!sb && supabaseDisponible()) sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY);
+    if (!sb && supabaseDisponible()) {
+      sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY);
+      sb.auth.onAuthStateChange((ev, s) => {
+        if (ev === 'SIGNED_OUT') { if (session && !saliendo) { vencida = true; pintarEstado(); } }
+        else if (ev === 'TOKEN_REFRESHED' && s && session && s.user.id === session.userId) { vencida = false; pintarEstado(); }
+      });
+    }
     return sb;
   }
   function emailDe(usuario) {
@@ -162,11 +172,13 @@ const DB = (() => {
 
   // Baja lo que cambió en Supabase. completo = baja todo de nuevo.
   function sincronizar(completo = false) {
+    if (vencida) return Promise.reject(new Error(VENCIDA));
     if (sincronizando) return sincronizando;
     sincronizando = (async () => {
       await subirCola();
       const c = cliente();
       const { data: mem, error: e1 } = await c.from('miembros').select('*').eq('user_id', session.userId).maybeSingle();
+      if (vencida) throw new Error(VENCIDA);
       if (e1) throw traducirError(e1);
       if (!mem) { await IDB.del(claveSnap()); throw new Error('Tu usuario no pertenece a ningún club todavía.'); }
       const antes = { rol: session.rol, clubId: session.clubId };
@@ -180,6 +192,7 @@ const DB = (() => {
       ]);
       if (e2) throw traducirError(e2);
       if (e3) throw traducirError(e3);
+      if (vencida || !cl) throw new Error(VENCIDA);
       club = conNombre(cl);
 
       let cambios = 0;
@@ -206,9 +219,11 @@ const DB = (() => {
         // ¿Borraron algo? Si la cantidad no coincide, se comparan los ids
         const { count, error: e4 } = await c.from('registros').select('id', { count: 'exact', head: true }).eq('club_id', mem.club_id).in('coleccion', COLS_REMOTAS);
         if (e4) throw traducirError(e4);
+        if (vencida) throw new Error(VENCIDA); // sin sesión no se ve nada: no es que lo hayan borrado
         const locales = filasDeCache();
         if (count !== locales.length) {
           const ids = await paginar(() => c.from('registros').select('coleccion,id').eq('club_id', mem.club_id).in('coleccion', COLS_REMOTAS).order('coleccion').order('id'));
+          if (vencida) throw new Error(VENCIDA);
           const hay = new Set(ids.map((r) => colLocal(r.coleccion, r.id) + '\u0001' + r.id));
           locales.forEach((r) => { const k = r.coleccion + '\u0001' + r.id; if (!hay.has(k) && !cola.has(k)) { cache[r.coleccion].delete(r.id); cambios++; } });
         }
@@ -226,7 +241,9 @@ const DB = (() => {
   }
 
   /* ---------------- Cola sin conexión ---------------- */
-  const esErrorDeRed = (e) => !navigator.onLine || /fetch|network|load failed|timeout|conex/i.test((e && (e.message || e.details)) || String(e));
+  // Sin sesión Supabase puede contestar "bien" sin haber guardado nada: se toma como que no salió
+  const conVencida = (error) => error || (vencida ? new Error(VENCIDA) : null);
+  const esErrorDeRed = (e) => vencida || !navigator.onLine || /fetch|network|load failed|timeout|conex/i.test((e && (e.message || e.details)) || String(e));
   function encolar(op, col, id, data) {
     cola.set(col + '\u0001' + id, { op, col, id, data: data || null });
     guardarCola();
@@ -235,7 +252,7 @@ const DB = (() => {
   let subiendo = null;
   function subirCola() {
     if (subiendo) return subiendo;
-    if (!cola.size || !session || !session.clubId) return Promise.resolve();
+    if (!cola.size || vencida || !session || !session.clubId) return Promise.resolve();
     subiendo = (async () => {
       while (cola.size) { // también lo que se agregue mientras sube
         const [k, x] = cola.entries().next().value;
@@ -245,6 +262,7 @@ const DB = (() => {
             ? await cliente().from('registros').upsert({ club_id: session.clubId, coleccion: colRemota(x.col), id: x.id, data: x.data, updated_at: new Date().toISOString() })
             : await cliente().from('registros').delete().match({ club_id: session.clubId, coleccion: colRemota(x.col), id: x.id }));
         } catch (e) { error = e; }
+        error = conVencida(error);
         if (error && esErrorDeRed(error)) break; // sigue sin señal: se reintenta después
         if (error) { console.error(error); U.toast('No se pudo guardar un cambio hecho sin conexión: ' + traducirError(error).message, 'error'); }
         if (cola.get(k) === x) cola.delete(k); // si lo cambiaron mientras subía, queda para la próxima vuelta
@@ -258,9 +276,11 @@ const DB = (() => {
   function pintarEstado() {
     let el = document.getElementById('sync-estado');
     const sinRed = !navigator.onLine;
-    if (!session || (!sinRed && !cola.size)) { if (el) el.remove(); return; }
+    if (!session || (!sinRed && !vencida && !cola.size)) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.id = 'sync-estado'; document.body.appendChild(el); }
-    el.textContent = (sinRed ? 'Sin conexión' : 'Subiendo cambios…') + (cola.size ? ` · ${cola.size} ${cola.size === 1 ? 'cambio' : 'cambios'} por subir` : '');
+    el.classList.toggle('tocar', vencida);
+    el.onclick = vencida ? () => App.volverAEntrar() : null;
+    el.textContent = (vencida ? 'Tu sesión venció · Tocá para entrar' : sinRed ? 'Sin conexión' : 'Subiendo cambios…') + (cola.size ? ` · ${cola.size} ${cola.size === 1 ? 'cambio' : 'cambios'} por subir` : '');
   }
   window.addEventListener('online', () => { pintarEstado(); if (session && session.clubId) sincronizar().catch((e) => console.warn(e)); });
   window.addEventListener('offline', pintarEstado);
@@ -303,11 +323,12 @@ const DB = (() => {
     try {
       for (let vuelta = 0; vuelta < 5; vuelta++) {
         await enVuelo.get(k);
-        if (!session || !navigator.onLine || cola.has(k)) return { ok: false, motivo: 'red' };
+        if (!session || vencida || !navigator.onLine || cola.has(k)) return { ok: false, motivo: 'red' };
         const tabla = () => cliente().from('registros');
         const clave = { club_id: session.clubId, coleccion: colRemota(col), id };
         const { data: fila, error } = await tabla().select('data,updated_at').match(clave).maybeSingle();
         if (error) throw error;
+        if (vencida) throw new Error(VENCIDA);
         if (!fila) { cache[col].delete(id); guardarSnap(); emitir(); return { ok: false, motivo: 'falta' }; }
         const actual = { ...fila.data, id };
         const nuevo = fn(actual);
@@ -334,17 +355,19 @@ const DB = (() => {
     if (['entrenadores', 'solicitudes'].includes(col)) return;
     const { id, ...data } = obj;
     guardarSnap();
-    if (cola.size || !navigator.onLine) { encolar('put', col, id, data); subirCola(); return; }
+    if (cola.size || vencida || !navigator.onLine) { encolar('put', col, id, data); subirCola(); return; }
     let error;
     try { ({ error } = await cliente().from('registros').upsert({ club_id: session.clubId, coleccion: colRemota(col), id, data, updated_at: new Date().toISOString() })); } catch (e) { error = e; }
+    error = conVencida(error);
     if (error && esErrorDeRed(error)) { encolar('put', col, id, data); return; }
     if (error) { console.error(error); U.toast('No se pudo guardar: ' + traducirError(error).message, 'error'); }
   }
   async function borrarRemoto(col, id) {
     guardarSnap();
-    if (cola.size || !navigator.onLine) { encolar('del', col, id); subirCola(); return; }
+    if (cola.size || vencida || !navigator.onLine) { encolar('del', col, id); subirCola(); return; }
     let error;
     try { ({ error } = await cliente().from('registros').delete().match({ club_id: session.clubId, coleccion: colRemota(col), id })); } catch (e) { error = e; }
+    error = conVencida(error);
     if (error && esErrorDeRed(error)) { encolar('del', col, id); return; }
     if (error) { console.error(error); U.toast('No se pudo borrar: ' + traducirError(error).message, 'error'); }
   }
@@ -357,7 +380,7 @@ const DB = (() => {
     if (supabaseDisponible()) {
       const { data } = await cliente().auth.getSession();
       if (data && data.session) {
-        session = { modo: 'supabase', userId: data.session.user.id };
+        session = { modo: 'supabase', userId: data.session.user.id, email: data.session.user.email };
         try { await cargarSupabase(); pintarEstado(); return session; }
         catch (e) { console.error(e); session = null; throw e; }
       }
@@ -370,7 +393,8 @@ const DB = (() => {
     if (!c) throw new Error('Supabase no está configurado (js/config.js).');
     const { data, error } = await c.auth.signInWithPassword({ email: emailDe(usuario), password: pass });
     if (error) throw traducirError(error);
-    session = { modo: 'supabase', userId: data.user.id };
+    vencida = false;
+    session = { modo: 'supabase', userId: data.user.id, email: data.user.email };
     await cargarSupabase();
     return session;
   }
@@ -401,7 +425,8 @@ const DB = (() => {
     // Por ahora hay un solo club: toda cuenta nueva se suma a él (código en js/config.js)
     const rpc = await c.rpc('unirse_club', { p_codigo: CFG.CLUB_CODIGO || 'REMO01', p_nombre: nombre, p_rol: rolPedido || 'deportista' });
     if (rpc.error) throw traducirError(rpc.error);
-    session = { modo: 'supabase', userId: data.user.id };
+    vencida = false;
+    session = { modo: 'supabase', userId: data.user.id, email: data.user.email };
     await cargarSupabase();
     return session;
   }
@@ -413,7 +438,10 @@ const DB = (() => {
       await Promise.all([IDB.del(claveSnap()), IDB.del(claveCola())]);
     }
     cola = new Map(); marca = null; miembrosCache = []; derivados = new Set();
-    if (sb) await sb.auth.signOut();
+    // Solo este dispositivo: sin "local", Supabase cierra la cuenta en todos (celular y compu)
+    saliendo = true;
+    try { if (sb) await sb.auth.signOut({ scope: 'local' }); } finally { saliendo = false; }
+    vencida = false;
     session = null; club = null; cache = vacio();
     localStorage.removeItem(LS_SESION);
     pintarEstado();
@@ -475,6 +503,23 @@ const DB = (() => {
     return (data && data.session && data.session.access_token) || null;
   }
 
+  // Pide un token nuevo cuando el servidor no aceptó el que había. null si ya no hay sesión
+  async function renovarToken() {
+    const c = cliente();
+    if (!c || vencida) return null;
+    const { data, error } = await c.auth.refreshSession();
+    // Rechazada por el servidor (no por falta de señal): hay que volver a entrar aunque el token viejo todavía no haya vencido
+    if (error && [400, 401, 403].includes(error.status) && session) { vencida = true; pintarEstado(); }
+    return (data && data.session && data.session.access_token) || null;
+  }
+  // Vuelve a entrar con la misma cuenta, sin perder lo que quedó sin subir
+  async function reentrar(pass) {
+    const { error } = await cliente().auth.signInWithPassword({ email: session.email, password: pass });
+    if (error) throw traducirError(error);
+    vencida = false; pintarEstado();
+    await sincronizar();
+  }
+
   async function aprobarSolicitud(userId, rol, equipoId) {
     const sol = get('solicitudes', userId);
     if (!sol) return;
@@ -506,7 +551,7 @@ const DB = (() => {
   return {
     init, login, registrar, cambiarPass, logout, recargar,
     all, get, where, put, cambiar, parchar, putMuchos, guardarLote, del,
-    token, aprobarSolicitud, rechazarSolicitud, quitarMiembro,
+    token, renovarToken, reentrar, aprobarSolicitud, rechazarSolicitud, quitarMiembro,
     supabaseDisponible,
     // Archivos en Supabase Storage (ver js/ejemplos.js)
     deposito: (nombre) => cliente().storage.from(nombre),
