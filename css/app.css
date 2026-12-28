@@ -487,7 +487,7 @@ body.ath { background: #05070a; }
   .week-nav { width: 100%; }
   .week-nav .lbl2 { flex: 1; justify-content: center; }
   .view > .row.gap.wrap.mb > .btn { flex: 1 1 auto; }
-  .view > .row.gap.wrap.mb > .btn.primary { display: none; } /* ya está el + de la barra */
+  .view > .row.gap.wrap.mb:not(.card) > .btn.primary { display: none; } /* ya está el + de la barra */
   .week-grid { grid-template-columns: repeat(7, 132px); }
   .sess { padding: 14px; }
   .sess .title { font-size: 18px; }
