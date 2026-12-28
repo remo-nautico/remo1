@@ -11,7 +11,8 @@ const Gemini = (() => {
   const MODELOS = CFG.GEMINI_MODELOS || ['gemini-flash-latest', 'gemini-2.5-flash'];
   const REINTENTOS = 3;
   const ESPERA_MS = 2000;
-  const MAX_FOTOS = 6;
+  const MAX_FOTOS = 6;   // fotos por trabajo
+  const POR_PEDIDO = 3;  // Gemini gratis: se mandan de a 3 imágenes por pedido
   const MAX_LADO = 1280;
 
   const PROMPT = `Sos un asistente de un club de remo. Te paso una o más fotos de:
@@ -69,7 +70,7 @@ Reglas:
   const guardarClave = (k) => { try { k ? localStorage.setItem(CLAVE_LS, k.trim()) : localStorage.removeItem(CLAVE_LS); } catch (e) { /* nada */ } };
   let directo = false; // ya se vio que la función no existe en esta sesión
 
-  // Si Gemini se quedó sin cuota gratis, no se insiste por unas horas: la foto se guarda para el entrenador
+  // Si Gemini se quedó sin cuota gratis, no se insiste por unas horas: las fotos esperan en la fila
   const SIN_CUOTA_LS = 'remo-ia-sin-cuota';
   const HORAS_SIN_CUOTA = 3;
   const sinCuotaHasta = () => { try { return Number(localStorage.getItem(SIN_CUOTA_LS) || 0); } catch (e) { return 0; } };
@@ -171,17 +172,46 @@ Reglas:
     }
   }
 
+  // Más de 3 fotos: se mandan en grupos de 3 y se juntan las sesiones
   async function analizar(files, onEstado = () => {}) {
-    if (sinCuotaHasta() > Date.now()) { const e = new Error('se terminó la cuota gratis de la IA por hoy.'); e.sinCuota = true; throw e; }
     files = [...files].slice(0, MAX_FOTOS);
+    if (files.length <= POR_PEDIDO) return analizarGrupo(files, onEstado);
+    const sesiones = [], fotos = [];
+    for (let i = 0; i < files.length; i += POR_PEDIDO) {
+      const r = await analizarGrupo(files.slice(i, i + POR_PEDIDO), (t) => onEstado(`${t} (fotos ${i + 1}–${Math.min(i + POR_PEDIDO, files.length)})`));
+      sesiones.push(...r.sesiones); fotos.push(...r.fotos);
+    }
+    // Las fotos del mismo trabajo: si todas son ergo o agua, se unen en una sesión
+    const unidas = sesiones.length > 1 && sesiones.every((s) => s.medio === sesiones[0].medio)
+      ? [{ ...sesiones[0], series: sesiones.flatMap((s) => s.series) }] : sesiones;
+    return { sesiones: unidas, fotos };
+  }
+  // Lote: fotos de varios trabajos (de a 3 imágenes) en UN solo pedido, cada trabajo con su código.
+  // items: [{ codigo: 'F1', files: [File] }] → { F1: [sesiones], F2: [...] }
+  async function analizarLote(items, onEstado = () => {}) {
+    const files = items.flatMap((it) => it.files);
+    const etiquetas = []; let k = 0;
+    items.forEach((it) => { etiquetas[k] = `Trabajo ${it.codigo} (${it.files.length === 1 ? '1 foto' : it.files.length + ' fotos'}):`; k += it.files.length; });
+    const r = await analizarGrupo(files, onEstado, { etiquetas, codigos: items.map((it) => it.codigo) });
+    return r.lote;
+  }
+  const PROMPT_LOTE = `Las fotos son de VARIOS deportistas distintos. Antes de las fotos de cada trabajo va su código (F1, F2…).
+Respondé un elemento en "fotos" por cada código, con sus "sesiones" (mismas reglas). No mezcles datos de códigos distintos.
+Si no podés leer un trabajo, poné "sesiones": [] para ese código.`;
+  const ESQUEMA_LOTE = { type: 'OBJECT', properties: { fotos: { type: 'ARRAY', items: { type: 'OBJECT', properties: { codigo: { type: 'STRING' }, sesiones: ESQUEMA.properties.sesiones } } } }, required: ['fotos'] };
+
+  async function analizarGrupo(files, onEstado, lote = null) {
+    if (sinCuotaHasta() > Date.now()) { const e = new Error('se terminó la cuota gratis de la IA por ahora.'); e.sinCuota = true; throw e; }
     onEstado('Preparando fotos…');
     const fotos = await Promise.all(files.map(fotoABase64));
     const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
     const cuerpo = (modelo) => {
-      const generationConfig = { responseMimeType: 'application/json', responseSchema: ESQUEMA };
+      const generationConfig = { responseMimeType: 'application/json', responseSchema: lote ? ESQUEMA_LOTE : ESQUEMA };
       if (/gemini-3/.test(modelo)) generationConfig.thinkingConfig = { thinkingLevel: 'low' };
       return ({
-        contents: [{ parts: [{ text: PROMPT }, ...fotos.map((f) => ({ inline_data: { mime_type: f.mime, data: f.data } }))] }],
+        contents: [{ parts: [{ text: lote ? PROMPT + '\n\n' + PROMPT_LOTE : PROMPT }, ...fotos.flatMap((f, i) => [
+          ...(lote && lote.etiquetas[i] ? [{ text: lote.etiquetas[i] }] : []),
+          { inline_data: { mime_type: f.mime, data: f.data } }])] }],
         generationConfig,
       });
     };
@@ -231,6 +261,14 @@ Reglas:
     if (i0 === -1 || i1 <= i0) throw new Error('la IA no devolvió datos legibles, probá con otra foto.');
     let obj;
     try { obj = JSON.parse(texto.slice(i0, i1 + 1)); } catch (e) { throw new Error('la IA no devolvió un JSON válido.'); }
+    if (lote) {
+      const porCod = {};
+      (Array.isArray(obj.fotos) ? obj.fotos : []).forEach((x) => {
+        const cod = String(x.codigo || '').trim().toUpperCase();
+        if (lote.codigos.includes(cod)) porCod[cod] = (x.sesiones || []).map(normalizar).filter((s) => s.series.length);
+      });
+      return { lote: porCod, fotos };
+    }
     const sesiones = Array.isArray(obj.sesiones) ? obj.sesiones : [];
     return { sesiones: sesiones.map(normalizar), fotos };
   }
@@ -270,5 +308,5 @@ Reglas:
     return lista.map(normalizar).filter((s) => s.series.length);
   }
 
-  return { analizar, desdeTexto, estado, pedirClave, sinCuota: () => sinCuotaHasta() > Date.now(), marcarSinCuota, tieneClave: () => !!claveLocal(), fotoABase64, MAX_FOTOS };
+  return { analizar, analizarLote, desdeTexto, estado, pedirClave, sinCuota: () => sinCuotaHasta() > Date.now(), sinCuotaHasta, POR_PEDIDO, marcarSinCuota, tieneClave: () => !!claveLocal(), fotoABase64, MAX_FOTOS };
 })();

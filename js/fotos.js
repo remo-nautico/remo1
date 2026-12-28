@@ -63,7 +63,7 @@ const Fotos = (() => {
   }
 
   // Guarda (o actualiza) la foto pendiente de un deportista
-  function guardar({ id, deportistaId, entrenoId, fecha, tipo, titulo, fotos, motivo }) {
+  function guardar({ id, deportistaId, entrenoId, fecha, tipo, titulo, fotos, motivo, cola = false }) {
     const viejo = id ? DB.get('fotos', id) : null;
     return DB.put('fotos', {
       ...(viejo || {}),
@@ -71,6 +71,7 @@ const Fotos = (() => {
       deportistaId, entrenoId: entrenoId || null, fecha: fecha || U.hoy(), tipo: tipo || 'ergo', titulo: titulo || '',
       fotos: fotos || (viejo && viejo.fotos) || [],
       motivo: motivo || '', intentos: ((viejo && viejo.intentos) || 0) + 1,
+      cola, leyendo: null, lectura: null, intentosIA: 0,
       creado: (viejo && viejo.creado) || new Date().toISOString(),
     });
   }
@@ -88,6 +89,77 @@ const Fotos = (() => {
   function verGrande(url) {
     U.modal({ titulo: 'Foto', ancho: 900, html: `<img src="${url}" alt="" style="width:100%;border-radius:10px;display:block">` });
   }
+
+  /* ---------------- Fila de la IA: de a 3 fotos por pedido ----------------
+     Las fotos de los deportistas esperan en la fila hasta juntar 3 imágenes y se
+     mandan juntas a Gemini en UN pedido (así alcanza el límite gratis para más
+     fotos). Si en 15 minutos no se juntaron 3, se mandan igual con las que haya.
+     La fila la procesa cualquier celular del club con la app abierta: el del
+     entrenador, todas; el de un deportista, solo las suyas (permisos). */
+  const POR_PEDIDO = 3, ESPERA_GRUPO_MIN = 15, LEYENDO_VENCE_MIN = 5;
+  const enFila = (f) => f.cola && f.fotos && f.fotos.length && !f.lectura;
+  const ocupada = (f) => f.leyendo && Date.now() - Date.parse(f.leyendo) < LEYENDO_VENCE_MIN * 60e3;
+  const esCoach = () => DB.session && DB.session.rol === 'entrenador';
+  function fila() {
+    const yo = DB.session && DB.session.userId;
+    return DB.all('fotos').filter((f) => enFila(f) && !ocupada(f) && (esCoach() || f.deportistaId === yo))
+      .sort((a, b) => (a.creado || '').localeCompare(b.creado || ''));
+  }
+  // Toma de la fila trabajos enteros hasta 3 imágenes
+  function armarGrupo(l) {
+    const g = []; let n = 0;
+    for (const f of l) { const k = Math.min(f.fotos.length, POR_PEDIDO); if (n + k > POR_PEDIDO) break; g.push(f); n += k; }
+    return { g, lleno: n >= POR_PEDIDO || g.length < l.length };
+  }
+  const lecturaDe = (s) => ({ series: s.series, medio: s.medio, descripcion: s.descripcion || '', fecha: s.fecha || null, cuando: new Date().toISOString() });
+  let procesando = false;
+  // forzar: manda aunque no haya 3 ni pasaron 15 minutos. Devuelve cuántas leyó.
+  async function procesarFila({ forzar = false, onEstado = () => {} } = {}) {
+    if (procesando || !DB.session || Gemini.sinCuota()) return 0;
+    procesando = true;
+    let hechas = 0;
+    try {
+      for (;;) {
+        const l = fila();
+        if (!l.length) break;
+        const { g, lleno } = armarGrupo(l);
+        const viejo = Date.now() - Date.parse(l[0].creado || 0) >= ESPERA_GRUPO_MIN * 60e3;
+        if (!forzar && !lleno && !viejo) break; // todavía se espera a juntar 3
+        const ahora = new Date().toISOString();
+        g.forEach((f) => DB.put('fotos', { ...f, leyendo: ahora }));
+        onEstado(`Leyendo ${g.length === 1 ? '1 foto' : g.length + ' fotos'} con IA…`);
+        try {
+          const r = await conTiempo(Gemini.analizarLote(g.map((f, i) => ({ codigo: `F${i + 1}`, files: aFiles(f).slice(0, POR_PEDIDO) }))), 90000);
+          g.forEach((f, i) => {
+            const act = DB.get('fotos', f.id); if (!act) return;
+            const s = (r[`F${i + 1}`] || [])[0];
+            if (s) { DB.put('fotos', { ...act, cola: false, leyendo: null, lectura: lecturaDe(s) }); hechas++; }
+            else DB.put('fotos', { ...act, cola: false, leyendo: null, motivo: 'La IA no encontró los datos en la foto.' });
+          });
+        } catch (err) {
+          console.warn('Fila de la IA:', err);
+          // Sin cuota o sin conexión: vuelven a la fila. Otro error: se prueba una vez más y después queda para el entrenador
+          const vuelve = err.sinCuota || err.lento || /conexión|demanda/.test(err.message);
+          g.forEach((f) => {
+            const act = DB.get('fotos', f.id); if (!act) return;
+            const n = (act.intentosIA || 0) + (vuelve ? 0 : 1);
+            DB.put('fotos', { ...act, leyendo: null, intentosIA: n, cola: n < 2, motivo: err.message });
+          });
+          break;
+        }
+      }
+    } finally { procesando = false; }
+    return hechas;
+  }
+  // Cada minuto se mira la fila; si se leyó algo, se avisa
+  setInterval(async () => {
+    if (!DB.session || document.visibilityState === 'hidden') return;
+    const yo = DB.session.userId;
+    const n = await procesarFila().catch(() => 0);
+    if (!n) return;
+    if (esCoach()) { if (location.hash === '#/fotos' && !document.querySelector('.modal-bg')) App.route(); }
+    else if (deDep(yo).some((f) => f.lectura)) U.toast('La IA ya leyó tu foto: entrá a Anotar para revisarla y enviarla', 'ok');
+  }, 60e3);
 
   /* ---------------- Exportar a otra IA ----------------
      Para cuando la IA de la app no anda: se descargan (o comparten) las fotos y se copia
@@ -310,10 +382,12 @@ Reglas:
     const tok = main._fotosTok = {};
     const on = (sel, fn) => U.on(main, 'click', sel, (ev, b) => { if (main._fotosTok === tok) fn(ev, b); });
     main.innerHTML = `<div class="page-head"><div><div class="eyebrow">Foto + IA</div><h1>Fotos para revisar</h1></div></div>
-      <p class="small muted" style="margin-top:0">Fotos que los deportistas subieron y la IA no pudo leer. Lo más fácil: <b>Pasar todas a una IA</b> baja un solo archivo con todas las fotos para adjuntar en Gemini, ChatGPT o Claude; pegás la respuesta y revisás cada una. Al guardar, el trabajo queda anotado y la foto se borra.</p>
+      <p class="small muted" style="margin-top:0">Las fotos de los deportistas esperan en la fila y la IA las lee de a 3 (o a los 15 minutos, si no se juntan 3). Si no puede, quedan acá. También podés <b>Pasar todas a una IA</b>: baja un solo archivo con todas las fotos para adjuntar en Gemini, ChatGPT o Claude; pegás la respuesta y revisás cada una. Al guardar, el trabajo queda anotado y la foto se borra.</p>
       ${l.length ? `<div class="card tight row gap wrap mb" style="align-items:center"><div class="grow small"><b>${l.length} foto${l.length > 1 ? 's' : ''} pendiente${l.length > 1 ? 's' : ''}</b>${leidas.length ? ` · <span class="green">${leidas.length} ya leída${leidas.length > 1 ? 's' : ''} por la IA</span>` : ''}</div>
           ${leidas.length ? `<button class="btn sm primary" data-revisar-todas>${ICON.check} Revisar y guardar (${leidas.length})</button>` : ''}
-          <button class="btn sm ${leidas.length ? '' : 'primary'}" data-lote>${ICON.sparkle} Pasar todas a una IA</button></div>` : ''}
+          ${l.length > leidas.length ? `<button class="btn sm ${leidas.length ? '' : 'primary'}" data-leer-todas>${ICON.sparkle} Leer todas con IA</button>` : ''}
+          <button class="btn sm" data-lote>${ICON.sparkle} Pasar todas a una IA</button></div>` : ''}
+      <div class="xs mb" data-cola></div>
       ${l.length ? `<div class="fotos-grid">${l.map((f) => {
         const e = f.entrenoId ? DB.get('entrenos', f.entrenoId) : null;
         return `<div class="card foto-card" data-foto-id="${f.id}">
@@ -322,6 +396,7 @@ Reglas:
           <div class="small">${esc(e ? e.titulo : f.titulo || 'Sesión libre')}</div>
           <div class="xs muted">${esc(cuandoTxt(f))}${f.intentos > 1 ? ` · ${f.intentos} intentos` : ''}</div>
           ${f.motivo ? `<div class="xs muted mt-s">Motivo: ${esc(f.motivo)}</div>` : ''}
+          ${!f.lectura && f.cola ? `<div class="xs cyan mt-s">${ICON.clock || ''} En la fila de la IA (se manda de a 3, o a los 15 minutos)</div>` : ''}
           ${f.lectura ? `<div class="small green mt-s">${ICON.check} Leída por la IA: ${f.lectura.series.length} serie${f.lectura.series.length > 1 ? 's' : ''}</div><button class="btn sm primary mt-s" data-revisar>Revisar y guardar</button>` : ''}
           <div class="row gap wrap mt"><button class="btn sm ${f.lectura ? '' : 'primary'}" data-ia>${ICON.sparkle} Leer con IA</button><button class="btn sm" data-otra-ia title="Copiar instrucciones y fotos para ChatGPT, Gemini o Claude">${ICON.sparkle} Otra IA</button><button class="btn sm" data-mano>${ICON.edit} Cargar a mano</button><span class="grow"></span><button class="icon-btn sm" data-borrar title="Borrar foto">${ICON.trash}</button></div>
           <div class="xs" data-estado></div>
@@ -361,6 +436,18 @@ Reglas:
     };
     on('[data-revisar]', (ev, b) => { const f = de(b); if (f && f.lectura) revisarEnFila([f.id]); });
     on('[data-revisar-todas]', () => revisarEnFila(leidas.map((f) => f.id)));
+    // Leer todas con IA ya, sin esperar a juntar 3 ni los 15 minutos (igual van de a 3 por pedido)
+    on('[data-leer-todas]', async (ev, btn) => {
+      const msg = $('[data-cola]', main);
+      // Las que la IA ya no pudo leer también entran a la fila
+      l.filter((f) => !f.lectura && !f.cola).forEach((f) => DB.put('fotos', { ...f, cola: true, intentosIA: 0 }));
+      btn.disabled = true;
+      const n = await procesarFila({ forzar: true, onEstado: (t) => { msg.textContent = t; } });
+      if (main._fotosTok !== tok) return;
+      const quedan = todas().filter((f) => !f.lectura).length;
+      U.toast(n ? `La IA leyó ${n}${quedan ? ` · ${quedan} sin leer` : ''}` : Gemini.sinCuota() ? 'Se terminó la cuota gratis de la IA por ahora' : 'La IA no pudo leerlas', n ? 'ok' : 'error');
+      vistaCoach(main);
+    });
     on('[data-lote]', () => loteModal(l, (n) => { U.toast(`La IA leyó ${n} de ${l.length}: revisalas y guardalas`, 'ok'); vistaCoach(main); setTimeout(() => { const b = $('[data-revisar-todas]', main); if (b) b.focus(); }, 50); }));
     on('[data-otra-ia]', (ev, b) => {
       const f = de(b); if (!f) return;
@@ -393,13 +480,14 @@ Reglas:
   function listaDepHTML(depId) {
     const l = deDep(depId);
     if (!l.length) return '';
-    return `<div class="eyebrow mt-l mb-s">Fotos guardadas sin leer</div>
+    return `<div class="eyebrow mt-l mb-s">Tus fotos</div>
       <div class="card flush list">${l.map((f) => {
         const e = f.entrenoId ? DB.get('entrenos', f.entrenoId) : null;
-        return `<div class="list-item" data-foto-id="${f.id}"><img class="li-foto" src="${f.fotos[0]}" alt="" data-ver-foto="0"><div class="grow" style="min-width:0"><b class="ellipsis" style="display:block">${esc(e ? e.titulo : f.titulo || 'Trabajo')}</b><div class="xs muted ellipsis">${esc(U.cuando(f.fecha))} · el entrenador la puede cargar</div></div>
-          <button class="btn sm" data-reintentar>Reintentar</button><button class="icon-btn sm" data-borrar-foto title="Borrar">${ICON.trash}</button></div>`;
+        const estado = f.lectura ? '<span class="green">la IA ya la leyó</span>' : f.cola ? 'en la fila de la IA (como mucho 15 min)' : 'el entrenador la puede cargar';
+        return `<div class="list-item" data-foto-id="${f.id}"><img class="li-foto" src="${f.fotos[0]}" alt="" data-ver-foto="0"><div class="grow" style="min-width:0"><b class="ellipsis" style="display:block">${esc(e ? e.titulo : f.titulo || 'Trabajo')}</b><div class="xs muted ellipsis">${esc(U.cuando(f.fecha))} · ${estado}</div></div>
+          ${f.lectura ? '<button class="btn sm primary" data-revisar-foto>Revisar</button>' : f.cola ? '' : '<button class="btn sm" data-reintentar>Reintentar</button>'}<button class="icon-btn sm" data-borrar-foto title="Borrar">${ICON.trash}</button></div>`;
       }).join('')}</div>`;
   }
 
-  return { armarPDF, promptLote, leerLote, prepararChicas, aFiles, conTiempo, leer, guardar, todas, deDep, resolver, verGrande, avisoCoachHTML, vistaCoach, listaDepHTML, ESPERA_IA_MS };
+  return { procesarFila, armarPDF, promptLote, leerLote, prepararChicas, aFiles, conTiempo, leer, guardar, todas, deDep, resolver, verGrande, avisoCoachHTML, vistaCoach, listaDepHTML, ESPERA_IA_MS };
 })();
