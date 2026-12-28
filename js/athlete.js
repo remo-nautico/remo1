@@ -492,7 +492,7 @@ const Athlete = (() => {
     }
 
     if (f.paso === 'final') {
-      const res = Logic.armarResultado({ series: f.series, tipo: f.tipo, fuente: f.fuente, bote: f.bote, condiciones: f.condiciones, deportistaId: yo().id });
+      const res = Logic.armarResultado({ series: f.series, corrido: !!f.corrido, tipo: f.tipo, fuente: f.fuente, bote: f.bote, condiciones: f.condiciones, deportistaId: yo().id });
       main.innerHTML = cabFlow('Revisá y enviá', U.cuando(f.fecha).toUpperCase()) + `
         <div class="card hl"><div class="eyebrow">${esc(f.titulo || 'Sesión')}</div>
           <div class="grid3 mt"><div><div class="lbl">${Logic.porKm(f.tipo) ? 'Distancia' : 'Metros'}</div><div class="mono" style="font-size:20px;font-weight:700">${Logic.porKm(f.tipo) ? (res.metros ? Registro.kmTxt(res.metros) : '—') : U.fmtMetros(res.metros)}</div></div><div><div class="lbl">${Logic.porKm(f.tipo) ? 'Ritmo /km' : '/500 medio'}</div><div class="mono green" style="font-size:20px;font-weight:700">${U.fmtTiempo(res.parcial)}</div></div><div><div class="lbl">${f.tipo === 'agua' ? 'Spm' : f.tipo === 'ergo' ? 'Vatios' : 'Pulso'}</div><div class="mono" style="font-size:20px;font-weight:700">${(f.tipo === 'agua' ? res.spm : f.tipo === 'ergo' ? res.vatios : res.ppm) ?? '—'}</div></div></div></div>
@@ -507,7 +507,7 @@ const Athlete = (() => {
         const r = DB.put('resultados', Logic.armarResultado({
           id: f.entrenoId ? `res_${f.entrenoId}_${me.id}` : undefined,
           deportistaId: me.id, entrenoId: f.entrenoId, fecha: f.fecha, tipo: f.tipo, titulo: f.titulo || 'Sesión libre',
-          series: f.series, energia: f.energia, coste: f.coste, comentario: f.comentario, fuente: f.fuente, creado: new Date().toISOString(), ...Logic.firma(),
+          series: f.series, corrido: !!f.corrido, energia: f.energia, coste: f.coste, comentario: f.comentario, fuente: f.fuente, creado: new Date().toISOString(), ...Logic.firma(),
           ...(f.tipo === 'agua' ? { bote: f.bote, condiciones: f.condiciones, grupo: f.grupo || (f.bote && f.bote.tripulacion.filter(Boolean).length > 1 ? U.uid() : null) } : {}),
         }));
         Fotos.resolver(me.id, f.entrenoId, f.fotoId, r);
@@ -527,7 +527,7 @@ const Athlete = (() => {
     // El trote es de corrido. Solo va por series si el plan tiene descansos (pasadas)
     const pasadas = f.plan.length > 1 && f.plan.some((p) => p.descanso);
     const corrido = Logic.porKm(f.tipo) && !pasadas && f.fuente === 'manual';
-    const nuevo = (series, plan) => Registro.estadoSeries({ series, plan, tipo: f.tipo });
+    const nuevo = (series, plan) => Registro.estadoSeries({ series, plan, tipo: f.tipo, corrido: series ? f.corrido : undefined, titulo: f.titulo, corregir: f.fuente !== 'manual' });
     const uno = nuevo(null, corrido && f.entrenoId ? Registro.planAnotar(DB.get('entrenos', f.entrenoId)) : []);
     uno.filas.length = 1;
     return { corrido, uno, series: nuevo(f.fuente === 'manual' ? null : f.series, f.plan) };
@@ -548,7 +548,7 @@ const Athlete = (() => {
       ${!manual && !f.entrenoId ? `<div class="field"><label>Nombre</label><input class="input" data-titulo value="${esc(f.titulo)}"></div>` : ''}
       ${manual && !f.entrenoId && Logic.conFoto(f.tipo) ? `<div class="row gap-s wrap mb small"><span class="muted grow">¿Tenés foto de la pantalla?</span><button type="button" class="btn sm" data-foto="camara">${ICON.camera} Cámara</button><button type="button" class="btn sm" data-foto="galeria">${ICON.image} Galería</button></div>` : ''}
       <div data-series-ed></div>
-      ${!manual && f.plan.length && f.plan.length !== f.series.length ? `<div class="small amber mt">El plan tenía ${f.plan.length} series y acá hay ${f.series.length}. Revisá que esté bien.</div>` : ''}
+      ${!manual && !f.mano.series.corrido && f.plan.length && f.plan.length !== f.series.length ? `<div class="small amber mt">El plan tenía ${f.plan.length} series y acá hay ${f.series.length}. Revisá que esté bien.</div>` : ''}
       ${km && manual ? `<button type="button" class="link-btn small mt" data-modo-t="${corrido ? 'series' : 'corrido'}">${corrido ? '¿Hiciste pasadas con descanso? Anotar por series' : 'Fue todo de corrido'}</button>` : ''}
       <input type="file" accept="image/*" capture="environment" data-in="camara" hidden><input type="file" accept="image/*" multiple data-in="galeria" hidden>
       <div class="sticky-foot"><button class="btn primary block lg upper" data-sig>${manual ? 'Siguiente ›' : 'Todo bien ›'}</button></div>`;
@@ -576,8 +576,8 @@ const Athlete = (() => {
       if (ocupado) return; ocupado = true;
       const ss = await ctl.confirmar({ conservar: !manual, vacio: f.tipo === 'gimnasio' }).finally(() => { ocupado = false; });
       if (!ss || flow !== f) return;
-      f.series = f.manoDe = ss;
-      if (!f.entrenoId && manual) f.titulo = Registro.tituloSeries(ss, f.tipo);
+      f.series = f.manoDe = ss; f.corrido = ctl.corrido();
+      if (!f.entrenoId) f.titulo = manual ? Registro.tituloSeries(ss, f.tipo, f.corrido) : Registro.tituloFinal(f.titulo, ss, f.tipo, f.corrido);
       f.paso = f.tipo === 'agua' ? 'bote' : 'bienestar'; pintarFlow(host);
     };
   }

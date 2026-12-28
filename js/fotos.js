@@ -280,6 +280,7 @@ Reglas:
 - Si las fotos son del mismo entrenamiento (resumen + intervalos), unilas en UNA sola sesión.
 - Tiempos como texto "m:ss.d" o "h:mm:ss". "parcial" es el promedio /500m, "spm" las paladas por minuto, "ppm" el pulso.
 - En "series" va un elemento por cada intervalo o parcial, en orden. En un PM5 la primera fila de la tabla es el total: NO la repitas como serie.
+- Si el trabajo es de corrido (una sola pieza sin descansos), el monitor muestra el tiempo o los metros ACUMULADOS (5:00, 10:00, 15:00…): poné en cada serie solo lo de ese parcial (5:00, 5:00, 5:00…).
 - Si un dato no se ve, poné null. No inventes datos.`;
   }
   function descargar(f) {
@@ -398,6 +399,7 @@ Reglas:
 - Las fotos del mismo código van en UNA sola sesión (resumen + intervalos).
 - Tiempos como texto "m:ss.d" o "h:mm:ss". "parcial" es el promedio /500m, "spm" las paladas por minuto, "ppm" el pulso.
 - En "series" va un elemento por cada intervalo o parcial, en orden. En un PM5 la primera fila de la tabla es el total: NO la repitas como serie.
+- Si el trabajo es de corrido (una sola pieza sin descansos), el monitor muestra el tiempo o los metros ACUMULADOS (5:00, 10:00, 15:00…): poné en cada serie solo lo de ese parcial (5:00, 5:00, 5:00…).
 - Si no podés leer una foto, poné "sesiones":[] para ese código. Si un dato no se ve, poné null. No inventes datos.`;
   }
   // Lee la respuesta de la IA: { F1: sesión, F2: sesión… }

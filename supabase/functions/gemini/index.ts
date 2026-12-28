@@ -49,6 +49,7 @@ Reglas:
 - "parcial" es el promedio /500m. "spm" son paladas por minuto (s/m o SPM). "ppm" es el pulso (corazón) si aparece.
 - En "series" va un elemento por cada intervalo o parcial, en orden, con sus metros, tiempo, parcial, spm, ppm y vatios.
   En un PM5 la primera fila de la tabla es el total o promedio de la sesión: NO la repitas como serie.
+- El trabajo puede ser DE CORRIDO (una sola pieza sin descansos, con parciales) y no por intervalos. En ese caso el monitor muestra una columna ACUMULADA: el tiempo (5:00, 10:00, 15:00…) o los metros (500, 1000, 1500…). Poné en cada serie lo de ESE parcial, no lo acumulado: si dice 10:00 y el parcial anterior dice 5:00, su tiempo es "5:00.0". La "descripcion" es el total de la pieza, ej "35:00" o "5000m", sin "x".
 - Si un dato no se ve, poné null. No inventes datos.`;
 
 const T = (t: string) => ({ type: t, nullable: true });
