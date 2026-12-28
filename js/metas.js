@@ -136,7 +136,7 @@ const Metas = (() => {
         $('form', el).onsubmit = (e) => {
           e.preventDefault();
           const t = TIPOS[sel.value];
-          const meta = t.unidad === 'tiempo' ? U.parseTiempo(inp.value) : Number(String(inp.value).replace(/\./g, '').replace(',', '.'));
+          const meta = t.unidad === 'tiempo' ? U.leerTiempo(inp.value) : Number(String(inp.value).replace(/\./g, '').replace(',', '.'));
           if (!meta || meta <= 0) { U.toast(t.unidad === 'tiempo' ? 'Escribí la meta como 7:00.0' : 'Escribí un número', 'error'); return; }
           const o = { id: U.uid('obj_'), tipo: sel.value, meta, base: t.actual(me.id), hasta: $('[name=hasta]', el).value || null, creado: U.hoy() };
           const yo = DB.get('deportistas', me.id) || me;

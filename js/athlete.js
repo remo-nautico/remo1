@@ -271,7 +271,7 @@ const Athlete = (() => {
           <div class="anotar-modos mt">
             ${Logic.conFoto(principal.tipo) ? `<button class="modo primary" data-p-foto>${ICON.camera}<b>Foto</b><small>La IA lee la pantalla</small></button>` : ''}
             ${principal.tipo === 'ergo' && Logic.funcion('vivo') ? `<button class="modo vivo" data-p-vivo>${ICON.bt || '📶'}<b>En vivo</b><small>Conectado al PM5</small></button>` : ''}
-            <button class="modo ${Logic.conFoto(principal.tipo) ? '' : 'primary'}" data-p-mano>${ICON.edit}<b>${Logic.porKm(principal.tipo) ? 'Anotar el trote' : 'A mano'}</b><small>${Logic.porKm(principal.tipo) ? 'Tiempo de cada tramo' : 'Serie por serie'}</small></button>
+            <button class="modo ${Logic.conFoto(principal.tipo) ? '' : 'primary'}" data-p-mano>${ICON.edit}<b>${Logic.porKm(principal.tipo) ? 'Anotar el trote' : 'A mano'}</b><small>${Logic.porKm(principal.tipo) ? 'Distancia y tiempo' : 'Serie por serie'}</small></button>
           </div>
           <div class="row between gap wrap mt-s">${Logic.conFoto(principal.tipo) ? `<button class="link-btn xs" data-p-galeria>${ICON.image} Elegir una foto de la galería</button>` : '<span></span>'}<button class="link-btn xs" data-p-nofui>${ICON.x} No fui a este entreno</button></div>
         </div>`
@@ -289,7 +289,7 @@ const Athlete = (() => {
       <div class="eyebrow mt-l mb-s">Otro trabajo</div>
       <div class="card flush list">
         ${item('data-libre', ICON.plus, 'Remo fuera del plan', 'Ergómetro o agua: con foto o a mano')}
-        ${item('data-trote', `<span class="amber">${ICON.clock}</span>`, 'Trote', 'Anotás el tiempo de cada kilómetro')}
+        ${item('data-trote', `<span class="amber">${ICON.clock}</span>`, 'Trote', 'Distancia y tiempo')}
         ${item('data-ir-pesas', `<span style="color:#b48cff">${ICON.pesa}</span>`, 'Pesas', 'Subí o bajá el peso de cada máquina')}
         ${Logic.funcion('vivo') ? item('data-vivo', `<span class="cyan">${ICON.bt || '📶'}</span>`, 'Conectar al ergómetro', 'Datos en vivo por Bluetooth (PM5)') : ''}
       </div>
@@ -334,7 +334,7 @@ const Athlete = (() => {
       DB.del('fotos', b.closest('[data-foto-id]').dataset.fotoId); vElegir(host);
     });
     U.on(main, 'click', '[data-libre]', () => { flow = nuevoFlow(null, { paso: 'libre' }); pintarFlow(host); });
-    U.on(main, 'click', '[data-trote]', () => { flow = nuevoFlow(null, { paso: 'libre', tipo: 'carrera', anota: ['m', 't', 'ppm'] }); pintarFlow(host); });
+    U.on(main, 'click', '[data-trote]', () => { flow = nuevoFlow(null, { paso: 'trote', tipo: 'carrera', anota: ['m', 't', 'ppm'] }); pintarFlow(host); });
     U.on(main, 'click', '[data-ir-pesas]', () => { location.hash = '#/pesas'; });
     U.on(main, 'click', '[data-vivo]', () => { flow = nuevoFlow(ergoPendientes()[0] || null, { paso: 'vivo', desde: 'elegir' }); pintarFlow(host); });
     U.on(main, 'click', '[data-foto]', (e, b) => {
@@ -369,6 +369,7 @@ const Athlete = (() => {
   }
 
   function pasos() {
+    if (Logic.porKm(flow.tipo)) return { total: 3, actual: { trote: 1, bienestar: 2, final: 3 }[flow.paso] || 0 };
     const n = flow.series.length || 1;
     const b = flow.tipo === 'agua' ? 1 : 0; // en el agua hay un paso más: el bote
     return { total: n + 2 + b, actual: flow.paso === 'serie' ? flow.idx + 1 : flow.paso === 'bote' ? n + 1 : flow.paso === 'bienestar' ? n + 1 + b : flow.paso === 'final' ? n + 2 + b : 0 };
@@ -421,13 +422,12 @@ const Athlete = (() => {
     }
 
     if (f.paso === 'libre') {
-      main.innerHTML = cabFlow(Logic.porKm(f.tipo) ? 'Trote' : 'Sesión libre', 'Nueva sesión') + `
+      main.innerHTML = cabFlow('Sesión libre', 'Nueva sesión') + `
         <form class="mt">
           <div class="field"><label>Fecha</label><input type="date" name="fecha" value="${f.fecha}"></div>
           <div class="field"><label>Tipo</label><select name="tipo">${Object.entries(Logic.TIPOS).filter(([k]) => k !== 'gimnasio').map(([k, t]) => `<option value="${k}" ${f.tipo === k ? 'selected' : ''}>${t.nombre}</option>`).join('')}</select></div>
-          <div class="row gap"><div class="field" style="width:80px"><label>Series</label><input name="reps" inputmode="numeric" value="${Logic.porKm(f.tipo) ? 5 : 1}"></div><div class="field grow"><label>De</label><input name="valor" inputmode="decimal" value="${Logic.porKm(f.tipo) ? 1 : 2000}"></div>
-          <div class="field" style="width:110px"><label>&nbsp;</label><select name="u"><option value="dist">metros</option><option value="km" ${Logic.porKm(f.tipo) ? 'selected' : ''}>km</option><option value="tiempo">minutos</option></select></div></div>
-          <div class="xs muted mb" data-trote-hint ${Logic.porKm(f.tipo) ? '' : 'hidden'}>Trote: anotás el tiempo de cada tramo y la app saca tu ritmo por kilómetro. Por ejemplo, 5 series de 1 km.</div>
+          <div class="row gap"><div class="field" style="width:80px"><label>Series</label><input name="reps" inputmode="numeric" value="1"></div><div class="field grow"><label>De</label><input name="valor" inputmode="decimal" value="2000"></div>
+          <div class="field" style="width:110px"><label>&nbsp;</label><select name="u"><option value="dist">metros</option><option value="km">km</option><option value="tiempo">minutos</option></select></div></div>
           <div class="photo-zone mb" data-zona-foto style="padding:14px" ${Logic.conFoto(f.tipo) ? '' : 'hidden'}><div class="small">¿Tenés foto de la pantalla?</div><div class="row gap mt-s" style="justify-content:center"><button type="button" class="btn sm primary" data-foto="camara">${ICON.camera} Cámara</button><button type="button" class="btn sm" data-foto="galeria">${ICON.image} Galería</button></div></div>
           <button class="btn primary block lg upper">Anotar a mano ›</button>
         </form>
@@ -436,10 +436,9 @@ const Athlete = (() => {
       bindFotos(main, host);
       const selT = $('[name=tipo]', main);
       selT.onchange = () => {
-        const trote = Logic.porKm(selT.value);
-        $('[data-zona-foto]', main).hidden = !Logic.conFoto(selT.value);
-        $('[data-trote-hint]', main).hidden = !trote;
-        if (trote) { $('[name=u]', main).value = 'km'; $('[name=valor]', main).value = '1'; $('[name=reps]', main).value = '5'; }
+        f.tipo = selT.value; f.fecha = $('[name=fecha]', main).value || f.fecha;
+        if (Logic.porKm(f.tipo)) { f.paso = 'trote'; pintarFlow(host); return; } // el trote tiene su propia pantalla
+        $('[data-zona-foto]', main).hidden = !Logic.conFoto(f.tipo);
       };
       $('form', main).onsubmit = (e) => {
         e.preventDefault();
@@ -458,8 +457,9 @@ const Athlete = (() => {
       return;
     }
 
-    // Trote: sin foto ni IA, se anota directo tramo por tramo
-    if (f.paso === 'modo' && !Logic.conFoto(f.tipo)) { f.paso = 'serie'; f.idx = 0; }
+    // Trote: sin foto ni IA, todo en una pantalla (del plan o libre)
+    if (Logic.porKm(f.tipo) && (f.paso === 'modo' || f.paso === 'serie')) f.paso = 'trote';
+    if (f.paso === 'trote') { pintarTrote(main, host); return; }
     if (f.paso === 'modo') {
       // ¿Ya lo anotó alguien de mi bote? Las series son las mismas para toda la tripulación
       const deTrip = f.tipo === 'agua' ? Logic.anotadoPorTripulacion(f.entrenoId, yo().id) : null;
@@ -515,7 +515,7 @@ const Athlete = (() => {
       const leer = () => {
         f.series = $$('[data-i]', main).map((c) => {
           const g = (n) => $(`[name=${n}]`, c).value.trim();
-          const s = { metros: g('metros') ? Number(g('metros')) : null, tiempo: U.parseTiempo(g('tiempo')), spm: g('spm') ? Number(g('spm')) : null, ppm: g('ppm') ? Number(g('ppm')) : null };
+          const s = { metros: g('metros') ? Number(g('metros')) : null, tiempo: U.leerTiempo(g('tiempo')), spm: g('spm') ? Number(g('spm')) : null, ppm: g('ppm') ? Number(g('ppm')) : null };
           $('[data-p]', c).textContent = s.metros && s.tiempo ? U.fmtTiempo(Logic.ritmoTipo(f.tipo, s.metros, s.tiempo)) + ' ' + Logic.etqRitmo(f.tipo) : '';
           return s;
         });
@@ -536,7 +536,7 @@ const Athlete = (() => {
       main.innerHTML = cabFlow('', `${f.titulo} · ${f.idx + 1}/${f.series.length}`) + `
         <div class="rep-card">
           <div class="row-f"><div><div class="eyebrow">Serie ${f.idx + 1}/${f.series.length} · ${objetivo}</div><div class="xs muted">${plan.descanso ? 'descanso ' + U.fmtDuracion(plan.descanso) : 'anotá lo que marca la pantalla'}</div></div></div>
-          ${plan.tipo === 'dist' ? campo('tiempo', 'Tiempo', `en los ${plan.valor} m`, s.tiempo ? U.fmtTiempo(s.tiempo) : '', '0:00.0', true) : campo('metros', 'Metros', `en ${U.fmtDuracion(plan.valor)}`, s.metros, '0', true)}
+          ${plan.tipo === 'dist' ? campo('tiempo', 'Tiempo', `en los ${plan.valor} m · podés escribir 1.47.6`, s.tiempo ? U.fmtTiempo(s.tiempo) : '', '0:00.0', true) : campo('metros', 'Metros', `en ${U.fmtDuracion(plan.valor)}`, s.metros, '0', true)}
           ${pide('spm') && !Logic.porKm(f.tipo) ? campo('spm', 'Paladas por minuto', 'media de la serie', s.spm, '—', false) : ''}
           ${pide('ppm') ? campo('ppm', 'Pulso medio', 'al terminar', s.ppm, '—', false) : ''}
           <div class="row-f"><div><div class="lbl">${Logic.porKm(f.tipo) ? 'Ritmo por km' : 'Parcial /500m'} <span class="tag" style="font-size:9px;padding:1px 5px">auto</span></div><div class="auto" data-parc>—</div></div>${f.tipo !== 'ergo' ? '' : `<div style="text-align:right"><div class="lbl">Vatios <span class="tag" style="font-size:9px;padding:1px 5px">auto</span></div><div class="auto" data-w>—</div></div>`}</div>
@@ -544,7 +544,7 @@ const Athlete = (() => {
         <div class="sticky-foot row gap"><button class="icon-btn" style="width:52px;height:52px" data-prev ${f.idx === 0 ? 'disabled' : ''}>${ICON.left}</button><button class="btn primary grow lg upper" data-next>${f.idx < f.series.length - 1 ? `Serie ${f.idx + 2} ›` : 'Siguiente ›'}</button></div>`;
       bindCab(main, host);
       const calc = () => {
-        const t = plan.tipo === 'dist' ? U.parseTiempo($('[name=tiempo]', main).value) : plan.valor;
+        const t = plan.tipo === 'dist' ? U.leerTiempo($('[name=tiempo]', main).value) : plan.valor;
         const m = plan.tipo === 'dist' ? plan.valor : Number($('[name=metros]', main).value);
         const p = m && t ? Logic.ritmoTipo(f.tipo, m, t) : null;
         $('[data-parc]', main).textContent = p ? U.fmtTiempo(p) + (Logic.porKm(f.tipo) ? ' /km' : '') : '—';
@@ -559,7 +559,7 @@ const Athlete = (() => {
       $$('.row-f[data-campo] input', main).forEach((inp, i, arr) => inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (arr[i + 1]) arr[i + 1].focus(); else $('[data-next]', main).click(); } }));
       const guardar = () => {
         const g = (n) => { const el = $(`[name=${n}]`, main); return el ? el.value.trim() : ''; };
-        if (plan.tipo === 'dist') { s.metros = plan.valor; s.tiempo = U.parseTiempo(g('tiempo')); } else { s.tiempo = plan.valor; s.metros = g('metros') ? Number(g('metros')) : null; }
+        if (plan.tipo === 'dist') { s.metros = plan.valor; s.tiempo = U.leerTiempo(g('tiempo')); } else { s.tiempo = plan.valor; s.metros = g('metros') ? Number(g('metros')) : null; }
         if (pide('spm') && !Logic.porKm(f.tipo)) s.spm = g('spm') ? Number(g('spm')) : null;
         if (pide('ppm')) s.ppm = g('ppm') ? Number(g('ppm')) : null;
       };
@@ -604,10 +604,10 @@ const Athlete = (() => {
     }
 
     if (f.paso === 'final') {
-      const res = Logic.armarResultado({ series: f.series, tipo: f.tipo, bote: f.bote, condiciones: f.condiciones, deportistaId: yo().id });
+      const res = Logic.armarResultado({ series: f.series, tipo: f.tipo, ppm: f.ppmMedio, bote: f.bote, condiciones: f.condiciones, deportistaId: yo().id });
       main.innerHTML = cabFlow('Revisá y enviá', U.cuando(f.fecha).toUpperCase()) + `
         <div class="card hl"><div class="eyebrow">${esc(f.titulo || 'Sesión')}</div>
-          <div class="grid3 mt"><div><div class="lbl">Metros</div><div class="mono" style="font-size:20px;font-weight:700">${U.fmtMetros(res.metros)}</div></div><div><div class="lbl">${Logic.porKm(f.tipo) ? 'Ritmo /km' : '/500 medio'}</div><div class="mono green" style="font-size:20px;font-weight:700">${U.fmtTiempo(res.parcial)}</div></div><div><div class="lbl">${f.tipo === 'agua' ? 'Spm' : f.tipo === 'ergo' ? 'Vatios' : 'Pulso'}</div><div class="mono" style="font-size:20px;font-weight:700">${(f.tipo === 'agua' ? res.spm : f.tipo === 'ergo' ? res.vatios : res.ppm) ?? '—'}</div></div></div></div>
+          <div class="grid3 mt"><div><div class="lbl">${Logic.porKm(f.tipo) ? 'Distancia' : 'Metros'}</div><div class="mono" style="font-size:20px;font-weight:700">${Logic.porKm(f.tipo) ? (res.metros ? kmTxt(res.metros) : '—') : U.fmtMetros(res.metros)}</div></div><div><div class="lbl">${Logic.porKm(f.tipo) ? 'Ritmo /km' : '/500 medio'}</div><div class="mono green" style="font-size:20px;font-weight:700">${U.fmtTiempo(res.parcial)}</div></div><div><div class="lbl">${f.tipo === 'agua' ? 'Spm' : f.tipo === 'ergo' ? 'Vatios' : 'Pulso'}</div><div class="mono" style="font-size:20px;font-weight:700">${(f.tipo === 'agua' ? res.spm : f.tipo === 'ergo' ? res.vatios : res.ppm) ?? '—'}</div></div></div></div>
         ${f.tipo === 'agua' ? `<div class="mt">${Registro.boteDetalle(res)}</div>` : ''}
         <div class="mt">${Registro.tablaSeries(res)}</div>
         <div class="small muted mt">${f.energia ? `Energía ${f.energia}/5 · ` : ''}${f.coste ? `Coste ${f.coste}/10` : ''}${f.comentario ? ` · “${esc(f.comentario)}”` : ''}</div>
@@ -618,7 +618,7 @@ const Athlete = (() => {
         const r = DB.put('resultados', Logic.armarResultado({
           id: f.entrenoId ? `res_${f.entrenoId}_${me.id}` : undefined,
           deportistaId: me.id, entrenoId: f.entrenoId, fecha: f.fecha, tipo: f.tipo, titulo: f.titulo || 'Sesión libre',
-          series: f.series, energia: f.energia, coste: f.coste, comentario: f.comentario, fuente: f.fuente, creado: new Date().toISOString(), ...Logic.firma(),
+          series: f.series, ...(f.ppmMedio ? { ppm: f.ppmMedio } : {}), energia: f.energia, coste: f.coste, comentario: f.comentario, fuente: f.fuente, creado: new Date().toISOString(), ...Logic.firma(),
           ...(f.tipo === 'agua' ? { bote: f.bote, condiciones: f.condiciones, grupo: f.grupo || (f.bote && f.bote.tripulacion.filter(Boolean).length > 1 ? U.uid() : null) } : {}),
         }));
         Fotos.resolver(me.id, f.entrenoId, f.fotoId, r);
@@ -631,6 +631,102 @@ const Athlete = (() => {
       };
     }
   }
+  /* ---------------- Trote a mano: de corrido o por series ---------------- */
+  const kmTxt = (m) => `${String(+(m / 1000).toFixed(2)).replace('.', ',')} km`;
+  const aNum = (v) => { const n = Number(String(v || '').trim().replace(',', '.')); return isFinite(n) && n > 0 ? n : 0; };
+  // Lo que se escribe queda como texto en f.trote, así no se pierde al ir y volver
+  function troteInicial(f) {
+    // El trote es de corrido. Solo va por series si el plan tiene descansos (pasadas)
+    const pasadas = f.plan.length > 1 && f.plan.some((p) => p.descanso);
+    const t = { modo: pasadas ? 'series' : 'corrido', unidad: f.plan.some((p) => p.tipo === 'dist' && p.valor % 1000 && p.valor < 5000) ? 'm' : 'km', ppm: '' };
+    const deSeg = (seg) => ({ min: String(Math.floor(seg / 60)), seg: seg % 60 ? U.pad(seg % 60) : '' });
+    const fila = (p, unidad) => ({ dist: p.tipo === 'dist' && p.valor ? String(unidad === 'm' ? p.valor : +(p.valor / 1000).toFixed(3)) : '', ...(p.tipo === 'tiempo' && p.valor ? deSeg(p.valor) : { min: '', seg: '' }) });
+    // Bloques seguidos (5 × 1 km sin descanso) son un solo trote de 5 km
+    const tipoPlan = f.plan.length && f.plan.every((p) => p.tipo === f.plan[0].tipo) ? f.plan[0].tipo : null;
+    t.uno = tipoPlan && !pasadas ? fila({ tipo: tipoPlan, valor: f.plan.reduce((a, p) => a + p.valor, 0) }, 'km') : { dist: '', min: '', seg: '' };
+    t.filas = f.plan.length > 1 ? f.plan.map((p) => fila(p, t.unidad)) : [{ dist: '', min: '', seg: '' }];
+    return t;
+  }
+  function pintarTrote(main, host) {
+    const f = flow;
+    const t = f.trote = f.trote || troteInicial(f);
+    const corrido = t.modo === 'corrido';
+    const filas = () => (t.modo === 'corrido' ? [t.uno] : t.filas);
+    const datos = (x) => ({ metros: Math.round(aNum(x.dist) * (t.modo === 'corrido' || t.unidad === 'km' ? 1000 : 1)) || null, tiempo: aNum(x.min) * 60 + aNum(x.seg) || null });
+    const ritmo = (d) => Logic.ritmoTipo(f.tipo, d.metros, d.tiempo);
+    const raro = (p) => p && (p < 120 || p > 1200); // fuera de 2:00–20:00 por km: casi seguro un error al escribir
+    const tiempoHTML = (x) => `<div class="trote-tiempo"><input class="input" data-k="min" inputmode="numeric" autocomplete="off" placeholder="min" aria-label="Minutos" value="${esc(x.min)}"><b>:</b><input class="input" data-k="seg" inputmode="numeric" autocomplete="off" placeholder="seg" aria-label="Segundos" value="${esc(x.seg)}"></div>`;
+    const plan = f.entrenoId ? DB.get('entrenos', f.entrenoId) : null;
+    main.innerHTML = cabFlow(f.entrenoId ? esc(f.titulo) : 'Trote', f.entrenoId ? U.cuando(f.fecha).toUpperCase() : 'Nueva sesión') + `
+      ${plan && plan.bloques && plan.bloques.length ? `<div class="small muted mb">Plan: ${esc(U.descBloques(plan.bloques))}</div>` : ''}
+      ${f.entrenoId ? '' : `<div class="field mt"><label>Fecha</label><input class="input" type="date" data-fecha max="${U.hoy()}" value="${f.fecha}"></div>`}
+      ${corrido ? `<div class="card trote-uno" data-fila="0">
+          <div class="field"><label>Distancia (km)</label><input class="input" data-k="dist" inputmode="decimal" autocomplete="off" placeholder="Ej: 5,3" value="${esc(t.uno.dist)}"></div>
+          <div class="lbl mb-s">Tiempo</div>${tiempoHTML(t.uno)}
+          <div class="xs muted mt-s">Si pasó de una hora, poné todo en minutos: 1 h 10 min son 70.</div></div>`
+      : `<div class="card tight"><div class="row between gap mb"><span class="small muted">Distancia en</span><div class="seg"><button type="button" class="${t.unidad === 'km' ? 'on' : ''}" data-unidad="km">km</button><button type="button" class="${t.unidad === 'm' ? 'on' : ''}" data-unidad="m">metros</button></div></div>
+          <div class="col gap">${t.filas.map((x, i) => `<div class="trote-fila" data-fila="${i}"><span class="mono dim">${i + 1}</span><input class="input" data-k="dist" inputmode="decimal" autocomplete="off" placeholder="${t.unidad === 'km' ? 'km' : 'm'}" aria-label="Distancia de la serie ${i + 1}" value="${esc(x.dist)}">${tiempoHTML(x)}<button type="button" class="icon-btn sm" data-quitar title="Quitar serie" ${t.filas.length === 1 ? 'disabled' : ''}>${ICON.x}</button><div class="xs muted trote-ritmo" data-ritmo></div></div>`).join('')}</div>
+          <button type="button" class="btn block mt" data-mas>${ICON.plus} Agregar serie</button></div>`}
+      <div class="card tight mt"><div class="row between mb-s" ${corrido ? 'hidden style="display:none"' : ''}><span class="small muted">Total</span><b class="mono" data-total></b></div><div class="row between"><span class="small muted">Ritmo por km</span><b class="mono green" data-ritmo-total></b></div><div class="xs amber mt-s" data-aviso hidden></div></div>
+      <div class="field mt"><label>Pulso medio (opcional)</label><input class="input mono" data-ppm inputmode="numeric" autocomplete="off" placeholder="—" value="${esc(t.ppm)}"></div>
+      <button type="button" class="link-btn small" data-modo-t="${corrido ? 'series' : 'corrido'}">${corrido ? '¿Hiciste pasadas con descanso? Anotar por series' : 'Fue todo de corrido'}</button>
+      <div class="sticky-foot"><button class="btn primary block lg upper" data-sig>Siguiente ›</button></div>`;
+    bindCab(main, host);
+    const pintarTotales = () => {
+      const ds = filas().map(datos), ok = ds.filter((d) => d.metros && d.tiempo);
+      $$('[data-ritmo]', main).forEach((el, i) => { const p = ritmo(ds[i]); el.textContent = p ? `${U.fmtTiempo(p, 0)} /km` : ''; el.classList.toggle('amber', !!raro(p)); });
+      const usar = corrido ? ds : ok, m = usar.reduce((a, d) => a + (d.metros || 0), 0), s = usar.reduce((a, d) => a + (d.tiempo || 0), 0), p = ritmo({ metros: m, tiempo: s });
+      $('[data-total]', main).textContent = [m ? kmTxt(m) : '', s ? U.fmtTiempo(s, 0) : ''].filter(Boolean).join(' · ') || '—';
+      $('[data-ritmo-total]', main).textContent = p ? `${U.fmtTiempo(p, 0)} /km` : '—';
+      const malo = ds.some((d) => raro(ritmo(d))), av = $('[data-aviso]', main);
+      av.hidden = !malo; av.textContent = malo ? 'Ese ritmo no parece posible: revisá la distancia y el tiempo.' : '';
+      return { ds, ok, malo };
+    };
+    main.addEventListener('input', (e) => {
+      const el = e.target, fila = el.closest('[data-fila]');
+      if (fila && el.dataset.k) filas()[Number(fila.dataset.fila)][el.dataset.k] = el.value;
+      if (el.matches('[data-ppm]')) t.ppm = el.value;
+      if (el.matches('[data-fecha]') && el.value) f.fecha = el.value;
+      pintarTotales();
+    });
+    // Enter (o "siguiente" del teclado) pasa al campo que sigue
+    main.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || !e.target.dataset.k) return;
+      e.preventDefault();
+      const l = $$('[data-k], [data-ppm]', main); (l[l.indexOf(e.target) + 1] || e.target).focus();
+    });
+    U.on(main, 'click', '[data-modo-t]', (e, b) => { t.modo = b.dataset.modoT; pintarFlow(host); });
+    U.on(main, 'click', '[data-unidad]', (e, b) => {
+      if (b.dataset.unidad === t.unidad) return;
+      t.filas.forEach((x) => { const n = aNum(x.dist); if (n) x.dist = String(b.dataset.unidad === 'm' ? Math.round(n * 1000) : +(n / 1000).toFixed(3)); });
+      t.unidad = b.dataset.unidad; pintarFlow(host);
+    });
+    U.on(main, 'click', '[data-quitar]', (e, b) => { t.filas.splice(Number(b.closest('[data-fila]').dataset.fila), 1); pintarFlow(host); });
+    U.on(main, 'click', '[data-mas]', () => {
+      // La serie nueva copia la distancia de la anterior: casi siempre son iguales
+      t.filas.push({ dist: t.filas[t.filas.length - 1].dist, min: '', seg: '' });
+      pintarFlow(host);
+      const u = $$('[data-fila]', host).pop(); if (u) $(t.filas[t.filas.length - 1].dist ? '[data-k=min]' : '[data-k=dist]', u).focus();
+    });
+    pintarTotales();
+    $('[data-sig]', main).onclick = async () => {
+      const { ds, ok, malo } = pintarTotales();
+      const conAlgo = ds.filter((d) => d.metros || d.tiempo);
+      if (!conAlgo.length || (!corrido && !ok.length)) { U.toast(corrido ? 'Anotá la distancia y el tiempo.' : 'Anotá la distancia y el tiempo de al menos una serie.', 'error'); return; }
+      if (malo && !(await U.confirmar('Ese ritmo no parece posible. ¿Seguir igual?', { ok: 'Seguir igual' }))) return;
+      if (corrido && !ok.length && !(await U.confirmar(`Falta ${ds[0].metros ? 'el tiempo' : 'la distancia'}: no se va a calcular el ritmo. ¿Seguir igual?`, { ok: 'Seguir igual' }))) return;
+      const faltan = ds.length - ok.length;
+      if (!corrido && faltan && !(await U.confirmar(`${faltan === 1 ? 'Hay 1 serie incompleta que no se va a guardar' : `Hay ${faltan} series incompletas que no se van a guardar`}. ¿Seguir igual?`, { ok: 'Seguir igual' }))) return;
+      const ppm = Math.round(aNum(t.ppm)) || null;
+      f.series = (corrido ? conAlgo : ok).map((d) => ({ ...d, spm: null, ppm: corrido ? ppm : null }));
+      f.ppmMedio = ppm;
+      if (!f.entrenoId) {
+        const s0 = f.series[0], n = f.series.length, dist = (m) => (m >= 1000 ? kmTxt(m) : `${m} m`);
+        f.titulo = n > 1 ? `Trote ${f.series.every((x) => x.metros === s0.metros) ? `${n} × ${dist(s0.metros)}` : `${n} series`}` : `Trote ${s0.metros ? dist(s0.metros) : `${Math.round(s0.tiempo / 60)} min`}`;
+      }
+      f.paso = 'bienestar'; pintarFlow(host);
+    };
+  }
   function bindCab(main, host) {
     const atras = $('[data-atras]', main);
     if (atras) atras.onclick = () => {
@@ -638,6 +734,7 @@ const Athlete = (() => {
       if (f.paso === 'serie' && f.idx > 0) { f.idx--; }
       else if (f.paso === 'vivo') { PM5.desconectar(); soltarPantalla(); if (f.desde === 'modo') f.paso = 'modo'; else { flow = null; location.hash = '#/ergo'; return vErgo(host); } }
       else if (f.paso === 'bienestar' && f.tipo === 'agua') f.paso = 'bote';
+      else if (f.paso === 'bienestar' && Logic.porKm(f.tipo)) f.paso = 'trote';
       else if (f.paso === 'bienestar' || f.paso === 'bote') { if (f._leerBote && f.paso === 'bote') f._leerBote(); if (f.fuente === 'foto' || f.fuente === 'ergo' || f.fuente === 'tripulacion') f.paso = 'revisar'; else { f.paso = 'serie'; f.idx = f.series.length - 1; } }
       else if (f.paso === 'final') f.paso = 'bienestar';
       else if (f.paso === 'serie' || f.paso === 'revisar') f.paso = f.entrenoId ? 'modo' : 'libre';

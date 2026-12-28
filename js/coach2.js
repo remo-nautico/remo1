@@ -529,15 +529,15 @@
     const g = (k) => $(`[data-c="${k}"]`, el).value;
     const o = (k, v) => { $(`[data-o="${k}"]`, el).textContent = v; };
     el.addEventListener('input', () => {
-      const p = U.parseTiempo(g('parcial'));
+      const p = U.leerTiempo(g('parcial'));
       o('w1', p ? U.vatiosDeParcial(p) : '—'); o('t2k', p ? U.fmtTiempo(p * 4) : '—'); o('km', p ? U.fmtTiempo(p * 2) : '—');
       const w = Number(g('vatios')); const pe = Number(String(g('peso')).replace(',', '.'));
       const p2 = w ? U.parcialDeVatios(w) : null;
       o('p2', p2 ? U.fmtTiempo(p2) : '—'); o('t2k2', p2 ? U.fmtTiempo(p2 * 4) : '—'); o('wkg', w && pe ? (w / pe).toFixed(2) : '—');
-      const dm = Number(g('dm')), dt = U.parseTiempo(g('dt'));
+      const dm = Number(g('dm')), dt = U.leerTiempo(g('dt'));
       const p3 = dm && dt ? U.parcialDe(dm, dt) : null;
       o('p3', p3 ? U.fmtTiempo(p3) : '—'); o('w3', p3 ? U.vatiosDeParcial(p3) : '—'); o('kmh', dm && dt ? ((dm / dt) * 3.6).toFixed(1) : '—');
-      const op = U.parseTiempo(g('op')), om = Number(g('om'));
+      const op = U.leerTiempo(g('op')), om = Number(g('om'));
       o('ot', op && om ? U.fmtTiempo((op * om) / 500) : '—');
     });
   }
@@ -1099,7 +1099,7 @@
         <div class="row gap end"><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn primary">Guardar</button></div></form>`,
       onMount: (el, close) => {
         $('form', el).onsubmit = (e) => {
-          e.preventDefault(); const f = U.formData(e.target); const tt = U.parseTiempo(f.tiempo);
+          e.preventDefault(); const f = U.formData(e.target); const tt = U.leerTiempo(f.tiempo);
           if (!tt) { U.toast('Tiempo no válido', 'error'); return; }
           DB.put('tripulaciones', { ...t, tiempos: [...(t.tiempos || []), { fecha: f.fecha, distancia: Number(f.distancia) || 500, tiempo: tt }].sort((a, b) => a.fecha.localeCompare(b.fecha)) });
           close(); ok();

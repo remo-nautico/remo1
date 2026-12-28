@@ -49,7 +49,8 @@ const Logic = (() => {
       };
     }).filter((s) => s.metros || s.tiempo || s.parcial || s.spm || s.ppm);
     // Si una fila es el total de las demás (pasa con las fotos), se saca para no contar doble
-    if (series.length >= 3) {
+    // (en el trote no hay foto: 1 km + 1 km + 2 km son tres series de verdad)
+    if (series.length >= 3 && !porKm(r.tipo)) {
       const igual = (a, b) => a && b && Math.abs(a - b) <= Math.max(2, b * 0.01);
       const esTotal = (k) => { const resto = series.filter((_, i) => i !== k); return igual(series[k].metros, resto.reduce((a, x) => a + (x.metros || 0), 0)) && igual(series[k].tiempo, resto.reduce((a, x) => a + (x.tiempo || 0), 0)); };
       if (esTotal(0)) series = series.slice(1);
