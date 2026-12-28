@@ -348,6 +348,7 @@
         <div class="card"><div class="row gap-s mb"><span class="green">${ICON.sparkle}</span><span class="eyebrow">Inteligencia artificial · Gemini</span></div>
           <p class="small muted" style="margin-top:0">Los deportistas cargan entrenamientos <b>sacándole una foto</b> a la pantalla del ergómetro o del cuenta remadas. La clave de Gemini se guarda en Supabase como secreto (<span class="mono">GEMINI_API_KEY</span>): ningún usuario la puede ver, ni siquiera desde la app. Cómo configurarla: README → <i>Foto + IA</i>.</p>
           <div class="row gap wrap"><button type="button" class="btn" data-ia-probar>Comprobar</button><button type="button" class="btn ghost" data-ia-clave>${Gemini.tieneClave() ? 'Cambiar clave temporal' : 'Usar clave temporal'}</button><span data-ia-estado class="small muted">Tocá Comprobar para ver si está lista.</span></div>
+          <div class="mt mb">${UsoIA.html()}</div>
           <div class="xs muted mt-s">¿Todavía no podés entrar a Supabase? Con <b>clave temporal</b> pegás una clave de Gemini que queda guardada solo en este dispositivo. Cada deportista que quiera usar fotos antes de que esté la función la carga en su celular la primera vez.</div></div>
       </div>
       <div class="card mt"><div class="eyebrow mb">Funciones para los deportistas</div>

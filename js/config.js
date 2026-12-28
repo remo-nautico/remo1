@@ -22,4 +22,8 @@ window.REMO_CONFIG = {
 
   // Modelos de Gemini, en orden. Si uno está saturado o no existe, se prueba el siguiente.
   GEMINI_MODELOS: ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite'],
+
+  // Pedidos gratis por día y por modelo que se suponen hasta conocer el límite real.
+  // Google no lo publica ni lo informa por la API: la app lo aprende sola la primera vez que un modelo llega al límite.
+  GEMINI_TOPE_ESTIMADO: 20,
 };

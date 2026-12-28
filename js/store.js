@@ -42,12 +42,14 @@ const DB = (() => {
   const CFG = window.REMO_CONFIG || {};
   const LS_SESION = 'remo-sesion-v1';
   const COLECCIONES = ['equipos', 'deportistas', 'plantillas', 'entrenos', 'resultados', 'eventos',
-    'barcos', 'remos', 'incidencias', 'tripulaciones', 'rankings', 'entrenadores', 'solicitudes', 'ajustes', 'avisos', 'fotos', 'asistencia', 'maquinas'];
+    'barcos', 'remos', 'incidencias', 'tripulaciones', 'rankings', 'entrenadores', 'solicitudes', 'ajustes', 'avisos', 'fotos', 'usoia', 'asistencia', 'maquinas'];
   // Las fotos que la IA no pudo leer se guardan en Supabase como filas de "resultados" con id "fot_…":
   // así el deportista las puede subir con los permisos que ya tiene (sus propios resultados)
   // sin tocar la base. En la app viven aparte, en la colección "fotos".
-  const colRemota = (col) => (col === 'fotos' ? 'resultados' : col);
-  const colLocal = (coleccion, id) => (coleccion === 'resultados' && String(id).startsWith('fot_') ? 'fotos' : coleccion);
+  // Lo mismo con el contador de uso de la IA ("usoia"): va con id "fot_uso_…" para que los celulares
+  // con una versión anterior de la app lo tomen como una foto vacía (la ignoran) y no como un resultado.
+  const colRemota = (col) => (col === 'fotos' || col === 'usoia' ? 'resultados' : col);
+  const colLocal = (coleccion, id) => (String(id).startsWith('fot_uso_') ? 'usoia' : coleccion === 'resultados' && String(id).startsWith('fot_') ? 'fotos' : coleccion);
 
   let sb = null;
   let session = null;   // { modo, userId, nombre, rol, clubId }
@@ -67,7 +69,7 @@ const DB = (() => {
   const claveSnap = () => 'snap:' + session.userId;
   const claveCola = () => 'cola:' + session.userId;
 
-  const COLS_REMOTAS = COLECCIONES.filter((c) => c !== 'entrenadores' && c !== 'solicitudes' && c !== 'fotos');
+  const COLS_REMOTAS = COLECCIONES.filter((c) => c !== 'entrenadores' && c !== 'solicitudes' && c !== 'fotos' && c !== 'usoia');
   const vacio = () => Object.fromEntries(COLECCIONES.map((c) => [c, new Map()]));
 
   function supabaseDisponible() {

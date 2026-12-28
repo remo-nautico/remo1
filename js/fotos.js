@@ -387,6 +387,7 @@ Reglas:
           ${leidas.length ? `<button class="btn sm primary" data-revisar-todas>${ICON.check} Revisar y guardar (${leidas.length})</button>` : ''}
           ${l.length > leidas.length ? `<button class="btn sm ${leidas.length ? '' : 'primary'}" data-leer-todas>${ICON.sparkle} Leer todas con IA</button>` : ''}
           <button class="btn sm" data-lote>${ICON.sparkle} Pasar todas a una IA</button></div>` : ''}
+      <div class="card tight mb">${UsoIA.html({ corto: true })}</div>
       <div class="xs mb" data-cola></div>
       ${l.length ? `<div class="fotos-grid">${l.map((f) => {
         const e = f.entrenoId ? DB.get('entrenos', f.entrenoId) : null;

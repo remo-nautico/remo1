@@ -74,17 +74,20 @@ Reglas:
   const SIN_CUOTA_LS = 'remo-ia-sin-cuota';
   const HORAS_SIN_CUOTA = 3;
   const sinCuotaHasta = () => { try { return Number(localStorage.getItem(SIN_CUOTA_LS) || 0); } catch (e) { return 0; } };
-  const marcarSinCuota = (on) => { try { on ? localStorage.setItem(SIN_CUOTA_LS, String(Date.now() + HORAS_SIN_CUOTA * 3600e3)) : localStorage.removeItem(SIN_CUOTA_LS); } catch (e) { /* nada */ } };
+  const marcarSinCuota = (on) => { try { on ? localStorage.setItem(SIN_CUOTA_LS, String(Math.min(Date.now() + HORAS_SIN_CUOTA * 3600e3, UsoIA.reinicio()))) : localStorage.removeItem(SIN_CUOTA_LS); } catch (e) { /* nada */ } };
 
   function sinFuncion() { const e = new Error(SIN_FUNCION); e.sinFuncion = true; return e; }
 
   async function llamarDirecto(payload) {
     if (payload.ping) return new Response(JSON.stringify({ ok: true, configurada: true, temporal: true }), { headers: { 'Content-Type': 'application/json' } });
-    return fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(payload.modelo)}:generateContent`, {
+    const clave = claveLocal();
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(payload.modelo)}:generateContent`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': claveLocal() },
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': clave },
       body: JSON.stringify(payload.cuerpo),
     });
+    res.claveUso = UsoIA.huella(clave); // a qué clave se le cuenta el pedido (ver js/uso-ia.js)
+    return res;
   }
 
   async function llamar(payload) {
@@ -232,16 +235,16 @@ Si no podés leer un trabajo, poné "sesiones": [] para ese código.`;
           if (intento < REINTENTOS) { await esperar(ESPERA_MS * 2 ** (intento - 1)); continue; }
           continue modelos;
         }
-        if (res.ok) { data = await res.json(); break modelos; }
+        if (res.ok) { data = await res.json(); UsoIA.contar(res.claveUso, modelo, data.modelVersion); break modelos; }
         if (res.status === 404 && !directo) throw sinFuncion();
-        let detalle = '', propio = false;
-        try { const j = await res.json(); detalle = j.error?.message || ''; propio = !!j.remo; } catch (e) { /* nada */ }
+        let detalle = '', propio = false, info = null;
+        try { const j = await res.json(); detalle = j.error?.message || ''; propio = !!j.remo; info = j.error; } catch (e) { /* nada */ }
         // Errores de la función (sesión, permisos, falta la clave): no tiene sentido reintentar
         if (propio && res.status !== 502) throw new Error(detalle);
         registro.push(`${modelo}: ${res.status}`);
         if (res.status === 400 && /api key/i.test(detalle)) throw new Error('la clave de Gemini no es válida.');
         if (res.status === 403) throw new Error('la clave de Gemini no tiene permiso (revisá las restricciones de la clave).');
-        if (res.status === 429) { n429++; ultimo = 'se terminó la cuota gratis de la IA por ahora.'; continue modelos; }
+        if (res.status === 429) { UsoIA.limite(res.claveUso, modelo, info); n429++; ultimo = 'se terminó la cuota gratis de la IA por ahora.'; continue modelos; }
         nOtros++;
         if ([500, 503, 504].includes(res.status)) {
           ultimo = 'los servidores de la IA están con mucha demanda, probá en un rato.';
@@ -308,5 +311,5 @@ Si no podés leer un trabajo, poné "sesiones": [] para ese código.`;
     return lista.map(normalizar).filter((s) => s.series.length);
   }
 
-  return { analizar, analizarLote, desdeTexto, estado, pedirClave, sinCuota: () => sinCuotaHasta() > Date.now(), sinCuotaHasta, POR_PEDIDO, marcarSinCuota, tieneClave: () => !!claveLocal(), fotoABase64, MAX_FOTOS };
+  return { analizar, analizarLote, desdeTexto, estado, pedirClave, sinCuota: () => sinCuotaHasta() > Date.now(), sinCuotaHasta, POR_PEDIDO, marcarSinCuota, tieneClave: () => !!claveLocal(), huellaClave: () => (claveLocal() ? UsoIA.huella(claveLocal()) : null), fotoABase64, MAX_FOTOS };
 })();
