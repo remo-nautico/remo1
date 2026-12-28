@@ -155,6 +155,18 @@ const Logic = (() => {
     if (!entrenoId || !depId) return null;
     return DB.get('asistencia', idAusencia(entrenoId, depId)) || null;
   }
+  // Días para anotar un entreno (igual que la lista "Anotar" del deportista: hoy y 4 días atrás)
+  const PLAZO_ANOTAR = 4;
+  const pideDatos = (e) => !!(e && e.anota && e.anota.length && e.tipo !== 'gimnasio');
+  // ok: entregó · falta: todavía puede anotar · aviso: avisó que no fue · no: no lo hizo
+  function estadoAsistencia(e, depId, hoy = U.hoy()) {
+    const r = resultadoDe(e.id, depId) || (e.tipo === 'agua' && anotadoPorTripulacion(e.id, depId));
+    if (r) return { k: 'ok', r };
+    const a = ausenciaDe(e.id, depId);
+    if (a) return { k: 'aviso', a };
+    if (e.fecha > hoy) return { k: 'futuro' };
+    return { k: e.fecha >= U.addDias(hoy, -PLAZO_ANOTAR) ? 'falta' : 'no' };
+  }
   const txtAusencia = (a) => (a ? [MOTIVOS_AUS[a.motivo] || '', a.nota || ''].filter(Boolean).join(' · ') : '');
   // Quién cargó el resultado: el propio deportista, un compañero de bote o un entrenador
   const firma = () => ({ anotadoPor: DB.session.nombre || null, anotadoPorId: DB.session.userId || null, anotadoPorRol: DB.session.rol || null });
@@ -461,6 +473,6 @@ const Logic = (() => {
   return {
     TIPOS, porKm, ritmoTipo, etqRitmo, etqLista, nombreRitmo, conFoto, ANOTA, MODALIDADES, CLASES, PLAZAS, NOMBRE_CLASE, VIENTOS, AGUAS, boteDe, claseDe, companerosDe, boteTxt, ultimoBote, anotadoPorTripulacion, conTimonel, esShell, METRICAS,
     armarResultado, recalcularTodos, conCategoriaManual, equipo, equipos, equiposDe, enEquipo, nombresEquipos, conEquipos, equiposEntreno, entrenoDeEquipo, eqDeEntreno, deportistasDe, entrenosDia, entrenosRango, resultadoDe, resultadosDep,
-    eventosOrden, eventosDe, topEntreno, anotaronEntreno, activo, activos, antiguos, MOTIVOS_AUS, idAusencia, ausenciaDe, txtAusencia, firma, quienAnoto, RANK_METRICAS, RANK_PERIODOS, tablaRanking, FUNCIONES, funcion, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, nombreBote, mejores, metrosMes, colorEquipo, nombreDep, CATEGORIAS, categoriaDe, categoriaAuto, esPieza2000, infoCategoria, es2000, tiempo2000, ZONAS_DEF, ZONAS, normZona, zonasConfig, zonaPorRitmo, rangoTxt,
+    eventosOrden, eventosDe, topEntreno, anotaronEntreno, activo, activos, antiguos, MOTIVOS_AUS, idAusencia, ausenciaDe, txtAusencia, PLAZO_ANOTAR, pideDatos, estadoAsistencia, firma, quienAnoto, RANK_METRICAS, RANK_PERIODOS, tablaRanking, FUNCIONES, funcion, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, nombreBote, mejores, metrosMes, colorEquipo, nombreDep, CATEGORIAS, categoriaDe, categoriaAuto, esPieza2000, infoCategoria, es2000, tiempo2000, ZONAS_DEF, ZONAS, normZona, zonasConfig, zonaPorRitmo, rangoTxt,
   };
 })();

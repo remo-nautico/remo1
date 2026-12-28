@@ -468,7 +468,7 @@ body.ath { background: #05070a; }
 @media (max-width: 860px) {
   /* iOS hace zoom al tocar un campo con letra < 16px */
   input, select, textarea, .input, .sm-in { font-size: 16px !important; }
-  html, body { overflow-x: hidden; }
+  html, body { overflow-x: hidden; overflow-x: clip; } /* clip: no rompe los botones fijos (sticky) */
   .coach-tabbar { display: grid; max-width: none; }
   .coach .side { padding-bottom: 90px; }
   .coach > div { min-width: 0; }
@@ -1077,7 +1077,7 @@ body::before {
 .tabbar a.on:not(.center) { background: var(--glass-2); box-shadow: var(--glass-hi); }
 .tabbar a.center .ic { border-radius: 18px; margin-top: -2px; background: linear-gradient(180deg, #8ff8ab, var(--green) 55%, #4fe07a); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 6px 20px rgba(106, 242, 143, .35); }
 .ath-app { padding-bottom: 110px; }
-.sticky-foot { bottom: calc(92px + env(safe-area-inset-bottom)); background: none; }
+.sticky-foot { bottom: calc(100px + env(safe-area-inset-bottom)); background: none; }
 body.ath .toast { bottom: calc(100px + env(safe-area-inset-bottom)); }
 
 /* Entrenador: barra lateral y barra del celular en vidrio */
@@ -1117,3 +1117,18 @@ body.ath .toast { bottom: calc(100px + env(safe-area-inset-bottom)); }
 .prog-btn.off { color: var(--dim); opacity: .6; }
 .func-fila { padding: 10px 0; border-top: 1px solid var(--line); }
 .func-fila:first-child { border-top: 0; padding-top: 0; }
+
+/* Asistencia */
+.asis-t th.c, .asis-t td.c { text-align: center; padding-left: 4px; padding-right: 4px; }
+.asis-tit { max-width: 90px; margin: 0 auto; }
+.asis-nom { position: sticky; left: 0; background: var(--panel2); z-index: 1; white-space: nowrap; }
+.asis-c { width: 30px; height: 30px; border-radius: 9px; display: inline-grid; place-items: center; font-weight: 800; font-size: 14px; border: 1px solid currentColor; background: transparent; cursor: pointer; }
+.asis-c.green { color: var(--green); background: var(--green-bg); }
+.asis-c.amber { color: var(--amber); background: var(--amber-bg); }
+.asis-c.red { color: var(--red); background: var(--red-bg); }
+.asis-c.cyan { color: var(--cyan); background: var(--cyan-bg); }
+.asis-c.mini { width: 20px; height: 20px; font-size: 11px; border-radius: 6px; cursor: default; vertical-align: middle; }
+.asis-na { color: var(--dim); }
+.asis-kpi { text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.asis-kpi.on { outline: 2px solid var(--green); }
+@media (max-width: 700px) { .asis-nom { max-width: 118px; overflow: hidden; text-overflow: ellipsis; } .asis-t td, .asis-t th { padding-top: 8px; padding-bottom: 8px; } }

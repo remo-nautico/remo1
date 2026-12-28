@@ -13,6 +13,7 @@
     aguaTab: 'completar', aguaSoloFaltan: true, aguaVer: 20,
     cmpClase: '', cmpCat: '', cmpViento: '', cmpQ: '',
     segTab: 'hoy', segEq: '', segSemanas: 8,
+    asSem: null, asEq: '', asFiltro: '',
   });
 
   const sinAc = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -275,6 +276,88 @@
   };
 
   /* ============================================================
+     Asistencia: por semana, quién entregó, a quién le falta
+     entregar y quién directamente no lo hizo
+     ============================================================ */
+  const ASIS = {
+    ok: { c: 'green', ic: '✓', t: 'Entregó' },
+    falta: { c: 'amber', ic: '…', t: 'Falta entregar' },
+    aviso: { c: 'cyan', ic: 'A', t: 'Avisó que no fue' },
+    no: { c: 'red', ic: '✕', t: 'No lo hizo' },
+  };
+  V.asistencia = (host) => {
+    const main = vista(host);
+    const re = () => V.asistencia(host);
+    const hoy = U.hoy();
+    if (!st.asSem) st.asSem = U.lunes(hoy);
+    const ini = st.asSem, fin = U.addDias(ini, 6);
+    const eqs = Logic.equipos();
+    const ents = Logic.entrenosRango(ini, fin < hoy ? fin : hoy, st.asEq || null).filter(Logic.pideDatos)
+      .sort((a, b) => a.fecha.localeCompare(b.fecha) || (a.hora || '').localeCompare(b.hora || ''));
+    const deps = Logic.deportistasDe(st.asEq || null).sort((a, b) => a.nombre.localeCompare(b.nombre));
+    // Celdas: solo los entrenos de los equipos de cada deportista
+    const filas = deps.map((d) => {
+      const mis = Logic.equiposDe(d);
+      const celdas = ents.map((e) => { const q = Logic.equiposEntreno(e); return !q.length || q.some((x) => mis.includes(x)) ? Logic.estadoAsistencia(e, d.id, hoy) : null; });
+      const n = (k) => celdas.filter((c) => c && c.k === k).length;
+      const cerrados = n('ok') + n('aviso') + n('no');
+      return { d, celdas, ok: n('ok'), falta: n('falta'), aviso: n('aviso'), no: n('no'), pct: cerrados ? Math.round((n('ok') / cerrados) * 100) : null };
+    }).filter((f) => f.celdas.some(Boolean));
+    const tot = (k) => filas.reduce((a, f) => a + f[k], 0);
+    const lista = (k) => filas.filter((f) => f[k]);
+    const vistas = st.asFiltro ? filas.filter((f) => f[st.asFiltro]) : filas;
+    vistas.sort((a, b) => b.no - a.no || b.falta - a.falta || a.d.nombre.localeCompare(b.d.nombre));
+    const dia = (f) => { const x = new Date(f + 'T12:00:00'); return `${U.DIAS_3[x.getDay()]} ${x.getDate()}`; };
+    const celda = (c, e, d) => (!c ? '<td class="c asis-na">·</td>'
+      : `<td class="c"><button type="button" class="asis-c ${ASIS[c.k].c}" data-asis="${esc(e.id)}|${esc(d.id)}" title="${esc(ASIS[c.k].t)}${c.a ? ': ' + esc(Logic.txtAusencia(c.a)) : ''}">${ASIS[c.k].ic}</button></td>`);
+    const kpi = (k, v, s) => `<button type="button" class="kpi asis-kpi ${st.asFiltro === k ? 'on' : ''}" data-asfiltro="${k}"><div class="lbl">${ASIS[k].t}</div><div class="v ${ASIS[k].c}">${v}</div><div class="s">${s}</div></button>`;
+    const nombres = (k) => lista(k).map((f) => `${esc(nombreCorto(f.d.id))}${f[k] > 1 ? ` <span class="xs muted">×${f[k]}</span>` : ''}`).join(', ');
+    main.innerHTML = `<div class="page-head"><div><div class="eyebrow">Entrenador</div><h1>Asistencia</h1><div class="sub">Quién entregó los datos de cada entreno, a quién le falta entregar y quién no lo hizo.</div></div>
+        <select class="input" data-as-eq style="max-width:220px"><option value="">Todo el club</option>${eqs.map((q) => `<option value="${esc(q.id)}" ${st.asEq === q.id ? 'selected' : ''}>${esc(q.nombre)}</option>`).join('')}</select></div>
+      <div class="row gap mb wrap"><button type="button" class="icon-btn" data-as-sem="-7" aria-label="Semana anterior">${ICON.left}</button>
+        <b>${esc(U.fechaCorta(ini))} – ${esc(U.fechaCorta(fin))}</b>${ini === U.lunes(hoy) ? '<span class="tag">Esta semana</span>' : ''}
+        <button type="button" class="icon-btn" data-as-sem="7" aria-label="Semana siguiente" ${ini >= U.lunes(hoy) ? 'disabled' : ''}>${ICON.right}</button>
+        ${ini !== U.lunes(hoy) ? '<button type="button" class="btn sm ghost" data-as-hoy>Volver a esta semana</button>' : ''}</div>
+      ${ents.length ? `<div class="grid3 mb" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+        ${kpi('ok', tot('ok'), `${filas.length ? Math.round((tot('ok') / Math.max(1, tot('ok') + tot('aviso') + tot('no') + tot('falta'))) * 100) : 0} % de lo pedido`)}
+        ${kpi('falta', tot('falta'), `${lista('falta').length} deportista${lista('falta').length === 1 ? '' : 's'} · tienen ${Logic.PLAZO_ANOTAR} días`)}
+        ${kpi('no', tot('no'), `${lista('no').length} deportista${lista('no').length === 1 ? '' : 's'} · sin avisar`)}
+        ${kpi('aviso', tot('aviso'), 'con motivo')}</div>
+        ${lista('falta').length ? `<div class="card tight mb-s"><div class="small"><b class="amber">Faltan entregar:</b> ${nombres('falta')}</div><div class="row gap mt-s"><button type="button" class="btn sm primary" data-as-recordar>Recordarles</button></div></div>` : ''}
+        ${lista('no').length ? `<div class="card tight mb"><div class="small"><b class="red">No lo hicieron:</b> ${nombres('no')}</div></div>` : ''}
+        <div class="row gap wrap mb-s small">${Object.values(ASIS).map((x) => `<span><span class="asis-c ${x.c} mini">${x.ic}</span> ${x.t}</span>`).join('')}<span class="muted xs">Tocá un casillero para ver o corregir.</span></div>
+        <div class="table-wrap asis-wrap"><table class="t asis-t"><thead><tr><th class="asis-nom">Deportista</th>
+          ${ents.map((e) => `<th class="c" title="${esc(e.titulo || '')}"><div class="xs">${esc(dia(e.fecha))}</div><div class="xs muted ellipsis asis-tit">${esc(e.titulo || Logic.TIPOS[e.tipo]?.nombre || '')}</div>${st.asEq ? '' : `<div class="xs ellipsis asis-tit" style="color:${esc(Logic.colorEquipo ? Logic.colorEquipo(Logic.equiposEntreno(e)[0]) : 'var(--dim)')}">${esc(Logic.equiposEntreno(e).map((q) => (DB.get('equipos', q) || {}).nombre).filter(Boolean).join(', ') || 'Todos')}</div>`}</th>`).join('')}
+          <th class="r">Entregó</th></tr></thead><tbody>
+          ${vistas.map((f) => `<tr><td class="asis-nom"><a href="#/deportista/${esc(f.d.id)}">${esc(f.d.nombre)}</a></td>${f.celdas.map((c, i) => celda(c, ents[i], f.d)).join('')}
+            <td class="r mono ${f.pct == null ? 'muted' : f.pct >= 80 ? 'green' : f.pct >= 50 ? 'amber' : 'red'}">${f.pct == null ? '—' : f.pct + ' %'}</td></tr>`).join('') || `<tr><td colspan="${ents.length + 2}" class="muted small">Nadie en este filtro.</td></tr>`}
+        </tbody></table></div>`
+      : '<div class="empty">No hubo entrenos con datos para anotar esta semana.</div>'}`;
+    U.on(main, 'click', '[data-as-sem]', (ev, b) => { st.asSem = U.addDias(st.asSem, Number(b.dataset.asSem)); re(); });
+    U.on(main, 'click', '[data-as-hoy]', () => { st.asSem = U.lunes(hoy); re(); });
+    U.on(main, 'click', '[data-asfiltro]', (ev, b) => { st.asFiltro = st.asFiltro === b.dataset.asfiltro ? '' : b.dataset.asfiltro; re(); });
+    $('[data-as-eq]', main).onchange = (ev) => { st.asEq = ev.target.value; re(); };
+    U.on(main, 'click', '[data-as-recordar]', () => {
+      let n = 0;
+      ents.forEach((e) => {
+        const para = filas.filter((f) => { const c = f.celdas[ents.indexOf(e)]; return c && c.k === 'falta'; }).map((f) => f.d.id);
+        if (!para.length) return;
+        n += para.length;
+        DB.put('avisos', { tipo: 'anotar', entrenoId: e.id, fecha: e.fecha, para, texto: `Te falta anotar «${e.titulo || 'el entreno'}» del ${U.fechaCorta(e.fecha)}.`, creado: new Date().toISOString(), autor: DB.session.nombre || null });
+      });
+      U.toast(`Recordatorio enviado (${n})`, 'ok');
+    });
+    U.on(main, 'click', '[data-asis]', (ev, b) => {
+      const [eid, did] = b.dataset.asis.split('|');
+      const e = DB.get('entrenos', eid);
+      if (!e) return;
+      const c = Logic.estadoAsistencia(e, did, hoy);
+      if (c.k === 'ok') { Registro.detalleModal(c.r, { onGuardado: re }); return; }
+      Registro.ausenciaModal({ entreno: e, deportistaId: did, onOk: re });
+    });
+  };
+
+  /* ============================================================
      Resumen para el Pendiente del panel
      ============================================================ */
   let cacheResumen = null;
@@ -298,7 +381,7 @@
      Buscador rápido (Ctrl+K o el botón Buscar)
      ============================================================ */
   const PAGINAS = [['#/panel', 'Programar entrenos'], ['#/calendario', 'Calendario'], ['#/plantillas', 'Crear plantillas'], ['#/remeros', 'Remeros del club'], ['#/entrenamientos', 'Entrenamientos'],
-    ['#/seguimiento', 'Seguimiento'], ['#/comparar', 'Comparar deportistas'], ['#/agua', 'Botes en el agua'], ['#/pesas', 'Pesas (máquinas)'], ['#/hangar', 'Hangar'], ['#/eventos', 'Eventos'], ['#/rankings', 'Rankings'],
+    ['#/asistencia', 'Asistencia'], ['#/seguimiento', 'Seguimiento'], ['#/comparar', 'Comparar deportistas'], ['#/agua', 'Botes en el agua'], ['#/pesas', 'Pesas (máquinas)'], ['#/hangar', 'Hangar'], ['#/eventos', 'Eventos'], ['#/rankings', 'Rankings'],
     ['#/solicitudes', 'Solicitudes'], ['#/club', 'Club'], ['#/calculadora', 'Calculadora /500 y vatios']];
   function buscar() {
     if (!DB.session || DB.session.rol !== 'entrenador' || document.querySelector('[data-buscador]')) return;

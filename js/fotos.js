@@ -193,6 +193,7 @@ Reglas:
       Registro.editorModal({
         deportistaId: f.deportistaId, entreno: e, fecha: f.fecha, tipo: f.tipo, titulo: f.titulo, fuente: 'foto',
         fotos: (f.fotos || []).map((url) => ({ url })),
+        sensaciones: { energia: f.energia ?? null, coste: f.coste ?? null, comentario: f.comentario || '' },
         ...extra,
         onGuardado: (res) => { resolver(f.deportistaId, res.entrenoId, f.id); U.toast('Trabajo anotado y foto borrada', 'ok'); vistaCoach(main); },
       });

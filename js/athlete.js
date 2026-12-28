@@ -360,7 +360,7 @@ const Athlete = (() => {
         U.toast('No se pudo leer la foto: ' + err.message, 'error');
         flow.paso = flow.plan.length ? 'modo' : 'libre';
       } else {
-        // La IA falló o tardó: la foto se guarda en Supabase para el entrenador (o para reintentar)
+        // La IA falló o tardó: la foto se guarda en Supabase para más tarde
         const f = Fotos.guardar({ id: flow.fotoId, deportistaId: me.id, entrenoId: flow.entrenoId, fecha: flow.fecha, tipo: flow.tipo, titulo: flow.titulo, fotos: chicas, motivo: err.message });
         flow.fotoId = f.id;
         flow.errorIA = err.sinFuncion ? 'La lectura automática todavía no está activada en el club.' : err.message;
@@ -395,24 +395,29 @@ const Athlete = (() => {
     }
 
     if (f.paso === 'foto-guardada') {
+      // La IA no pudo leerla: queda guardada para más tarde. Solo se pregunta cómo se sintió.
       const foto = f.fotoId ? DB.get('fotos', f.fotoId) : null;
+      if (foto && f.energia == null && foto.energia != null) { f.energia = foto.energia; f.coste = foto.coste ?? null; f.comentario = foto.comentario || f.comentario; }
       main.innerHTML = cabFlow('', 'Foto guardada') + `
-        <div class="photo-zone mt-l"><div class="ic amber">${ICON.camera}</div>
-          <h3 class="mt-s">No pudimos leer la foto ahora</h3>
-          <div class="small muted mt-s">${esc(f.errorIA || '')}</div>
+        <div class="photo-zone mt-l"><div class="ic green">${ICON.check}</div>
+          <h3 class="mt-s">Se guardó para más tarde</h3>
           ${foto ? `<div class="thumbs mt" style="justify-content:center">${foto.fotos.map((u) => `<img src="${u}" alt="">`).join('')}</div>` : ''}
-          <div class="card tight mt small" style="text-align:left"><b>${ICON.check} Tu foto quedó guardada.</b> El entrenador la va a revisar y cargar los datos. También la podés reintentar más tarde desde <b>Anotar</b>.${navigator.onLine ? '' : ' Ahora no hay señal: se sube sola cuando vuelva.'}</div>
         </div>
-        <button class="btn primary block lg mt" data-reintentar-ia>Reintentar ahora</button>
-        <button class="btn block lg mt-s" data-a-mano>${ICON.edit} Anotar a mano</button>
-        <button class="btn ghost block mt-s" data-listo>Listo, que la cargue el entrenador</button>
-        ${f.sinFuncion ? `<div class="center mt"><button class="link-btn xs" data-clave-tmp>${ICON.sparkle} ¿Tenés una clave de Gemini? Usala en este celular</button></div>` : ''}`;
-      const bClave = $('[data-clave-tmp]', main);
-      if (bClave) bClave.onclick = async () => { if (await Gemini.pedirClave()) $('[data-reintentar-ia]', main).click(); };
+        <div class="eyebrow mt-l">Antes de empezar</div><h3 class="mt-s">¿Con cuánta energía llegabas?</h3><div class="xs muted mb-s">1 agotado/a, arrastrándote · 5 fresco/a y con ganas</div>
+        <div class="scale s5">${[1, 2, 3, 4, 5].map((n) => `<button class="${f.energia === n ? 'on' : ''}" data-en="${n}">${n}</button>`).join('')}</div>
+        <div class="eyebrow mt-l">Al terminar</div><h3 class="mt-s">¿Cuánto te costó?</h3><div class="xs muted mb-s">1 muy suave, podrías seguir · 10 al límite, no daba más</div>
+        <div class="scale s5">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<button class="${f.coste === n ? 'on' : ''}" data-co="${n}">${n}</button>`).join('')}</div>
+        <div class="field mt-l"><label>Comentario (opcional)</label><textarea data-com placeholder="Sensaciones, molestias, técnica…">${esc(f.comentario || '')}</textarea></div>
+        <div class="sticky-foot"><button class="btn primary block lg upper" data-listo>Listo</button></div>`;
       bindCab(main, host);
-      $('[data-reintentar-ia]', main).onclick = () => { if (!foto) return; f.paso = 'leyendo'; pintarFlow(host); leerFotos(host, Fotos.aFiles(foto)); };
-      $('[data-a-mano]', main).onclick = () => { if (f.plan.length) { f.paso = 'serie'; f.idx = 0; } else f.paso = 'libre'; pintarFlow(host); };
-      $('[data-listo]', main).onclick = () => { flow = null; location.hash = '#/semana'; };
+      const guardarSens = () => {
+        f.comentario = $('[data-com]', main).value;
+        const ft = f.fotoId ? DB.get('fotos', f.fotoId) : null;
+        if (ft) DB.put('fotos', { ...ft, energia: f.energia ?? null, coste: f.coste ?? null, comentario: (f.comentario || '').trim() });
+      };
+      U.on(main, 'click', '[data-en]', (e, b) => { f.energia = Number(b.dataset.en); guardarSens(); pintarFlow(host); });
+      U.on(main, 'click', '[data-co]', (e, b) => { f.coste = Number(b.dataset.co); guardarSens(); pintarFlow(host); });
+      $('[data-listo]', main).onclick = () => { guardarSens(); flow = null; U.toast('Listo: se carga más tarde', 'ok'); location.hash = '#/semana'; };
       return;
     }
 
