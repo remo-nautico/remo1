@@ -49,6 +49,8 @@ La clave de Gemini **no** está en la app ni en la base: la guarda Supabase como
 
 **Si la foto no se puede leer:** cuando la IA falla o tarda más de 45 segundos, la foto se guarda en Supabase (si no hay señal, se sube sola cuando vuelve). El deportista la puede reintentar desde *Anotar*, y el entrenador la ve en **Fotos para revisar**: la lee con IA o carga los datos a mano, y la foto se borra. Se guarda como un resultado del propio deportista con id `fot_…`, así que funciona con los permisos actuales sin cambiar la base.
 
+**Cuánto queda de la IA:** en **Club → Inteligencia artificial** y en **Fotos para revisar** hay un contador con los pedidos que quedan hoy (cada uno lleva hasta 3 fotos), cuántos se usaron por modelo y cuánto falta para que se renueve (medianoche de California). Suma lo que usan todos los celulares del club; no ve lo que se use con la misma clave fuera de la app. Google no informa el límite: hasta conocerlo se muestra como *estimado* (`GEMINI_TOPE_ESTIMADO` en `js/config.js`), y cuando un modelo llega al tope la app guarda el número real. Solo cuenta desde esta versión de la app. El dato oficial está en <https://aistudio.google.com/usage>.
+
 Los modelos que se prueban (y en qué orden) están en `js/config.js`.
 
 ## Sin señal y caché en el celular
@@ -74,6 +76,7 @@ js/util.js            fechas, tiempos de remo, modales, íconos
 js/logic.js           cálculos (parcial, vatios, asistencia, mejores marcas)
 js/store.js           datos y sesión (Supabase)
 js/gemini.js          lectura de fotos con IA
+js/uso-ia.js          contador de pedidos a Gemini
 js/charts.js          gráficos SVG
 js/registro.js        editor de resultados
 js/coach.js, coach2.js, coach3.js  panel del entrenador
