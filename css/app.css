@@ -468,7 +468,7 @@ body.ath { background: #05070a; }
 @media (max-width: 860px) {
   /* iOS hace zoom al tocar un campo con letra < 16px */
   input, select, textarea, .input, .sm-in { font-size: 16px !important; }
-  html, body { overflow-x: hidden; }
+  html, body { overflow-x: hidden; overflow-x: clip; } /* clip: no rompe los botones fijos (sticky) */
   .coach-tabbar { display: grid; max-width: none; }
   .coach .side { padding-bottom: 90px; }
   .coach > div { min-width: 0; }
@@ -1077,7 +1077,7 @@ body::before {
 .tabbar a.on:not(.center) { background: var(--glass-2); box-shadow: var(--glass-hi); }
 .tabbar a.center .ic { border-radius: 18px; margin-top: -2px; background: linear-gradient(180deg, #8ff8ab, var(--green) 55%, #4fe07a); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 6px 20px rgba(106, 242, 143, .35); }
 .ath-app { padding-bottom: 110px; }
-.sticky-foot { bottom: calc(92px + env(safe-area-inset-bottom)); background: none; }
+.sticky-foot { bottom: calc(100px + env(safe-area-inset-bottom)); background: none; }
 body.ath .toast { bottom: calc(100px + env(safe-area-inset-bottom)); }
 
 /* Entrenador: barra lateral y barra del celular en vidrio */

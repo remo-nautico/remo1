@@ -123,7 +123,7 @@ const Registro = (() => {
 
   // opts: { deportistaId, entreno, resultado, series, fuente, titulo, onGuardado, fotos }
   function editorModal(opts) {
-    const r = opts.resultado || {};
+    const r = opts.resultado || opts.sensaciones || {};
     const e = opts.entreno || null;
     const series = opts.series || r.series || (e ? U.seriesPlanas(e.bloques).map((s) => ({ metros: s.tipo === 'dist' ? s.valor : null, tiempo: s.tipo === 'tiempo' ? s.valor : null })) : [{}]);
     const dep = DB.get('deportistas', opts.deportistaId);
