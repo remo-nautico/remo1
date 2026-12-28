@@ -70,9 +70,9 @@ Reglas:
   const guardarClave = (k) => { try { k ? localStorage.setItem(CLAVE_LS, k.trim()) : localStorage.removeItem(CLAVE_LS); } catch (e) { /* nada */ } };
   let directo = false; // ya se vio que la función no existe en esta sesión
 
-  // Si Gemini se quedó sin cuota gratis, no se insiste por unas horas: las fotos esperan en la fila
+  // Si Gemini se quedó sin cuota gratis, no se insiste por una hora: las fotos esperan en la fila
   const SIN_CUOTA_LS = 'remo-ia-sin-cuota';
-  const HORAS_SIN_CUOTA = 3;
+  const HORAS_SIN_CUOTA = 1;
   const sinCuotaHasta = () => { try { return Number(localStorage.getItem(SIN_CUOTA_LS) || 0); } catch (e) { return 0; } };
   const marcarSinCuota = (on) => { try { on ? localStorage.setItem(SIN_CUOTA_LS, String(Math.min(Date.now() + HORAS_SIN_CUOTA * 3600e3, UsoIA.reinicio()))) : localStorage.removeItem(SIN_CUOTA_LS); } catch (e) { /* nada */ } };
 

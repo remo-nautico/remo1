@@ -73,7 +73,7 @@ const Fotos = (() => {
       deportistaId, entrenoId: entrenoId || null, fecha: fecha || U.hoy(), tipo: tipo || 'ergo', titulo: titulo || '',
       fotos: fotos || (viejo && viejo.fotos) || [],
       motivo: motivo || '', intentos: ((viejo && viejo.intentos) || 0) + 1,
-      cola, leyendo: null, lectura: null, intentosIA: 0,
+      cola, leyendo: null, lectura: null, intentosIA: 0, esperaIA: null,
       creado: (viejo && viejo.creado) || new Date().toISOString(),
     });
   }
@@ -98,15 +98,20 @@ const Fotos = (() => {
      Las fotos de los deportistas esperan en la fila hasta juntar 3 imágenes y se
      mandan juntas a Gemini en UN pedido (así alcanza el límite gratis para más
      fotos). Si en 15 minutos no se juntaron 3, se mandan igual con las que haya.
-     La fila la procesa cualquier celular del club con la app abierta: el del
-     entrenador, todas; el de un deportista, solo las suyas (permisos). */
-  const POR_PEDIDO = 3, ESPERA_GRUPO_MIN = 15, LEYENDO_VENCE_MIN = 5;
+     La lee sola la función "gemini" de Supabase, una vez por minuto, sin ningún
+     celular abierto. Si no está activada (o se cae), la procesa cualquier celular con
+     la app abierta: el del entrenador, todas; el de un deportista, solo las suyas.
+     Si la lectura falla se espera 1 hora (esperaIA) y se prueba de nuevo. Una foto que
+     la IA no entiende 2 veces deja la fila y espera al entrenador, sin vencimiento. */
+  const POR_PEDIDO = 3, ESPERA_GRUPO_MIN = 15, LEYENDO_VENCE_MIN = 5, REINTENTO_MIN = 60, MAX_ILEGIBLE = 2;
+  const enUnaHora = () => new Date(Date.now() + REINTENTO_MIN * 60e3).toISOString();
+  const enEspera = (f) => !!f.esperaIA && Date.parse(f.esperaIA) > Date.now();
   const enFila = (f) => f.cola && f.fotos && f.fotos.length && !f.lectura;
   const ocupada = (f) => !!f.leyendo && Date.now() - Date.parse(f.leyendo) < LEYENDO_VENCE_MIN * 60e3;
   const esCoach = () => DB.session && DB.session.rol === 'entrenador';
   function fila() {
     const yo = DB.session && DB.session.userId;
-    return DB.all('fotos').filter((f) => enFila(f) && !ocupada(f) && (esCoach() || f.deportistaId === yo))
+    return DB.all('fotos').filter((f) => enFila(f) && !ocupada(f) && !enEspera(f) && (esCoach() || f.deportistaId === yo))
       .sort((a, b) => (a.creado || '').localeCompare(b.creado || ''));
   }
   // Toma de la fila trabajos enteros hasta 3 imágenes
@@ -116,11 +121,16 @@ const Fotos = (() => {
     return { g, lleno: n >= POR_PEDIDO || g.length < l.length };
   }
   const lecturaDe = (s) => ({ series: s.series, medio: s.medio, descripcion: s.descripcion || '', fecha: s.fecha || null, cuando: new Date().toISOString() });
+  // Cómo queda una foto que no se pudo leer. pasajera: no es culpa de la foto (cuota, conexión, demanda)
+  function fallo(f, motivo, pasajera = false) {
+    const intentosIA = (f.intentosIA || 0) + (pasajera ? 0 : 1), sigue = intentosIA < MAX_ILEGIBLE;
+    return { leyendo: null, intentosIA, cola: sigue, esperaIA: sigue ? enUnaHora() : null, motivo };
+  }
   let procesando = false;
   // Marca la foto como "leyendo" para que ningún otro celular la mande a la IA. Lo consigue uno solo.
   // enCola: solo si sigue en la fila · releer: aunque ya esté leída (lo pidió el entrenador)
   const tomar = (id, { enCola = false, releer = false } = {}) => DB.cambiar('fotos', id, (x) =>
-    (ocupada(x) || (x.lectura && !releer) || (enCola && !x.cola) ? null : { ...x, leyendo: new Date().toISOString() }));
+    (ocupada(x) || (x.lectura && !releer) || (enCola && (!x.cola || enEspera(x))) ? null : { ...x, leyendo: new Date().toISOString(), ...(enCola ? { esperaIA: enUnaHora() } : {}) })); // si se corta a mitad de camino, también espera 1 hora
   const unas = new Map(); // lecturas sueltas de ESTE dispositivo (botón Leer con IA): id → { desde, estado }
   let proceso = null; // lo que está leyendo ESTE dispositivo: { ids, desde, estado }
   // forzar: manda aunque no haya 3 ni pasaron 15 minutos. Devuelve cuántas leyó.
@@ -151,16 +161,12 @@ const Fotos = (() => {
           await Promise.all(g.map((f, i) => {
             const s = (r[`F${i + 1}`] || [])[0];
             if (s) hechas++;
-            return DB.parchar('fotos', f.id, s ? { cola: false, leyendo: null, lectura: lecturaDe(s) } : { cola: false, leyendo: null, motivo: 'La IA no encontró los datos en la foto.' });
+            return DB.parchar('fotos', f.id, s ? { cola: false, leyendo: null, esperaIA: null, motivo: '', lectura: lecturaDe(s) } : fallo(f, 'La IA no encontró los datos en la foto.'));
           }));
         } catch (err) {
           console.warn('Fila de la IA:', err);
-          // Sin cuota o sin conexión: vuelven a la fila. Otro error: se prueba una vez más y después queda para el entrenador
           const vuelve = err.sinCuota || err.lento || /conexión|demanda/.test(err.message);
-          await Promise.all(g.map((f) => {
-            const n = (f.intentosIA || 0) + (vuelve ? 0 : 1);
-            return DB.parchar('fotos', f.id, { leyendo: null, intentosIA: n, cola: n < 2, motivo: err.message });
-          }));
+          await Promise.all(g.map((f) => DB.parchar('fotos', f.id, fallo(f, err.message, vuelve))));
           break;
         }
       }
@@ -170,11 +176,20 @@ const Fotos = (() => {
   // Cada minuto (y al terminar los 15 minutos) se mira la fila; si se leyó algo, se avisa
   async function ciclo() {
     if (!DB.session || document.visibilityState === 'hidden') return;
-    const yo = DB.session.userId;
+    avisarLeidas();
+    if (UsoIA.servidorActivo()) return; // la fila la lee Supabase solo
     const n = await procesarFila().catch(() => 0);
     if (!n) return;
     if (esCoach()) { if (location.hash === '#/fotos' && !document.querySelector('.modal-bg')) App.route(); }
-    else if (deDep(yo).some((f) => f.lectura)) U.toast('La IA ya leyó tu foto: entrá a Anotar para revisarla y enviarla', 'ok');
+    else avisarLeidas();
+  }
+  // Al deportista: avisa una vez por cada foto suya que ya se leyó
+  const avisadas = new Set();
+  function avisarLeidas() {
+    if (esCoach()) return;
+    const l = deDep(DB.session.userId).filter((f) => f.lectura && !avisadas.has(f.id));
+    l.forEach((f) => avisadas.add(f.id));
+    if (l.length) U.toast('La IA ya leyó tu foto: entrá a Anotar para revisarla y enviarla', 'ok');
   }
   setInterval(ciclo, 60e3);
 
@@ -191,26 +206,28 @@ const Fotos = (() => {
     }
     return out;
   }
+  const pausada = () => Gemini.sinCuota() && !UsoIA.servidorActivo(); // el límite que vio este celular no frena al servidor
   const barraTiempo = (parte, color) => `<div class="progress mt-s"><i style="width:${Math.round(Math.max(0, Math.min(1, parte)) * 100)}%;background:var(--${color})"></i></div>`;
   const lineaLeyendo = (f) => {
     const mia = unas.get(f.id) || (proceso && proceso.ids.includes(f.id) ? proceso : null), va = Date.now() - (mia ? mia.desde : Date.parse(f.leyendo));
-    return { txt: mia ? mia.estado : 'La está leyendo otro dispositivo del club…', va };
+    return { txt: mia ? mia.estado : UsoIA.servidorActivo() ? 'La IA la está leyendo…' : 'La está leyendo otro dispositivo del club…', va };
   };
   function estadoHTML(f, gs) {
     if (f.lectura && !ocupada(f)) return `<div class="small green">${ICON.check} Leída por la IA: ${f.lectura.series.length} serie${f.lectura.series.length > 1 ? 's' : ''}${f.lectura.cuando ? ` · ${horaDe(f.lectura.cuando)}` : ''}</div>`;
     if (ocupada(f)) { const { txt, va } = lineaLeyendo(f); return `<div class="row gap-s small cyan"><span class="spinner" style="width:14px;height:14px;flex:none"></span><span>${esc(txt)} <b class="mono">${reloj(va)}</b> <span class="muted">de ${reloj(ESPERA_IA_MS)} como máximo</span></span></div>`; }
     const anterior = f.motivo ? `<div class="xs muted mt-s">Último intento: ${esc(f.motivo)}</div>` : '';
+    if (f.cola && enEspera(f)) return `<div class="small amber">${ICON.clock} No se pudo leer: prueba de nuevo sola a las ${horaDe(f.esperaIA)} (en <b class="mono">${reloj(Date.parse(f.esperaIA) - Date.now())}</b>)</div>${anterior}`;
     if (f.cola) {
       const i = gs.findIndex((x) => x.g.some((y) => y.id === f.id)), x = gs[i];
-      const cuando = Gemini.sinCuota() ? `en pausa por el límite de la IA hasta las ${horaDe(Gemini.sinCuotaHasta())}` : !x || !x.falta ? (i > 0 ? `sale después de ${i === 1 ? 'otro pedido' : `otros ${i} pedidos`}` : 'sale en un momento') : `sale en <b class="mono">${reloj(x.falta)}</b> como mucho`;
+      const cuando = pausada() ? `en pausa por el límite de la IA hasta las ${horaDe(Gemini.sinCuotaHasta())}` : !x || !x.falta ? (i > 0 ? `sale después de ${i === 1 ? 'otro pedido' : `otros ${i} pedidos`}` : 'sale en un momento') : `sale en <b class="mono">${reloj(x.falta)}</b> como mucho`;
       return `<div class="small cyan">${ICON.clock} En la fila: ${cuando}</div>${anterior}`;
     }
-    return `<div class="small amber">No se pudo leer: cargala a mano o probá de nuevo</div>${f.motivo ? `<div class="xs muted mt-s">Motivo: ${esc(f.motivo)}</div>` : ''}`;
+    return `<div class="small amber">La IA no la pudo leer: queda acá hasta que la cargues a mano o pruebes de nuevo</div>${f.motivo ? `<div class="xs muted mt-s">Motivo: ${esc(f.motivo)}</div>` : ''}`;
   }
   // Resumen de arriba: qué se está leyendo y cuánto falta para el próximo pedido
   function panelHTML(l, gs) {
-    const leyendo = l.filter(ocupada), espera = gs.reduce((n, x) => n + x.g.length, 0);
-    const cuenta = [[espera, 'en la fila', 'cyan'], [leyendo.length, 'leyendo ahora', 'cyan'], [l.filter((f) => f.lectura && !ocupada(f)).length, 'para revisar', 'green'], [l.filter((f) => !f.lectura && !f.cola && !ocupada(f)).length, 'sin leer', 'amber']];
+    const leyendo = l.filter(ocupada), aLaEspera = l.filter((f) => enFila(f) && !ocupada(f) && enEspera(f)), espera = gs.reduce((n, x) => n + x.g.length, 0);
+    const cuenta = [[espera, 'en la fila', 'cyan'], [leyendo.length, 'leyendo ahora', 'cyan'], ...(aLaEspera.length ? [[aLaEspera.length, 'esperando 1 hora para reintentar', 'amber']] : []), [l.filter((f) => f.lectura && !ocupada(f)).length, 'para revisar', 'green'], [l.filter((f) => !f.lectura && !f.cola && !ocupada(f)).length, 'sin leer', 'amber']];
     let h = `<div class="row gap wrap small">${cuenta.map(([n, t, c]) => `<span class="${n ? '' : 'muted'}"><b class="mono ${n ? c : ''}">${n}</b> ${t}</span>`).join('')}</div>`;
     if (leyendo.length) {
       const { txt, va } = lineaLeyendo(leyendo[0]);
@@ -218,15 +235,15 @@ const Fotos = (() => {
     }
     if (gs.length) {
       const x = gs[0];
-      if (Gemini.sinCuota()) h += `<div class="mt small amber">La fila está en pausa en este dispositivo: se llegó al límite de la IA. Vuelve a probar a las ${horaDe(Gemini.sinCuotaHasta())}.</div>`;
+      if (pausada()) h += `<div class="mt small amber">La fila está en pausa en este dispositivo: se llegó al límite de la IA. Vuelve a probar a las ${horaDe(Gemini.sinCuotaHasta())}.</div>`;
       else if (!x.falta) h += `<div class="mt small"><b>Próximo pedido:</b> ${x.n} de ${POR_PEDIDO} fotos · ${leyendo.length ? 'sale cuando termine el actual' : 'sale en un momento'}</div>`;
       else h += `<div class="mt small"><b>Próximo pedido:</b> ${x.n} de ${POR_PEDIDO} fotos · sale en <b class="mono cyan">${reloj(x.falta)}</b> (a las ${horaDe(Date.now() + x.falta)}), o antes si se junta${POR_PEDIDO - x.n === 1 ? ' 1 más' : `n ${POR_PEDIDO - x.n} más`}</div>${barraTiempo(1 - x.falta / (ESPERA_GRUPO_MIN * 60e3), 'cyan')}`;
-      h += '<div class="xs muted mt-s">Para que salga tiene que haber un celular con la app abierta: el tuyo, o el del deportista para sus propias fotos.</div>';
+      h += `<div class="xs muted mt-s">${UsoIA.servidorActivo() ? 'Sale sola, aunque no haya ningún celular con la app abierta.' : 'Para que salga tiene que haber un celular con la app abierta. Para que se lean solas hay que activar la lectura automática en Supabase (está en el README, «Lectura automática»).'}</div>`;
     }
     return h;
   }
   // Cambia cuando hay que volver a pintar las tarjetas (no solo los tiempos)
-  const firma = (l) => l.map((f) => `${f.id}:${f.lectura ? 'l' : f.cola ? 'c' : 'x'}`).join('|');
+  const firma = (l) => l.map((f) => `${f.id}:${f.lectura ? 'l' : f.cola ? (enEspera(f) ? 'e' : 'c') : 'x'}`).join('|');
   let firmaVista = '', ultimaBajada = Date.now(), ultimoCiclo = 0;
   function refrescar() {
     const panel = document.querySelector('[data-panel-ia]');
@@ -526,7 +543,7 @@ Reglas:
       const msg = $('[data-cola]', main);
       // Las que la IA ya no pudo leer también entran a la fila
       btn.disabled = true;
-      await Promise.all(todas().filter((f) => !f.lectura && !f.cola && !ocupada(f)).map((f) => DB.parchar('fotos', f.id, { cola: true, intentosIA: 0 })));
+      await Promise.all(todas().filter((f) => !f.lectura && (!f.cola || enEspera(f)) && !ocupada(f)).map((f) => DB.parchar('fotos', f.id, { cola: true, intentosIA: 0, esperaIA: null })));
       const n = await procesarFila({ forzar: true, onEstado: (t) => { msg.textContent = t; } });
       if (main._fotosTok !== tok) return;
       const quedan = todas().filter((f) => !f.lectura).length;
@@ -566,7 +583,7 @@ Reglas:
         if (main._fotosTok === tok) vistaCoach(main);
         abrirEditor(f, { series: s.series, tipo: f.entrenoId ? f.tipo : s.medio, titulo: f.entrenoId ? f.titulo : s.descripcion || f.titulo, fecha: f.entrenoId ? f.fecha : s.fecha || f.fecha });
       } catch (err) {
-        DB.parchar('fotos', f.id, { leyendo: null, motivo: err.message }); // queda en la tarjeta aunque se vuelva a pintar
+        DB.parchar('fotos', f.id, { leyendo: null, motivo: err.message, ...(f.cola ? { esperaIA: enUnaHora() } : {}) }); // queda en la tarjeta aunque se vuelva a pintar
         if (err.sinFuncion && !Gemini.tieneClave()) {
           out.innerHTML = `<span class="red">La IA no está disponible.</span> <button class="link-btn xs" data-clave>Usar clave temporal</button> o cargalo a mano.`;
           const c = $('[data-clave]', out);

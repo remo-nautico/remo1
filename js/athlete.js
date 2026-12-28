@@ -313,8 +313,8 @@ const Athlete = (() => {
       if (!foto) return;
       // Vuelve a la fila de la IA, salvo que ya la estén leyendo o ya esté leída
       b.disabled = true;
-      const r = await DB.cambiar('fotos', foto.id, (x) => (Fotos.ocupada(x) || x.lectura ? null : { ...x, cola: true, intentosIA: 0, motivo: '' }));
-      if (r.motivo === 'red') DB.put('fotos', { ...foto, cola: true, intentosIA: 0, motivo: '' });
+      const r = await DB.cambiar('fotos', foto.id, (x) => (Fotos.ocupada(x) || x.lectura ? null : { ...x, cola: true, intentosIA: 0, esperaIA: null, motivo: '' }));
+      if (r.motivo === 'red') DB.put('fotos', { ...foto, cola: true, intentosIA: 0, esperaIA: null, motivo: '' });
       U.toast(r.motivo === 'no' ? (r.obj.lectura ? 'La IA ya la leyó: tocá Revisar' : 'La IA ya la está leyendo') : 'Volvió a la fila de la IA', 'ok');
       Fotos.procesarFila().catch(() => {});
       vElegir(host);
