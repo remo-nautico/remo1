@@ -274,7 +274,51 @@ const DB = (() => {
     return new Error(msg);
   }
 
-  async function persistirRemoto(col, obj) {
+  // Escrituras de cada fila en curso, para que cambiar() no lea antes de que terminen
+  const enVuelo = new Map();
+  function persistirRemoto(col, obj) {
+    const k = col + '\u0001' + obj.id;
+    const p = subirFila(col, obj).finally(() => { if (enVuelo.get(k) === p) enVuelo.delete(k); });
+    enVuelo.set(k, p);
+    return p;
+  }
+  /* Cambia una fila sobre lo que hay AHORA en Supabase, no sobre la copia del celular: dos celulares
+     no se pisan y, si los dos quieren tomar lo mismo, lo consigue uno solo.
+     fn(actual) → el objeto nuevo, o null para no tocar nada.
+     Devuelve { ok, obj } o { ok: false, obj, motivo: 'no' | 'falta' | 'red' }. */
+  async function cambiar(col, id, fn) {
+    const k = col + '\u0001' + id;
+    try {
+      for (let vuelta = 0; vuelta < 5; vuelta++) {
+        await enVuelo.get(k);
+        if (!session || !navigator.onLine || cola.has(k)) return { ok: false, motivo: 'red' };
+        const tabla = () => cliente().from('registros');
+        const clave = { club_id: session.clubId, coleccion: colRemota(col), id };
+        const { data: fila, error } = await tabla().select('data,updated_at').match(clave).maybeSingle();
+        if (error) throw error;
+        if (!fila) { cache[col].delete(id); guardarSnap(); emitir(); return { ok: false, motivo: 'falta' }; }
+        const actual = { ...fila.data, id };
+        const nuevo = fn(actual);
+        const guardarLocal = (o) => { cache[col].set(id, o); guardarSnap(); emitir(); return o; };
+        if (!nuevo) return { ok: false, motivo: 'no', obj: guardarLocal(actual) };
+        const { id: _, ...data } = { ...nuevo, actualizado: new Date().toISOString() };
+        // Solo se escribe si nadie la cambió desde que se leyó; si no, se vuelve a mirar
+        const { data: hechas, error: e2 } = await tabla().update({ data, updated_at: new Date().toISOString() }).match(clave).eq('updated_at', fila.updated_at).select('id');
+        if (e2) throw e2;
+        if (hechas && hechas.length) return { ok: true, obj: guardarLocal({ ...data, id }) };
+      }
+    } catch (e) { console.warn('cambiar', e); }
+    return { ok: false, motivo: 'red' };
+  }
+  // Cambia solo algunos campos: se ve al instante y no pisa lo que otro celular haya cambiado en los demás
+  async function parchar(col, id, patch) {
+    const o = get(col, id);
+    if (!o) return;
+    cache[col].set(id, { ...o, ...patch }); emitir();
+    const r = await cambiar(col, id, (x) => ({ ...x, ...patch }));
+    if (r.motivo === 'red' && get(col, id)) put(col, { ...get(col, id), ...patch }); // sin señal: queda en la cola
+  }
+  async function subirFila(col, obj) {
     if (['entrenadores', 'solicitudes'].includes(col)) return;
     const { id, ...data } = obj;
     guardarSnap();
@@ -456,7 +500,7 @@ const DB = (() => {
 
   return {
     init, login, registrar, cambiarPass, logout, recargar,
-    all, get, where, put, putMuchos, guardarLote, del,
+    all, get, where, put, cambiar, parchar, putMuchos, guardarLote, del,
     guardarClub, token, aprobarSolicitud, rechazarSolicitud, quitarMiembro,
     supabaseDisponible,
     // Archivos en Supabase Storage (ver js/ejemplos.js)

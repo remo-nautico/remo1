@@ -78,31 +78,31 @@ Reglas:
 
   function sinFuncion() { const e = new Error(SIN_FUNCION); e.sinFuncion = true; return e; }
 
-  async function llamarDirecto(payload) {
+  async function llamarDirecto(payload, signal) {
     if (payload.ping) return new Response(JSON.stringify({ ok: true, configurada: true, temporal: true }), { headers: { 'Content-Type': 'application/json' } });
     const clave = claveLocal();
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(payload.modelo)}:generateContent`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': clave },
-      body: JSON.stringify(payload.cuerpo),
+      body: JSON.stringify(payload.cuerpo), signal,
     });
     res.claveUso = UsoIA.huella(clave); // a qué clave se le cuenta el pedido (ver js/uso-ia.js)
     return res;
   }
 
-  async function llamar(payload) {
-    if (directo && claveLocal()) return llamarDirecto(payload);
+  async function llamar(payload, signal) {
+    if (directo && claveLocal()) return llamarDirecto(payload, signal);
     const token = await DB.token();
     if (!token) {
-      if (claveLocal()) return llamarDirecto(payload);
+      if (claveLocal()) return llamarDirecto(payload, signal);
       throw new Error('Tu sesión venció: volvé a entrar.');
     }
     const res = await fetch(URL_FUNCION, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, apikey: CFG.SUPABASE_KEY },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(payload), signal,
     });
-    if (res.status === 404 && claveLocal()) { directo = true; return llamarDirecto(payload); }
+    if (res.status === 404 && claveLocal()) { directo = true; return llamarDirecto(payload, signal); }
     return res;
   }
 
@@ -176,12 +176,12 @@ Reglas:
   }
 
   // Más de 3 fotos: se mandan en grupos de 3 y se juntan las sesiones
-  async function analizar(files, onEstado = () => {}) {
+  async function analizar(files, onEstado = () => {}, signal) {
     files = [...files].slice(0, MAX_FOTOS);
-    if (files.length <= POR_PEDIDO) return analizarGrupo(files, onEstado);
+    if (files.length <= POR_PEDIDO) return analizarGrupo(files, onEstado, null, signal);
     const sesiones = [], fotos = [];
     for (let i = 0; i < files.length; i += POR_PEDIDO) {
-      const r = await analizarGrupo(files.slice(i, i + POR_PEDIDO), (t) => onEstado(`${t} (fotos ${i + 1}–${Math.min(i + POR_PEDIDO, files.length)})`));
+      const r = await analizarGrupo(files.slice(i, i + POR_PEDIDO), (t) => onEstado(`${t} (fotos ${i + 1}–${Math.min(i + POR_PEDIDO, files.length)})`), null, signal);
       sesiones.push(...r.sesiones); fotos.push(...r.fotos);
     }
     // Las fotos del mismo trabajo: si todas son ergo o agua, se unen en una sesión
@@ -191,11 +191,11 @@ Reglas:
   }
   // Lote: fotos de varios trabajos (de a 3 imágenes) en UN solo pedido, cada trabajo con su código.
   // items: [{ codigo: 'F1', files: [File] }] → { F1: [sesiones], F2: [...] }
-  async function analizarLote(items, onEstado = () => {}) {
+  async function analizarLote(items, onEstado = () => {}, signal) {
     const files = items.flatMap((it) => it.files);
     const etiquetas = []; let k = 0;
     items.forEach((it) => { etiquetas[k] = `Trabajo ${it.codigo} (${it.files.length === 1 ? '1 foto' : it.files.length + ' fotos'}):`; k += it.files.length; });
-    const r = await analizarGrupo(files, onEstado, { etiquetas, codigos: items.map((it) => it.codigo) });
+    const r = await analizarGrupo(files, onEstado, { etiquetas, codigos: items.map((it) => it.codigo) }, signal);
     return r.lote;
   }
   const PROMPT_LOTE = `Las fotos son de VARIOS deportistas distintos. Antes de las fotos de cada trabajo va su código (F1, F2…).
@@ -203,7 +203,8 @@ Respondé un elemento en "fotos" por cada código, con sus "sesiones" (mismas re
 Si no podés leer un trabajo, poné "sesiones": [] para ese código.`;
   const ESQUEMA_LOTE = { type: 'OBJECT', properties: { fotos: { type: 'ARRAY', items: { type: 'OBJECT', properties: { codigo: { type: 'STRING' }, sesiones: ESQUEMA.properties.sesiones } } } }, required: ['fotos'] };
 
-  async function analizarGrupo(files, onEstado, lote = null) {
+  // signal: si se corta la espera, no se hacen más pedidos (gastarían cuota sin que nadie use la respuesta)
+  async function analizarGrupo(files, onEstado, lote = null, signal) {
     if (sinCuotaHasta() > Date.now()) { const e = new Error('se terminó la cuota gratis de la IA por ahora.'); e.sinCuota = true; throw e; }
     onEstado('Preparando fotos…');
     const fotos = await Promise.all(files.map(fotoABase64));
@@ -226,11 +227,12 @@ Si no podés leer un trabajo, poné "sesiones": [] para ese código.`;
     for (let m = 0; m < MODELOS.length; m++) {
       const modelo = MODELOS[m];
       for (let intento = 1; intento <= REINTENTOS; intento++) {
+        if (signal && signal.aborted) throw new Error('se cortó la espera.');
         const nom = modelo.replace(/^gemini-/, '');
         onEstado(m === 0 && intento === 1 ? `Gemini está leyendo la pantalla (${nom})…` : intento > 1 ? `Reintentando con ${nom} (intento ${intento} de ${REINTENTOS})…` : `Probando con otro modelo (${nom})…`);
         let res;
         try {
-          res = await llamar({ modelo, cuerpo: cuerpo(modelo) });
+          res = await llamar({ modelo, cuerpo: cuerpo(modelo) }, signal);
         } catch (e) {
           ultimo = 'no hay conexión con Gemini.';
           if (intento < REINTENTOS) { await esperar(ESPERA_MS * 2 ** (intento - 1)); continue; }
