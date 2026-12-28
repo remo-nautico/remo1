@@ -140,6 +140,7 @@ const Registro = (() => {
     return {
       resumen,
       corrido: () => !!(o.uno || st.corrido),
+      parcial: () => { const r = resumen(); return Logic.armarResultado({ tipo: o.tipo, fuente: o.fuente, series: r.completas }).parcial; },
       setTipo: (t) => { o.tipo = t; if (!Logic.porKm(t) && st.unidad === 'km') { st.filas.forEach((x) => { const m = datosFila(x, 'km').metros; if (m) x.dist = String(m); }); st.unidad = 'm'; } else if (Logic.porKm(t) && !resumen().ds.some((d) => d.metros)) st.unidad = 'km'; pintar(); },
       // Carga las series de un entreno del plan, si todavía no se anotó nada
       setPlan: (plan) => { if (resumen().ds.every((d) => !(d.metros && d.tiempo) && !d.spm && !d.ppm)) { Object.assign(st, estadoSeries({ plan, tipo: o.tipo })); pintar(); } },
@@ -212,6 +213,8 @@ const Registro = (() => {
         ${n > 1 ? `<div class="field"><label>Tu asiento</label><select name="bote_asiento">${Array.from({ length: n }, (_, i) => `<option value="${i}" ${i === b.asiento ? 'selected' : ''}>${esc(Logic.nombreAsiento(b.clase, i))}</option>`).join('')}</select></div>` : ''}
       </div>
       ${n > 1 ? `<div class="lbl mb-s">Tripulación</div><div class="bote-trip">${b.tripulacion.map((d, i) => `<div class="row gap-s"><span class="xs muted" style="width:92px;flex-shrink:0">${esc(Logic.nombreAsiento(b.clase, i))}</span>${i === b.asiento ? `<b class="small cyan grow">${esc(Logic.nombreDep(depId))} (vos)</b>` : `<select class="input sm" name="bote_t_${i}" style="flex:1;min-width:0">${opDep(d)}</select>`}</div>`).join('')}</div>` : ''}
+      <div class="field mt-s"><label>Categoría</label><select name="bote_cat">${Prono.selector(b.clase, b.cat)}</select></div>
+      <div data-prono class="mb"></div>
       <div class="form-grid mt-s">
         <div class="field"><label>Viento</label><select name="cond_viento"><option value="">—</option>${Object.entries(Logic.VIENTOS).map(([k, t]) => `<option value="${k}" ${cond && cond.viento === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
         <div class="field"><label>Agua</label><select name="cond_agua"><option value="">—</option>${Object.entries(Logic.AGUAS).map(([k, t]) => `<option value="${k}" ${cond && cond.agua === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
@@ -223,12 +226,15 @@ const Registro = (() => {
     const trip = b.tripulacion.map((d, i) => (i === b.asiento ? depId : (U.$(`[name=bote_t_${i}]`, cont) ? g(`bote_t_${i}`) || null : d)));
     const barcoId = g('bote_barco') || null;
     const barco = barcoId ? DB.get('barcos', barcoId) : null;
-    return { bote: { clase: b.clase, barcoId, nombre: barco ? barco.nombre : null, asiento: b.asiento, tripulacion: trip }, condiciones: { viento: g('cond_viento') || null, agua: g('cond_agua') || null } };
+    return { bote: { clase: b.clase, barcoId, nombre: barco ? barco.nombre : null, asiento: b.asiento, tripulacion: trip, cat: g('bote_cat') || null }, condiciones: { viento: g('cond_viento') || null, agua: g('cond_agua') || null } };
   }
-  // Monta el bloque en "cont" y devuelve { leer(), set(bote, condiciones) }
-  function montarBote(cont, depId, inicial, condInicial, alCambiar) {
+  // Monta el bloque en "cont" y devuelve { leer(), set(bote, condiciones), prono() }
+  // datos(): { parcial, fecha } del trabajo, para mostrar el pronóstico mientras se elige
+  function montarBote(cont, depId, inicial, condInicial, alCambiar, datos = () => ({})) {
     let b = normalizarBote(inicial, depId), cond = condInicial || {};
-    const pintar = () => { cont.innerHTML = boteHTML(b, cond, depId); if (alCambiar) alCambiar(); };
+    let elegida = !!b.cat; // la categoría la eligió la persona: no se vuelve a proponer
+    const prono = () => { const s = U.$('[name=bote_cat]', cont), x = datos(); U.$('[data-prono]', cont).innerHTML = s.value ? Prono.html(Prono.calcular({ depId, fecha: x.fecha, clase: b.clase, catId: s.value, parcial: x.parcial })) : '<div class="xs muted">Elegí la categoría para ver el pronóstico.</div>'; };
+    const pintar = () => { if (!elegida) { const c = Prono.sugerida(depId, datos().fecha, b.clase); b.cat = c ? c.id : null; } cont.innerHTML = boteHTML(b, cond, depId); prono(); if (alCambiar) alCambiar(); };
     const leer = () => { const x = leerBoteDe(cont, b, depId); b = x.bote; cond = x.condiciones; return { bote: { ...b, tripulacion: [...b.tripulacion] }, condiciones: { ...cond } }; };
     cont.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-bote-clase]');
@@ -242,10 +248,14 @@ const Registro = (() => {
       const asiento = Math.min(b.asiento, n - 1);
       trip[asiento] = depId;
       for (let i = 0, k = 0; i < n && k < otros.length; i++) if (!trip[i]) trip[i] = otros[k++];
-      b = { clase, barcoId: null, nombre: null, asiento, tripulacion: trip };
+      // La categoría elegida se mantiene solo si también corre el bote nuevo
+      const c = elegida && Prono.cat(b.cat);
+      elegida = !!(c && Prono.tiene(c, clase));
+      b = { clase, barcoId: null, nombre: null, asiento, tripulacion: trip, cat: elegida ? c.id : null };
       pintar();
     });
     cont.addEventListener('change', (e) => {
+      if (e.target.name === 'bote_cat') { elegida = !!e.target.value; b.cat = e.target.value || null; prono(); }
       if (e.target.name !== 'bote_asiento') { if (alCambiar) alCambiar(); return; }
       leer();
       const nuevo = Number(e.target.value), viejo = b.tripulacion.indexOf(depId);
@@ -256,7 +266,7 @@ const Registro = (() => {
       pintar();
     });
     pintar();
-    return { leer, set: (nb, nc) => { b = normalizarBote(nb, depId); cond = nc || cond; pintar(); } };
+    return { leer, prono, set: (nb, nc) => { b = normalizarBote(nb, depId); elegida = !!b.cat; cond = nc || cond; pintar(); } };
   }
   // Resultado de un compañero a partir del propio (mismas series y bote, sin pulso ni sensaciones)
   function resultadoCompanero(base, depId, existente) {
@@ -334,11 +344,13 @@ const Registro = (() => {
           tripWrap.hidden = !otros.length;
           U.$('[data-trip-nombres]', el).textContent = otros.map((d) => Logic.nombreDep(d)).join(', ');
         };
-        let boteCtl = null;
-        boteCtl = montarBote(U.$('[data-bote]', el), opts.deportistaId, botePropuesto(opts.deportistaId, r, r.entrenoId || (e && e.id)), r.condiciones, actualizarTrip);
+        let boteCtl = null, series = null;
+        const datosProno = () => ({ parcial: series && series.parcial(), fecha: U.$('[name=fecha]', el).value });
+        boteCtl = montarBote(U.$('[data-bote]', el), opts.deportistaId, botePropuesto(opts.deportistaId, r, r.entrenoId || (e && e.id)), r.condiciones, actualizarTrip, datosProno);
         actualizarTrip();
         const fuente = r.fuente || opts.fuente || 'manual';
-        const series = montarSeries(U.$('[data-series-ed]', el), estadoSeries({ series: opts.series || r.series, plan: planAnotar(e), tipo, corrido: r.corrido, titulo: r.titulo || opts.titulo, corregir: fuente !== 'manual' }), { tipo, fuente });
+        series = montarSeries(U.$('[data-series-ed]', el), estadoSeries({ series: opts.series || r.series, plan: planAnotar(e), tipo, corrido: r.corrido, titulo: r.titulo || opts.titulo, corregir: fuente !== 'manual' }), { tipo, fuente, alCambiar: () => boteCtl.prono() });
+        boteCtl.prono();
         const ent = U.$('[name=entrenoId]', el);
         const verBote = () => { wrapBote.hidden = selTipo.value !== 'agua'; series.setTipo(selTipo.value); };
         selTipo.addEventListener('change', verBote);
@@ -409,16 +421,18 @@ const Registro = (() => {
     const comp = Logic.companerosDe(r);
     return `<div class="card tight mb bote-det">${b ? `<div class="small">${ICON.boat} <b>${esc(b.clase)}</b> <span class="muted">${esc(Logic.NOMBRE_CLASE[b.clase] || '')}</span>${b.nombre ? ` · <b>${esc(b.nombre)}</b>` : ''}${(Logic.PLAZAS[b.clase] || 1) > 1 && b.asiento != null ? ` · ${esc(Logic.nombreAsiento(b.clase, b.asiento))}` : ''}</div>
       ${comp.length ? `<div class="xs muted mt-s">Con ${esc(comp.map((d) => Logic.nombreDep(d)).join(', '))}</div>` : ''}` : ''}
-      ${cond.length ? `<div class="row gap-s wrap mt-s">${cond.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}</div>`;
+      ${cond.length ? `<div class="row gap-s wrap mt-s">${cond.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}${b ? `<div class="mt-s">${Prono.html(Prono.de(r))}</div>` : ''}</div>`;
   }
 
   // Tabla de solo lectura de un resultado
   function tablaSeries(r) {
     if (!r || !r.series || !r.series.length) return '<div class="small muted">Sin series anotadas.</div>';
+    // En el agua, en lugar de los vatios va el pronóstico de cada serie
+    const p = Prono.de(r), pr = p && p.record;
     return `<div class="table-wrap"><table class="t series-t">
-      <thead><tr><th>#</th><th class="r">Metros</th><th class="r">Tiempo</th><th class="r">${Logic.etqRitmo(r.tipo)}</th><th class="r">Vatios</th><th class="r">Spm</th><th class="r">Ppm</th></tr></thead>
-      <tbody>${r.series.map((s, i) => `<tr><td class="mono dim">${i + 1}</td><td class="r num">${s.metros ?? '—'}</td><td class="r num">${U.fmtTiempo(s.tiempo)}</td><td class="r num">${U.fmtTiempo(s.parcial)}</td><td class="r num">${s.vatios ?? '—'}</td><td class="r num">${s.spm ?? '—'}</td><td class="r num">${s.ppm ?? '—'}</td></tr>`).join('')}
-      <tr><td class="mono green">Σ</td><td class="r num">${r.metros ?? '—'}</td><td class="r num">${U.fmtTiempo(r.tiempo)}</td><td class="r num green">${U.fmtTiempo(r.parcial)}</td><td class="r num">${r.vatios ?? '—'}</td><td class="r num">${r.spm ?? '—'}</td><td class="r num">${r.ppm ?? '—'}</td></tr>
+      <thead><tr><th>#</th><th class="r">Metros</th><th class="r">Tiempo</th><th class="r">${Logic.etqRitmo(r.tipo)}</th><th class="r">${pr ? 'Prono' : 'Vatios'}</th><th class="r">Spm</th><th class="r">Ppm</th></tr></thead>
+      <tbody>${r.series.map((s, i) => `<tr><td class="mono dim">${i + 1}</td><td class="r num">${s.metros ?? '—'}</td><td class="r num">${U.fmtTiempo(s.tiempo)}</td><td class="r num">${U.fmtTiempo(s.parcial)}</td><td class="r num">${pr ? Prono.pctTxt(Prono.deRitmo(p, s.parcial)) : s.vatios ?? '—'}</td><td class="r num">${s.spm ?? '—'}</td><td class="r num">${s.ppm ?? '—'}</td></tr>`).join('')}
+      <tr><td class="mono green">Σ</td><td class="r num">${r.metros ?? '—'}</td><td class="r num">${U.fmtTiempo(r.tiempo)}</td><td class="r num green">${U.fmtTiempo(r.parcial)}</td><td class="r num">${pr ? Prono.pctTxt(p.pct) : r.vatios ?? '—'}</td><td class="r num">${r.spm ?? '—'}</td><td class="r num">${r.ppm ?? '—'}</td></tr>
       </tbody></table></div>`;
   }
 

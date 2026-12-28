@@ -15,6 +15,8 @@ window.REMO_CONFIG = {
 
   // Club único: toda cuenta nueva se suma a este club (los deportistas entran directo; los entrenadores quedan pendientes hasta que otro entrenador los apruebe).
   CLUB_CODIGO: 'REMO01',
+  // Como se ve en toda la app, los PDF y las certificaciones
+  CLUB_NOMBRE: 'Club Náutico Mar del Plata',
 
   // Los usuarios pueden entrar con un nombre de usuario en vez de email:
   // "juan" se convierte en "juan@remo.local" (igual que en la versión anterior).

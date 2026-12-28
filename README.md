@@ -93,6 +93,7 @@ js/gemini.js          lectura de fotos con IA
 js/uso-ia.js          contador de pedidos a Gemini
 js/ejemplos.js        fotos + resultados para entrenar una IA propia
 js/charts.js          gráficos SVG
+js/prono.js           pronóstico (récord del mundo ÷ tiempo propio)
 js/registro.js        editor de resultados
 js/coach.js, coach2.js, coach3.js  panel del entrenador
 js/metas.js           avisos, notificaciones y objetivos del deportista

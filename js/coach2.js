@@ -342,9 +342,8 @@
     main.innerHTML = `<div class="page-head"><div><div class="eyebrow">Ajustes</div><h1>Club</h1></div></div>
       <div class="grid2">
         <div class="card"><div class="eyebrow mb">Datos del club</div>
-          <form data-f="club"><div class="field"><label>Nombre</label><input name="nombre" value="${esc(DB.club.nombre || '')}"></div>
-          <div class="field"><label>Código para unirse</label><div class="row gap"><input class="input mono" readonly value="${esc(DB.club.codigo || '')}" style="font-size:18px;letter-spacing:.2em;color:var(--green)"><button type="button" class="btn" data-copiar>Copiar</button></div><div class="hint">Deportistas y entrenadores lo usan al registrarse. Después los aprobás en Solicitudes.</div></div>
-          <button class="btn primary">Guardar</button></form></div>
+          <div class="field"><label>Nombre</label><b>${esc(DB.club.nombre || '')}</b></div>
+          <div class="field"><label>Código para unirse</label><div class="row gap"><input class="input mono" readonly value="${esc(DB.club.codigo || '')}" style="font-size:18px;letter-spacing:.2em;color:var(--green)"><button type="button" class="btn" data-copiar>Copiar</button></div><div class="hint">Deportistas y entrenadores lo usan al registrarse. Después los aprobás en Solicitudes.</div></div></div>
         <div class="card"><div class="row gap-s mb"><span class="green">${ICON.sparkle}</span><span class="eyebrow">Inteligencia artificial · Gemini</span></div>
           <p class="small muted" style="margin-top:0">Los deportistas cargan entrenamientos <b>sacándole una foto</b> a la pantalla del ergómetro o del cuenta remadas. La clave de Gemini se guarda en Supabase como secreto (<span class="mono">GEMINI_API_KEY</span>): ningún usuario la puede ver, ni siquiera desde la app. Cómo configurarla: README → <i>Foto + IA</i>.</p>
           <div class="row gap wrap"><button type="button" class="btn" data-ia-probar>Comprobar</button><button type="button" class="btn ghost" data-ia-clave>${Gemini.tieneClave() ? 'Cambiar clave temporal' : 'Usar clave temporal'}</button><span data-ia-estado class="small muted">Tocá Comprobar para ver si está lista.</span></div>
@@ -360,6 +359,7 @@
           <input class="input mono" type="number" inputmode="numeric" min="10" max="60" name="${k}_min" value="${z.min}" aria-label="${c.nombre} desde"><span class="muted">a</span><input class="input mono" type="number" inputmode="numeric" min="10" max="60" name="${k}_max" value="${z.max}" aria-label="${c.nombre} hasta"><span class="xs muted">spm</span></div>`; }).join('')}</div>
         <div class="row gap mt"><button class="btn primary">Guardar zonas</button><button type="button" class="btn ghost" data-zonas-def>Volver a los valores de fábrica</button></div></form>
         <div class="xs muted mt-s" data-zonas-estado></div></div>
+      ${Prono.tablaHTML()}
       <div class="card flush list mt">${App.temaHTML()}${Metas.instalarHTML()}</div>
       <div class="card mt"><div class="eyebrow mb">Copia de seguridad</div>
         <p class="small muted" style="margin-top:0">Baja un archivo con <b>todo lo del club</b>: deportistas, equipos, entrenos, resultados, barcos, eventos y miembros. Guardalo en la compu o en Drive de vez en cuando.</p>
@@ -371,8 +371,6 @@
         <div class="xs muted mt-s" data-recalc-estado></div></div>
       <div class="sect-title"><div><span class="eyebrow">Equipos</span> <span class="muted small">${eqs.length}</span></div><button class="btn sm" data-eq-nuevo>${ICON.plus} Nuevo equipo</button></div>
       <div class="card flush list">${eqs.map((q) => `<div class="list-item"><span class="dot round" style="background:${q.color};width:12px;height:12px"></span><div class="grow"><b>${esc(q.nombre)}</b><div class="xs muted">${Logic.deportistasDe(q.id).length} deportistas</div></div><button class="btn sm" data-eq="${q.id}">Editar</button></div>`).join('') || '<div class="list-item muted">Todavía no hay equipos.</div>'}</div>`;
-    const guardar = async (patch, msg) => { try { await DB.guardarClub(patch); U.toast(msg, 'ok'); Coach.rerender(); } catch (err) { U.toast(err.message, 'error'); } };
-    $('[data-f=club]', main).onsubmit = (e) => { e.preventDefault(); guardar({ nombre: U.formData(e.target).nombre.trim() }, 'Club actualizado'); };
     $('[data-copia]', main).onclick = () => {
       const c = DB.copia();
       const a = document.createElement('a');
@@ -382,6 +380,7 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       U.toast(`Copia descargada: ${c.registros.length} registros`, 'ok');
     };
+    Prono.montarTabla(main);
     Ejemplos.montar(main);
     $('[data-ia-probar]', main).onclick = async (e) => {
       const b = e.currentTarget, out = $('[data-ia-estado]', main);

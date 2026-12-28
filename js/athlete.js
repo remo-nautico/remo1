@@ -468,7 +468,8 @@ const Athlete = (() => {
         <div class="card" data-bote></div>
         <div class="sticky-foot"><button class="btn primary block lg upper" data-sig>Siguiente ›</button></div>`;
       bindCab(main, host);
-      const ctl = Registro.montarBote($('[data-bote]', main), me.id, f.bote || Registro.botePropuesto(me.id, null, f.entrenoId), f.condiciones);
+      const parcial = Logic.armarResultado({ series: f.series, tipo: 'agua', fuente: f.fuente }).parcial;
+      const ctl = Registro.montarBote($('[data-bote]', main), me.id, f.bote || Registro.botePropuesto(me.id, null, f.entrenoId), f.condiciones, null, () => ({ parcial, fecha: f.fecha }));
       f._leerBote = () => { const x = ctl.leer(); f.bote = x.bote; f.condiciones = x.condiciones.viento || x.condiciones.agua ? x.condiciones : null; };
       $('[data-sig]', main).onclick = () => { f._leerBote(); f.paso = 'bienestar'; pintarFlow(host); };
       return;
@@ -492,7 +493,7 @@ const Athlete = (() => {
     }
 
     if (f.paso === 'final') {
-      const res = Logic.armarResultado({ series: f.series, corrido: !!f.corrido, tipo: f.tipo, fuente: f.fuente, bote: f.bote, condiciones: f.condiciones, deportistaId: yo().id });
+      const res = Logic.armarResultado({ series: f.series, corrido: !!f.corrido, tipo: f.tipo, fuente: f.fuente, bote: f.bote, condiciones: f.condiciones, deportistaId: yo().id, fecha: f.fecha, entrenoId: f.entrenoId });
       main.innerHTML = cabFlow('Revisá y enviá', U.cuando(f.fecha).toUpperCase()) + `
         <div class="card hl"><div class="eyebrow">${esc(f.titulo || 'Sesión')}</div>
           <div class="grid3 mt"><div><div class="lbl">${Logic.porKm(f.tipo) ? 'Distancia' : 'Metros'}</div><div class="mono" style="font-size:20px;font-weight:700">${Logic.porKm(f.tipo) ? (res.metros ? Registro.kmTxt(res.metros) : '—') : U.fmtMetros(res.metros)}</div></div><div><div class="lbl">${Logic.porKm(f.tipo) ? 'Ritmo /km' : '/500 medio'}</div><div class="mono green" style="font-size:20px;font-weight:700">${U.fmtTiempo(res.parcial)}</div></div><div><div class="lbl">${f.tipo === 'agua' ? 'Spm' : f.tipo === 'ergo' ? 'Vatios' : 'Pulso'}</div><div class="mono" style="font-size:20px;font-weight:700">${(f.tipo === 'agua' ? res.spm : f.tipo === 'ergo' ? res.vatios : res.ppm) ?? '—'}</div></div></div></div>
