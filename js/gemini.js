@@ -226,7 +226,8 @@ Si no podés leer un trabajo, poné "sesiones": [] para ese código.`;
     for (let m = 0; m < MODELOS.length; m++) {
       const modelo = MODELOS[m];
       for (let intento = 1; intento <= REINTENTOS; intento++) {
-        onEstado(m === 0 && intento === 1 ? 'Leyendo la pantalla con IA…' : `Reintentando (${modelo})…`);
+        const nom = modelo.replace(/^gemini-/, '');
+        onEstado(m === 0 && intento === 1 ? `Gemini está leyendo la pantalla (${nom})…` : intento > 1 ? `Reintentando con ${nom} (intento ${intento} de ${REINTENTOS})…` : `Probando con otro modelo (${nom})…`);
         let res;
         try {
           res = await llamar({ modelo, cuerpo: cuerpo(modelo) });
