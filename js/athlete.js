@@ -344,8 +344,7 @@ const Athlete = (() => {
     let chicas = null;
     try {
       chicas = await Fotos.prepararChicas(files).catch(() => null);
-      const { sesiones, fotos, local } = await Fotos.leer(files, (t) => { const el = $('[data-estado]', host); if (el) el.textContent = t; });
-      if (local) U.toast('Leído con el lector del celular. Revisá bien los números.');
+      const { sesiones, fotos } = await Fotos.leer(files, (t) => { const el = $('[data-estado]', host); if (el) el.textContent = t; });
       if (!sesiones.length || !sesiones[0].series.length) { const e = new Error('no se encontraron datos en la foto. Probá con más luz o más cerca de la pantalla.'); e.sinDatos = true; throw e; }
       const s = sesiones[0];
       flow.series = s.series;

@@ -6,8 +6,10 @@
    la cola del celular y se sube sola cuando vuelve.
    Después:
    - el deportista la puede reintentar desde Anotar;
-   - el entrenador la ve en "Fotos para revisar", la lee con IA o
-     carga los datos a mano, y la foto se borra.
+   - el entrenador la ve en "Fotos para revisar": baja TODAS en un PDF
+     para pasarlas a otra IA (Gemini, ChatGPT, Claude), pega la
+     respuesta y revisa cada una; o la lee con IA o a mano. Al guardar,
+     la foto se borra.
    ============================================================ */
 const Fotos = (() => {
   const { esc, $ } = U;
@@ -54,18 +56,9 @@ const Fotos = (() => {
       .finally(() => clearTimeout(t));
   }
 
-  // Devuelve { sesiones, fotos, local } (local = lo leyó el lector del celular).
-  // Orden: 1) el lector del celular (gratis, sin internet) · 2) Gemini · 3) si nada sirve,
-  // quien llama guarda la foto para que la cargue el entrenador
+  // Lee las fotos con la IA (Gemini). Devuelve { sesiones, fotos }.
+  // Si no puede, quien llama guarda la foto para que la revise el entrenador.
   async function leer(files, onEstado = () => {}) {
-    try {
-      const r = await conTiempo(Lector.leer(files, onEstado), 90000);
-      if (r.sesiones.length && r.sesiones[0].series.length) {
-        const fotos = await Promise.all([...files].slice(0, Gemini.MAX_FOTOS).map(Gemini.fotoABase64));
-        return { sesiones: r.sesiones, fotos, local: true };
-      }
-    } catch (e) { console.warn('Lector del celular:', e); }
-    onEstado('El lector no pudo: probando con IA…');
     return conTiempo(Gemini.analizar(files, onEstado));
   }
 
@@ -154,6 +147,155 @@ Reglas:
     });
   }
 
+  /* ---------------- Todas las fotos juntas, en un PDF, para otra IA ----------------
+     El entrenador baja UN archivo con todas las fotos pendientes (cada página lleva un
+     código F1, F2…), lo adjunta en ChatGPT, Gemini o Claude con las instrucciones y pega
+     la respuesta: cada foto queda con sus series cargadas para revisar y guardar. */
+  const codigos = (l) => l.map((f, i) => ({ f, cod: `F${i + 1}` }));
+  const trabajoDe = (f) => {
+    const e = f.entrenoId ? DB.get('entrenos', f.entrenoId) : null;
+    return e ? `${e.titulo || 'Entreno'}${(e.bloques || []).length ? ' (' + U.descBloques(e.bloques) + ')' : ''}` : (f.titulo || 'sesión libre');
+  };
+  // Texto en el PDF: solo letras latinas (las fuentes básicas del PDF no traen más)
+  const pdfTxt = (s) => String(s).replace(/[\\()]/g, (c) => '\\' + c).replace(/[^\x20-\x7e\xa0-\xff]/g, '-');
+  // Cualquier foto guardada → JPEG con su tamaño
+  function aJpeg(url) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const cv = document.createElement('canvas'); cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+        cv.getContext('2d').drawImage(img, 0, 0);
+        const bin = atob(cv.toDataURL('image/jpeg', 0.8).split(',')[1]);
+        const bytes = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
+        resolve({ w: cv.width, h: cv.height, bytes });
+      };
+      img.onerror = () => reject(new Error('no se pudo abrir una foto.'));
+      img.src = url;
+    });
+  }
+  // PDF mínimo hecho a mano: una página A4 por foto, con el código arriba
+  async function armarPDF(l) {
+    const partes = [], offs = [];
+    let largo = 0;
+    const lat = (s) => Uint8Array.from(String(s), (c) => c.charCodeAt(0) & 255);
+    const add = (x) => { const b = typeof x === 'string' ? lat(x) : x; partes.push(b); largo += b.length; };
+    const obj = (n, cuerpo, stream) => {
+      offs[n] = largo;
+      add(`${n} 0 obj\n${cuerpo}\n`);
+      if (stream) { add('stream\n'); add(stream); add('\nendstream\n'); }
+      add('endobj\n');
+    };
+    const paginas = [];
+    for (const { f, cod } of codigos(l)) (f.fotos || []).forEach((u, i) => paginas.push({ f, cod, u, i, n: f.fotos.length }));
+    add('%PDF-1.4\n%\xe2\xe3\xcf\xd3\n');
+    const W = 595, H = 842, M = 36;
+    let n = 4; const kids = [];
+    for (const p of paginas) {
+      const img = await aJpeg(p.u);
+      const nImg = n++, nCont = n++, nPag = n++;
+      const k = Math.min((W - 2 * M) / img.w, (H - 2 * M - 70) / img.h);
+      const iw = +(img.w * k).toFixed(1), ih = +(img.h * k).toFixed(1);
+      const t1 = `${p.cod}${p.n > 1 ? `  (foto ${p.i + 1} de ${p.n})` : ''}`;
+      const t2 = `${Logic.nombreDep(p.f.deportistaId)} - ${p.f.fecha} - ${trabajoDe(p.f)}`;
+      const cont = `BT /F1 26 Tf ${M} ${H - M - 22} Td (${pdfTxt(t1)}) Tj ET\nBT /F1 11 Tf ${M} ${H - M - 42} Td (${pdfTxt(t2.slice(0, 95))}) Tj ET\nq ${iw} 0 0 ${ih} ${M} ${(H - M - 60 - ih).toFixed(1)} cm /Im Do Q`;
+      obj(nImg, `<< /Type /XObject /Subtype /Image /Width ${img.w} /Height ${img.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.bytes.length} >>`, img.bytes);
+      obj(nCont, `<< /Length ${lat(cont).length} >>`, cont);
+      obj(nPag, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R >> /XObject << /Im ${nImg} 0 R >> >> /Contents ${nCont} 0 R >>`);
+      kids.push(`${nPag} 0 R`);
+    }
+    obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+    obj(2, `<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${kids.length} >>`);
+    obj(3, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+    const xref = largo;
+    let x = `xref\n0 ${n}\n0000000000 65535 f \n`;
+    for (let i = 1; i < n; i++) x += `${String(offs[i]).padStart(10, '0')} 00000 n \n`;
+    add(`${x}trailer\n<< /Size ${n} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+    return new Blob(partes, { type: 'application/pdf' });
+  }
+  function promptLote(l) {
+    const lista = codigos(l).map(({ f, cod }) => `- ${cod}: ${Logic.nombreDep(f.deportistaId)} · ${f.fecha} · trabajo programado: ${trabajoDe(f)}`).join('\n');
+    return `Te paso un PDF con fotos de pantallas de ergómetro de remo (PM5 de Concept2 u otro) o de medidores de bote (SpeedCoach, CoxBox, reloj).
+Cada página tiene arriba un código (F1, F2…). Las páginas con el mismo código son fotos del mismo trabajo.
+
+${lista}
+
+Leé los números de cada pantalla y respondé SOLO con este JSON, sin texto antes ni después, con un elemento por código:
+{"fotos":[{"codigo":"F1","sesiones":[{"medio":"ergo","fecha":null,"descripcion":"8x500m","metros":4000,"tiempo":"14:20.0","parcial":"1:47.5","spm":30,"ppm":null,
+  "series":[{"metros":500,"tiempo":"1:46.2","parcial":"1:46.2","spm":31,"ppm":null}]}]}]}
+
+Reglas:
+- "medio": "ergo" si es un ergómetro, "agua" si es un medidor de bote.
+- Las fotos del mismo código van en UNA sola sesión (resumen + intervalos).
+- Tiempos como texto "m:ss.d" o "h:mm:ss". "parcial" es el promedio /500m, "spm" las paladas por minuto, "ppm" el pulso.
+- En "series" va un elemento por cada intervalo o parcial, en orden. En un PM5 la primera fila de la tabla es el total: NO la repitas como serie.
+- Si no podés leer una foto, poné "sesiones":[] para ese código. Si un dato no se ve, poné null. No inventes datos.`;
+  }
+  // Lee la respuesta de la IA: { F1: sesión, F2: sesión… }
+  function leerLote(texto, l) {
+    const t = String(texto || '').replace(/```(?:json)?/gi, '');
+    const i0 = t.indexOf('{'), i1 = t.lastIndexOf('}');
+    if (i0 === -1 || i1 <= i0) throw new Error('no encontré los datos en lo que pegaste. Copiá la respuesta completa de la IA.');
+    let obj;
+    try { obj = JSON.parse(t.slice(i0, i1 + 1)); } catch (e) { throw new Error('la respuesta no tiene el formato pedido. Pedile a la IA que responda solo con el JSON.'); }
+    const items = Array.isArray(obj.fotos) ? obj.fotos : [];
+    const out = [];
+    for (const { f, cod } of codigos(l)) {
+      const it = items.find((x) => String(x.codigo || '').trim().toUpperCase() === cod);
+      if (!it) continue;
+      const ses = Gemini.desdeTexto(JSON.stringify({ sesiones: it.sesiones || [] }));
+      if (ses.length) out.push({ f, s: ses[0] });
+    }
+    return out;
+  }
+  function loteModal(l, alCargar) {
+    const prompt = promptLote(l);
+    const nFotos = l.reduce((a, f) => a + (f.fotos || []).length, 0);
+    const nombre = `fotos-remo-${U.hoy()}.pdf`;
+    U.modal({
+      titulo: 'Pasar todas a una IA', sub: `${l.length} trabajo${l.length > 1 ? 's' : ''} · ${nFotos} foto${nFotos > 1 ? 's' : ''} en un solo archivo`, ancho: 620,
+      html: `<ol class="small pasos-ia" style="padding-left:18px;margin-top:0">
+          <li><b>Bajá el archivo</b> con todas las fotos y <b>copiá las instrucciones</b>.<div class="row gap wrap mt-s"><button class="btn sm primary" data-pdf>${ICON.download} Descargar archivo (PDF)</button><button class="btn sm" data-copiar-prompt>Copiar instrucciones</button></div><div class="xs" data-pdf-msg></div></li>
+          <li class="mt">Abrí una IA, adjuntá el archivo y pegá las instrucciones.<div class="row gap wrap mt-s"><a class="btn sm ghost" href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a><a class="btn sm ghost" href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a class="btn sm ghost" href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a></div></li>
+          <li class="mt">Copiá toda la respuesta y pegala acá:</li></ol>
+        <textarea class="input mono" rows="6" data-respuesta placeholder='{"fotos":[ … ]}' style="width:100%;font-size:12px"></textarea>
+        <details class="mt-s"><summary class="xs muted">Ver las instrucciones</summary><pre class="xs muted" style="white-space:pre-wrap;margin:8px 0 0">${esc(prompt)}</pre></details>
+        <div class="xs" data-msg></div>
+        <div class="row gap end mt"><button class="btn ghost" data-close>Cancelar</button><button class="btn primary" data-cargar>Cargar datos</button></div>`,
+      onMount: (el, close) => {
+        let blob = null;
+        $('[data-pdf]', el).onclick = async (ev) => {
+          const b = ev.currentTarget, msg = $('[data-pdf-msg]', el);
+          b.disabled = true; msg.textContent = 'Armando el archivo…';
+          try {
+            blob = blob || await armarPDF(l);
+            const file = new File([blob], nombre, { type: 'application/pdf' });
+            // En el celular se puede mandar directo a la app de la IA; si no, se descarga
+            if (navigator.canShare && navigator.canShare({ files: [file] }) && /Android|iPhone|iPad/i.test(navigator.userAgent)) {
+              await copiar(prompt);
+              try { await navigator.share({ files: [file], text: prompt }); } catch (e) { /* canceló */ }
+              msg.textContent = 'Instrucciones copiadas: pegalas junto con el archivo.';
+            } else {
+              const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre;
+              document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+              msg.textContent = `Listo: se bajó «${nombre}».`;
+            }
+          } catch (err) { msg.innerHTML = `<span class="red">No se pudo armar el archivo: ${esc(err.message)}</span>`; }
+          b.disabled = false;
+        };
+        $('[data-copiar-prompt]', el).onclick = async () => { const ok = await copiar(prompt); U.toast(ok ? 'Instrucciones copiadas: pegalas en la IA' : 'No se pudo copiar: abrí «Ver las instrucciones» y copialas a mano', ok ? 'ok' : 'error'); };
+        $('[data-cargar]', el).onclick = () => {
+          const msg = $('[data-msg]', el);
+          try {
+            const leidas = leerLote($('[data-respuesta]', el).value, l);
+            if (!leidas.length) throw new Error('la respuesta no trae datos de ninguna foto (revisá que tenga los códigos F1, F2…).');
+            leidas.forEach(({ f, s }) => DB.put('fotos', { ...f, lectura: { series: s.series, medio: s.medio, descripcion: s.descripcion || '', fecha: s.fecha || null, cuando: new Date().toISOString() } }));
+            close(); alCargar(leidas.length);
+          } catch (err) { msg.innerHTML = `<span class="red">${esc(err.message)}</span>`; }
+        };
+      },
+    });
+  }
+
   /* ---------------- Entrenador ---------------- */
   function avisoCoachHTML() {
     const n = todas().length;
@@ -163,8 +305,15 @@ Reglas:
 
   function vistaCoach(main) {
     const l = todas();
+    const leidas = l.filter((f) => f.lectura && f.lectura.series && f.lectura.series.length);
+    // Cada vez que se vuelve a pintar, los clics de la pintada anterior dejan de valer
+    const tok = main._fotosTok = {};
+    const on = (sel, fn) => U.on(main, 'click', sel, (ev, b) => { if (main._fotosTok === tok) fn(ev, b); });
     main.innerHTML = `<div class="page-head"><div><div class="eyebrow">Foto + IA</div><h1>Fotos para revisar</h1></div></div>
-      <p class="small muted" style="margin-top:0">Fotos que los deportistas subieron y la IA no pudo leer (sin conexión, la IA caída o muy lenta). Leelas con IA desde acá, pasalas a <b>otra IA</b> (ChatGPT, Gemini, Claude) con las instrucciones listas para pegar, o cargá los datos a mano: al guardar, el trabajo queda anotado y la foto se borra.</p>
+      <p class="small muted" style="margin-top:0">Fotos que los deportistas subieron y la IA no pudo leer. Lo más fácil: <b>Pasar todas a una IA</b> baja un solo archivo con todas las fotos para adjuntar en Gemini, ChatGPT o Claude; pegás la respuesta y revisás cada una. Al guardar, el trabajo queda anotado y la foto se borra.</p>
+      ${l.length ? `<div class="card tight row gap wrap mb" style="align-items:center"><div class="grow small"><b>${l.length} foto${l.length > 1 ? 's' : ''} pendiente${l.length > 1 ? 's' : ''}</b>${leidas.length ? ` · <span class="green">${leidas.length} ya leída${leidas.length > 1 ? 's' : ''} por la IA</span>` : ''}</div>
+          ${leidas.length ? `<button class="btn sm primary" data-revisar-todas>${ICON.check} Revisar y guardar (${leidas.length})</button>` : ''}
+          <button class="btn sm ${leidas.length ? '' : 'primary'}" data-lote>${ICON.sparkle} Pasar todas a una IA</button></div>` : ''}
       ${l.length ? `<div class="fotos-grid">${l.map((f) => {
         const e = f.entrenoId ? DB.get('entrenos', f.entrenoId) : null;
         return `<div class="card foto-card" data-foto-id="${f.id}">
@@ -173,13 +322,14 @@ Reglas:
           <div class="small">${esc(e ? e.titulo : f.titulo || 'Sesión libre')}</div>
           <div class="xs muted">${esc(cuandoTxt(f))}${f.intentos > 1 ? ` · ${f.intentos} intentos` : ''}</div>
           ${f.motivo ? `<div class="xs muted mt-s">Motivo: ${esc(f.motivo)}</div>` : ''}
-          <div class="row gap wrap mt"><button class="btn sm primary" data-ia>${ICON.sparkle} Leer con IA</button><button class="btn sm" data-otra-ia title="Copiar instrucciones y fotos para ChatGPT, Gemini o Claude">${ICON.sparkle} Otra IA</button><button class="btn sm" data-mano>${ICON.edit} Cargar a mano</button><span class="grow"></span><button class="icon-btn sm" data-borrar title="Borrar foto">${ICON.trash}</button></div>
+          ${f.lectura ? `<div class="small green mt-s">${ICON.check} Leída por la IA: ${f.lectura.series.length} serie${f.lectura.series.length > 1 ? 's' : ''}</div><button class="btn sm primary mt-s" data-revisar>Revisar y guardar</button>` : ''}
+          <div class="row gap wrap mt"><button class="btn sm ${f.lectura ? '' : 'primary'}" data-ia>${ICON.sparkle} Leer con IA</button><button class="btn sm" data-otra-ia title="Copiar instrucciones y fotos para ChatGPT, Gemini o Claude">${ICON.sparkle} Otra IA</button><button class="btn sm" data-mano>${ICON.edit} Cargar a mano</button><span class="grow"></span><button class="icon-btn sm" data-borrar title="Borrar foto">${ICON.trash}</button></div>
           <div class="xs" data-estado></div>
         </div>`;
       }).join('')}</div>` : '<div class="empty">No hay fotos pendientes. 👌</div>'}`;
     const de = (b) => DB.get('fotos', b.closest('[data-foto-id]').dataset.fotoId);
-    U.on(main, 'click', '[data-ver-foto]', (ev, img) => verGrande(img.src));
-    U.on(main, 'click', '[data-borrar]', async (ev, b) => {
+    on('[data-ver-foto]', (ev, img) => verGrande(img.src));
+    on('[data-borrar]', async (ev, b) => {
       const f = de(b);
       if (!f || !(await U.confirmar(`¿Borrar la foto de ${Logic.nombreDep(f.deportistaId)}? El trabajo no se anota.`, { ok: 'Borrar', peligro: true }))) return;
       DB.del('fotos', f.id); U.toast('Foto borrada', 'ok'); vistaCoach(main);
@@ -194,19 +344,35 @@ Reglas:
         onGuardado: (res) => { resolver(f.deportistaId, res.entrenoId, f.id); U.toast('Trabajo anotado y foto borrada', 'ok'); vistaCoach(main); },
       });
     };
-    U.on(main, 'click', '[data-mano]', (ev, b) => { const f = de(b); if (f) abrirEditor(f); });
-    U.on(main, 'click', '[data-otra-ia]', (ev, b) => {
+    on('[data-mano]', (ev, b) => { const f = de(b); if (f) abrirEditor(f); });
+    // Con lo que leyó la IA (en lote): se abre el editor ya cargado; "en fila" pasa a la siguiente al guardar
+    const conLectura = (f) => { const s = f.lectura; return { series: s.series, tipo: f.entrenoId ? f.tipo : s.medio, titulo: f.entrenoId ? f.titulo : s.descripcion || f.titulo, fecha: f.entrenoId ? f.fecha : s.fecha || f.fecha }; };
+    const revisarEnFila = (ids, hechas = 0) => {
+      const f = ids.length ? DB.get('fotos', ids[0]) : null;
+      if (!f) { if (hechas) U.toast(`Listo: ${hechas} trabajo${hechas > 1 ? 's' : ''} anotado${hechas > 1 ? 's' : ''}`, 'ok'); vistaCoach(main); return; }
+      const e = f.entrenoId ? DB.get('entrenos', f.entrenoId) : null;
+      Registro.editorModal({
+        deportistaId: f.deportistaId, entreno: e, fecha: f.fecha, tipo: f.tipo, titulo: f.titulo, fuente: 'foto',
+        fotos: (f.fotos || []).map((url) => ({ url })),
+        sensaciones: { energia: f.energia ?? null, coste: f.coste ?? null, comentario: f.comentario || '' },
+        ...conLectura(f),
+        onGuardado: (res) => { if (res) resolver(f.deportistaId, res.entrenoId, f.id); setTimeout(() => revisarEnFila(ids.slice(1), hechas + (res ? 1 : 0)), 250); },
+      });
+    };
+    on('[data-revisar]', (ev, b) => { const f = de(b); if (f && f.lectura) revisarEnFila([f.id]); });
+    on('[data-revisar-todas]', () => revisarEnFila(leidas.map((f) => f.id)));
+    on('[data-lote]', () => loteModal(l, (n) => { U.toast(`La IA leyó ${n} de ${l.length}: revisalas y guardalas`, 'ok'); vistaCoach(main); setTimeout(() => { const b = $('[data-revisar-todas]', main); if (b) b.focus(); }, 50); }));
+    on('[data-otra-ia]', (ev, b) => {
       const f = de(b); if (!f) return;
       otraIAModal(f, (s) => abrirEditor(f, { series: s.series, tipo: f.entrenoId ? f.tipo : s.medio, titulo: f.entrenoId ? f.titulo : s.descripcion || f.titulo, fecha: f.entrenoId ? f.fecha : s.fecha || f.fecha }));
     });
-    U.on(main, 'click', '[data-ia]', async (ev, b) => {
+    on('[data-ia]', async (ev, b) => {
       const f = de(b);
       if (!f) return;
       const out = $('[data-estado]', b.closest('[data-foto-id]'));
       b.disabled = true;
       try {
-        const { sesiones, local } = await leer(aFiles(f), (t) => { out.textContent = t; });
-        if (local) U.toast('Leído con el lector del celular. Revisá bien los números.');
+        const { sesiones } = await leer(aFiles(f), (t) => { out.textContent = t; });
         out.textContent = '';
         const s = sesiones[0];
         if (!s || !s.series.length) throw new Error('no se encontraron datos en la foto.');
@@ -235,5 +401,5 @@ Reglas:
       }).join('')}</div>`;
   }
 
-  return { prepararChicas, aFiles, conTiempo, leer, guardar, todas, deDep, resolver, verGrande, avisoCoachHTML, vistaCoach, listaDepHTML, ESPERA_IA_MS };
+  return { armarPDF, promptLote, leerLote, prepararChicas, aFiles, conTiempo, leer, guardar, todas, deDep, resolver, verGrande, avisoCoachHTML, vistaCoach, listaDepHTML, ESPERA_IA_MS };
 })();

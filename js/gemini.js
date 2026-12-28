@@ -69,7 +69,7 @@ Reglas:
   const guardarClave = (k) => { try { k ? localStorage.setItem(CLAVE_LS, k.trim()) : localStorage.removeItem(CLAVE_LS); } catch (e) { /* nada */ } };
   let directo = false; // ya se vio que la función no existe en esta sesión
 
-  // Si Gemini se quedó sin cuota gratis, no se insiste por unas horas: se usa el lector del celular
+  // Si Gemini se quedó sin cuota gratis, no se insiste por unas horas: la foto se guarda para el entrenador
   const SIN_CUOTA_LS = 'remo-ia-sin-cuota';
   const HORAS_SIN_CUOTA = 3;
   const sinCuotaHasta = () => { try { return Number(localStorage.getItem(SIN_CUOTA_LS) || 0); } catch (e) { return 0; } };
@@ -222,7 +222,7 @@ Reglas:
         continue modelos;
       }
     }
-    // Todos los modelos dijeron "sin cuota": las próximas fotos van directo al lector del celular
+    // Todos los modelos dijeron "sin cuota": las próximas fotos se guardan directo para el entrenador
     if (!data && n429 && !nOtros) marcarSinCuota(true);
     if (data) marcarSinCuota(false);
     if (!data) { const e = new Error(ultimo + (registro.length ? ` [${[...new Set(registro)].join(' · ')}]` : '')); e.sinCuota = n429 > 0 && !nOtros; throw e; }
