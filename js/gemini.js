@@ -11,7 +11,8 @@ const Gemini = (() => {
   const MODELOS = CFG.GEMINI_MODELOS || ['gemini-flash-latest', 'gemini-2.5-flash'];
   const REINTENTOS = 3;
   const ESPERA_MS = 2000;
-  const MAX_FOTOS = 6;
+  const MAX_FOTOS = 6;   // fotos por trabajo
+  const POR_PEDIDO = 3;  // Gemini gratis: se mandan de a 3 imágenes por pedido
   const MAX_LADO = 1280;
 
   const PROMPT = `Sos un asistente de un club de remo. Te paso una o más fotos de:
@@ -69,11 +70,11 @@ Reglas:
   const guardarClave = (k) => { try { k ? localStorage.setItem(CLAVE_LS, k.trim()) : localStorage.removeItem(CLAVE_LS); } catch (e) { /* nada */ } };
   let directo = false; // ya se vio que la función no existe en esta sesión
 
-  // Si Gemini se quedó sin cuota gratis, no se insiste por unas horas: la foto se guarda para el entrenador
+  // Si Gemini llegó al límite gratis, no se insiste por 15 minutos: la foto se guarda para el entrenador
   const SIN_CUOTA_LS = 'remo-ia-sin-cuota';
-  const HORAS_SIN_CUOTA = 3;
+  const MIN_SIN_CUOTA = 15; // pasado este tiempo se vuelve a mandar igual
   const sinCuotaHasta = () => { try { return Number(localStorage.getItem(SIN_CUOTA_LS) || 0); } catch (e) { return 0; } };
-  const marcarSinCuota = (on) => { try { on ? localStorage.setItem(SIN_CUOTA_LS, String(Date.now() + HORAS_SIN_CUOTA * 3600e3)) : localStorage.removeItem(SIN_CUOTA_LS); } catch (e) { /* nada */ } };
+  const marcarSinCuota = (on) => { try { on ? localStorage.setItem(SIN_CUOTA_LS, String(Date.now() + MIN_SIN_CUOTA * 60e3)) : localStorage.removeItem(SIN_CUOTA_LS); } catch (e) { /* nada */ } };
 
   function sinFuncion() { const e = new Error(SIN_FUNCION); e.sinFuncion = true; return e; }
 
@@ -171,9 +172,22 @@ Reglas:
     }
   }
 
+  // Más de 3 fotos: se mandan en grupos de 3 y se juntan las sesiones
   async function analizar(files, onEstado = () => {}) {
-    if (sinCuotaHasta() > Date.now()) { const e = new Error('se terminó la cuota gratis de la IA por hoy.'); e.sinCuota = true; throw e; }
     files = [...files].slice(0, MAX_FOTOS);
+    if (files.length <= POR_PEDIDO) return analizarGrupo(files, onEstado);
+    const sesiones = [], fotos = [];
+    for (let i = 0; i < files.length; i += POR_PEDIDO) {
+      const r = await analizarGrupo(files.slice(i, i + POR_PEDIDO), (t) => onEstado(`${t} (fotos ${i + 1}–${Math.min(i + POR_PEDIDO, files.length)})`));
+      sesiones.push(...r.sesiones); fotos.push(...r.fotos);
+    }
+    // Las fotos del mismo trabajo: si todas son ergo o agua, se unen en una sesión
+    const unidas = sesiones.length > 1 && sesiones.every((s) => s.medio === sesiones[0].medio)
+      ? [{ ...sesiones[0], series: sesiones.flatMap((s) => s.series) }] : sesiones;
+    return { sesiones: unidas, fotos };
+  }
+  async function analizarGrupo(files, onEstado) {
+    if (sinCuotaHasta() > Date.now()) { const e = new Error('la IA llegó a su límite gratis: se vuelve a probar en 15 minutos.'); e.sinCuota = true; throw e; }
     onEstado('Preparando fotos…');
     const fotos = await Promise.all(files.map(fotoABase64));
     const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -211,7 +225,7 @@ Reglas:
         registro.push(`${modelo}: ${res.status}`);
         if (res.status === 400 && /api key/i.test(detalle)) throw new Error('la clave de Gemini no es válida.');
         if (res.status === 403) throw new Error('la clave de Gemini no tiene permiso (revisá las restricciones de la clave).');
-        if (res.status === 429) { n429++; ultimo = 'se terminó la cuota gratis de la IA por ahora.'; continue modelos; }
+        if (res.status === 429) { n429++; ultimo = 'la IA llegó a su límite gratis: se vuelve a probar en 15 minutos.'; continue modelos; }
         nOtros++;
         if ([500, 503, 504].includes(res.status)) {
           ultimo = 'los servidores de la IA están con mucha demanda, probá en un rato.';
@@ -270,5 +284,5 @@ Reglas:
     return lista.map(normalizar).filter((s) => s.series.length);
   }
 
-  return { analizar, desdeTexto, estado, pedirClave, sinCuota: () => sinCuotaHasta() > Date.now(), marcarSinCuota, tieneClave: () => !!claveLocal(), fotoABase64, MAX_FOTOS };
+  return { analizar, desdeTexto, estado, pedirClave, sinCuota: () => sinCuotaHasta() > Date.now(), sinCuotaHasta, POR_PEDIDO, marcarSinCuota, tieneClave: () => !!claveLocal(), fotoABase64, MAX_FOTOS };
 })();

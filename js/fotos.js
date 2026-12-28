@@ -313,7 +313,9 @@ Reglas:
       <p class="small muted" style="margin-top:0">Fotos que los deportistas subieron y la IA no pudo leer. Lo más fácil: <b>Pasar todas a una IA</b> baja un solo archivo con todas las fotos para adjuntar en Gemini, ChatGPT o Claude; pegás la respuesta y revisás cada una. Al guardar, el trabajo queda anotado y la foto se borra.</p>
       ${l.length ? `<div class="card tight row gap wrap mb" style="align-items:center"><div class="grow small"><b>${l.length} foto${l.length > 1 ? 's' : ''} pendiente${l.length > 1 ? 's' : ''}</b>${leidas.length ? ` · <span class="green">${leidas.length} ya leída${leidas.length > 1 ? 's' : ''} por la IA</span>` : ''}</div>
           ${leidas.length ? `<button class="btn sm primary" data-revisar-todas>${ICON.check} Revisar y guardar (${leidas.length})</button>` : ''}
-          <button class="btn sm ${leidas.length ? '' : 'primary'}" data-lote>${ICON.sparkle} Pasar todas a una IA</button></div>` : ''}
+          ${l.length > leidas.length ? `<button class="btn sm ${leidas.length ? '' : 'primary'}" data-leer-todas>${ICON.sparkle} Leer todas con IA</button>` : ''}
+          <button class="btn sm" data-lote>${ICON.sparkle} Pasar todas a una IA</button></div>` : ''}
+      <div class="xs mb" data-cola></div>
       ${l.length ? `<div class="fotos-grid">${l.map((f) => {
         const e = f.entrenoId ? DB.get('entrenos', f.entrenoId) : null;
         return `<div class="card foto-card" data-foto-id="${f.id}">
@@ -361,6 +363,48 @@ Reglas:
     };
     on('[data-revisar]', (ev, b) => { const f = de(b); if (f && f.lectura) revisarEnFila([f.id]); });
     on('[data-revisar-todas]', () => revisarEnFila(leidas.map((f) => f.id)));
+    // Leer todas con la IA de la app: de a 3 fotos por pedido; si Gemini llega al límite,
+    // se espera 15 minutos y se manda igual (mientras esta pantalla siga abierta)
+    on('[data-leer-todas]', async (ev, btn) => {
+      const cola = l.filter((f) => !(f.lectura && f.lectura.series && f.lectura.series.length)).map((f) => f.id);
+      const msg = $('[data-cola]', main);
+      const sigue = () => main._fotosTok === tok && document.body.contains(msg);
+      let parar = false, hechas = 0, fallidas = 0;
+      btn.disabled = true;
+      const pinta = (t) => { msg.innerHTML = `${t} <button class="link-btn xs" data-parar>Parar</button>`; const p = $('[data-parar]', msg); if (p) p.onclick = () => { parar = true; }; };
+      const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+      for (let i = 0; i < cola.length && !parar && sigue(); i++) {
+        const f = DB.get('fotos', cola[i]);
+        if (!f) continue;
+        pinta(`Leyendo ${i + 1} de ${cola.length}: ${esc(Logic.nombreDep(f.deportistaId))}…`);
+        try {
+          const { sesiones } = await leer(aFiles(f), () => {});
+          const s = sesiones[0];
+          if (s && s.series.length) { DB.put('fotos', { ...f, lectura: { series: s.series, medio: s.medio, descripcion: s.descripcion || '', fecha: s.fecha || null, cuando: new Date().toISOString() } }); hechas++; }
+          else fallidas++;
+        } catch (err) {
+          if (err.sinCuota || /429|límite/.test(err.message)) {
+            // Límite de Gemini: cuenta regresiva de 15 minutos y se vuelve a mandar la misma
+            Gemini.marcarSinCuota(true);
+            const hasta = Gemini.sinCuotaHasta();
+            while (Date.now() < hasta && !parar && sigue()) {
+              const s = Math.ceil((hasta - Date.now()) / 1000);
+              pinta(`<span class="amber">Gemini llegó a su límite gratis.</span> Sigo solo en <b class="mono">${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</b> (dejá esta pantalla abierta). Van ${hechas} leídas.`);
+              await esperar(1000);
+            }
+            Gemini.marcarSinCuota(false);
+            i--; continue;
+          }
+          fallidas++;
+        }
+        // Un respiro cada 3 fotos para no pasarse del límite por minuto
+        if ((i + 1) % Gemini.POR_PEDIDO === 0 && i + 1 < cola.length) { pinta(`Pausa corta para no pasar el límite de Gemini… (van ${hechas} leídas)`); await esperar(20000); }
+      }
+      if (!sigue()) return;
+      btn.disabled = false;
+      U.toast(`La IA leyó ${hechas} de ${cola.length}${fallidas ? ` (${fallidas} no se pudieron leer)` : ''}`, hechas ? 'ok' : 'error');
+      vistaCoach(main);
+    });
     on('[data-lote]', () => loteModal(l, (n) => { U.toast(`La IA leyó ${n} de ${l.length}: revisalas y guardalas`, 'ok'); vistaCoach(main); setTimeout(() => { const b = $('[data-revisar-todas]', main); if (b) b.focus(); }, 50); }));
     on('[data-otra-ia]', (ev, b) => {
       const f = de(b); if (!f) return;
