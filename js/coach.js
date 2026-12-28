@@ -575,7 +575,7 @@ const Coach = (() => {
         ${Logic.botesDe(e).length ? `<span class="tag cyan">${ICON.boat} ${esc(Logic.botesTxt(e))}</span>` : ''}
       </div>
       <div class="muted small mb">${esc(U.descBloques(e.bloques))}${e.notas ? ' · ' + esc(e.notas) : ''}</div>
-      ${(() => { const tp = Logic.topEntreno(e, 5); return tp.lista.length ? `<div class="card tight mb"><div class="row between mb-s"><span class="eyebrow">Top del entreno</span><span class="xs muted">${tp.porParcial ? 'por parcial /500' : 'por metros'} · ${tp.total} anotaron</span></div>
+      ${(() => { const tp = Logic.topEntreno(e, 5); return tp.lista.length ? `<div class="card tight mb"><div class="row between mb-s"><span class="eyebrow">Top del entreno</span><span class="xs muted">${tp.porParcial ? (Logic.porKm(e.tipo) ? 'por ritmo /km' : 'por parcial /500') : 'por metros'} · ${tp.total} anotaron</span></div>
         <div class="podio">${tp.lista.slice(0, 3).map((x, i) => `<div class="p p${i + 1}"><div class="m">${['🥇', '🥈', '🥉'][i]}</div><b class="small ellipsis" style="display:block">${esc(x.d.nombre)}</b><div class="mono small">${esc(x.v)}</div></div>`).join('')}</div>
         ${tp.lista.slice(3).map((x, i) => `<div class="row gap small mt-s"><span class="mono muted" style="width:22px">${i + 4}º</span><span class="grow">${esc(x.d.nombre)}</span><span class="mono">${esc(x.v)}</span></div>`).join('')}</div>` : ''; })()}
       ${e.tipo === 'agua' && Logic.botesArmados(e).length ? `<div class="grid2 mb" style="gap:8px">${Logic.botesArmados(e).map((x) => `<div class="card tight"><b class="small">${ICON.boat} ${esc(x.barco ? x.barco.nombre : x.nombre)} <span class="xs muted">${esc(x.clase)}${x.barco ? '' : ' · sin bote'}</span></b><div class="xs mt-s">${x.asientos.map((d, i) => `<div><span class="muted">${Logic.nombreAsiento(x.clase, i)}:</span> ${d ? `<span>${esc(Logic.nombreDep(d))}</span>` : '<span class="dim">vacío</span>'}</div>`).join('')}</div></div>`).join('')}</div>` : ''}
@@ -588,7 +588,7 @@ const Coach = (() => {
         <button class="btn sm danger" data-a="borrar">${ICON.trash}</button>
       </div>
       <div class="table-wrap"><table class="t series-t">
-        <thead><tr><th>Deportista</th>${e.tipo === 'agua' ? '<th>Bote</th>' : ''}${Array.from({ length: nSeries }, (_, i) => `<th class="r">${i + 1}</th>`).join('')}<th class="r" title="Última serie menos la primera">Caída</th><th class="r">/500</th><th class="r">W</th><th class="r">Spm</th><th class="r">Ppm</th><th class="r" title="Energía 1-5 · Coste 1-10">E · C</th><th></th></tr></thead>
+        <thead><tr><th>Deportista</th>${e.tipo === 'agua' ? '<th>Bote</th>' : ''}${Array.from({ length: nSeries }, (_, i) => `<th class="r">${i + 1}</th>`).join('')}<th class="r" title="Última serie menos la primera">Caída</th><th class="r">${Logic.etqRitmo(e.tipo)}</th><th class="r">W</th><th class="r">Spm</th><th class="r">Ppm</th><th class="r" title="Energía 1-5 · Coste 1-10">E · C</th><th></th></tr></thead>
         <tbody>
           ${conR.concat(sinR).map(({ d, r }) => `<tr>
             <td><b>${esc(d.nombre)}</b>${r && r.comentario ? `<div class="xs muted">“${esc(r.comentario)}”</div>` : ''}${r ? `<div class="xs dim">${esc(Logic.quienAnoto(r))}</div>` : ausDe(d) ? `<div class="xs amber">No fue${Logic.txtAusencia(ausDe(d)) ? ' · ' + esc(Logic.txtAusencia(ausDe(d))) : ''} <button class="link xs cyan" data-ausente="${d.id}">cambiar</button></div>` : `<div class="xs dim">sin anotar · <button class="link xs cyan" data-ausente="${d.id}">no fue</button></div>`}</td>
@@ -608,7 +608,7 @@ const Coach = (() => {
             <td class="r"><button class="btn sm" data-anotar="${d.id}">${r ? 'Ver' : 'Anotar'}</button></td>
           </tr>`).join('')}
         </tbody></table></div>
-      ${nSeries ? '<div class="xs dim mt-s">Columnas 1, 2, 3…: ' + (Logic.porKm(e.tipo) ? 'ritmo por km' : 'parcial /500') + ' de cada serie (verde: su mejor serie; rojo: 2 s o más por encima de su promedio). Caída: la última serie menos la primera. Ordenado del mejor al peor parcial medio.</div>' : ''}`;
+      ${nSeries ? '<div class="xs dim mt-s">Columnas 1, 2, 3…: ' + (Logic.porKm(e.tipo) ? 'ritmo por km' : 'parcial /500') + ' de cada serie (verde: su mejor serie; rojo: 2 s o más por encima de su promedio). Caída: la última serie menos la primera. Ordenado del mejor al peor ' + (Logic.porKm(e.tipo) ? 'ritmo' : 'parcial') + ' medio.</div>' : ''}`;
     U.modal({
       titulo: e.titulo, sub: 'Entreno', ancho: 920, html,
       onMount: (el, close) => {

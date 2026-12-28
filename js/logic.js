@@ -25,6 +25,9 @@ const Logic = (() => {
   const ritmoTipo = (tipo, metros, seg) => (!metros || !seg ? null : porKm(tipo) ? (seg / metros) * 1000 : U.parcialDe(metros, seg));
   const etqRitmo = (tipo) => (porKm(tipo) ? '/km' : '/500');
   // La IA (foto) y el modo en vivo son solo para remo
+  // Para una lista: '/km' si todo es trote, '/500' si no hay trote, 'ritmo' si está mezclado
+  const etqLista = (rs) => { const k = new Set(rs.filter((r) => r.parcial).map((r) => porKm(r.tipo))); return k.has(true) ? (k.has(false) ? 'ritmo' : '/km') : '/500'; };
+  const nombreRitmo = (rs) => ({ '/km': 'Ritmo /km', '/500': 'Parcial /500m', ritmo: 'Ritmo' })[etqLista(rs)];
   const conFoto = (tipo) => !porKm(tipo);
 
   // Completa un resultado a partir de sus series: totales, parcial medio, vatios, etc.
@@ -456,7 +459,7 @@ const Logic = (() => {
   function nombreDep(id) { const d = DB.get('deportistas', id); return d ? d.nombre : '—'; }
 
   return {
-    TIPOS, porKm, ritmoTipo, etqRitmo, conFoto, ANOTA, MODALIDADES, CLASES, PLAZAS, NOMBRE_CLASE, VIENTOS, AGUAS, boteDe, claseDe, companerosDe, boteTxt, ultimoBote, anotadoPorTripulacion, conTimonel, esShell, METRICAS,
+    TIPOS, porKm, ritmoTipo, etqRitmo, etqLista, nombreRitmo, conFoto, ANOTA, MODALIDADES, CLASES, PLAZAS, NOMBRE_CLASE, VIENTOS, AGUAS, boteDe, claseDe, companerosDe, boteTxt, ultimoBote, anotadoPorTripulacion, conTimonel, esShell, METRICAS,
     armarResultado, recalcularTodos, conCategoriaManual, equipo, equipos, equiposDe, enEquipo, nombresEquipos, conEquipos, equiposEntreno, entrenoDeEquipo, eqDeEntreno, deportistasDe, entrenosDia, entrenosRango, resultadoDe, resultadosDep,
     eventosOrden, eventosDe, topEntreno, anotaronEntreno, activo, activos, antiguos, MOTIVOS_AUS, idAusencia, ausenciaDe, txtAusencia, firma, quienAnoto, RANK_METRICAS, RANK_PERIODOS, tablaRanking, FUNCIONES, funcion, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, nombreBote, mejores, metrosMes, colorEquipo, nombreDep, CATEGORIAS, categoriaDe, categoriaAuto, esPieza2000, infoCategoria, es2000, tiempo2000, ZONAS_DEF, ZONAS, normZona, zonasConfig, zonaPorRitmo, rangoTxt,
   };
