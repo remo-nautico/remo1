@@ -69,6 +69,12 @@ Reglas:
   const guardarClave = (k) => { try { k ? localStorage.setItem(CLAVE_LS, k.trim()) : localStorage.removeItem(CLAVE_LS); } catch (e) { /* nada */ } };
   let directo = false; // ya se vio que la función no existe en esta sesión
 
+  // Si Gemini se quedó sin cuota gratis, no se insiste por unas horas: se usa el lector del celular
+  const SIN_CUOTA_LS = 'remo-ia-sin-cuota';
+  const HORAS_SIN_CUOTA = 3;
+  const sinCuotaHasta = () => { try { return Number(localStorage.getItem(SIN_CUOTA_LS) || 0); } catch (e) { return 0; } };
+  const marcarSinCuota = (on) => { try { on ? localStorage.setItem(SIN_CUOTA_LS, String(Date.now() + HORAS_SIN_CUOTA * 3600e3)) : localStorage.removeItem(SIN_CUOTA_LS); } catch (e) { /* nada */ } };
+
   function sinFuncion() { const e = new Error(SIN_FUNCION); e.sinFuncion = true; return e; }
 
   async function llamarDirecto(payload) {
@@ -121,7 +127,7 @@ Reglas:
           el.querySelector('[data-ok]').onclick = () => {
             const k = inp.value.trim();
             if (!/^[A-Za-z0-9_\-]{20,}$/.test(k)) { U.toast('Esa clave no parece válida: copiala completa desde AI Studio.', 'error'); return; }
-            guardarClave(k); ok = true; U.toast('Clave guardada en este dispositivo', 'ok'); close();
+            guardarClave(k); marcarSinCuota(false); ok = true; U.toast('Clave guardada en este dispositivo', 'ok'); close();
           };
           const b = el.querySelector('[data-borrar]');
           if (b) b.onclick = () => { guardarClave(''); directo = false; U.toast('Clave borrada', 'ok'); close(); };
@@ -166,6 +172,7 @@ Reglas:
   }
 
   async function analizar(files, onEstado = () => {}) {
+    if (sinCuotaHasta() > Date.now()) { const e = new Error('se terminó la cuota gratis de la IA por hoy.'); e.sinCuota = true; throw e; }
     files = [...files].slice(0, MAX_FOTOS);
     onEstado('Preparando fotos…');
     const fotos = await Promise.all(files.map(fotoABase64));
@@ -179,7 +186,7 @@ Reglas:
       });
     };
 
-    let data = null;
+    let data = null, n429 = 0, nOtros = 0;
     let ultimo = 'Gemini no respondió.';
     const registro = [];
     modelos:
@@ -204,7 +211,8 @@ Reglas:
         registro.push(`${modelo}: ${res.status}`);
         if (res.status === 400 && /api key/i.test(detalle)) throw new Error('la clave de Gemini no es válida.');
         if (res.status === 403) throw new Error('la clave de Gemini no tiene permiso (revisá las restricciones de la clave).');
-        if (res.status === 429) { ultimo = 'se alcanzó el límite gratuito por ahora, probá en un minuto.'; continue modelos; }
+        if (res.status === 429) { n429++; ultimo = 'se terminó la cuota gratis de la IA por ahora.'; continue modelos; }
+        nOtros++;
         if ([500, 503, 504].includes(res.status)) {
           ultimo = 'los servidores de la IA están con mucha demanda, probá en un rato.';
           if (intento < REINTENTOS) { await esperar(ESPERA_MS * 2 ** (intento - 1) + Math.random() * 500); continue; }
@@ -214,7 +222,10 @@ Reglas:
         continue modelos;
       }
     }
-    if (!data) throw new Error(ultimo + (registro.length ? ` [${[...new Set(registro)].join(' · ')}]` : ''));
+    // Todos los modelos dijeron "sin cuota": las próximas fotos van directo al lector del celular
+    if (!data && n429 && !nOtros) marcarSinCuota(true);
+    if (data) marcarSinCuota(false);
+    if (!data) { const e = new Error(ultimo + (registro.length ? ` [${[...new Set(registro)].join(' · ')}]` : '')); e.sinCuota = n429 > 0 && !nOtros; throw e; }
     const texto = (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
     const i0 = texto.indexOf('{'), i1 = texto.lastIndexOf('}');
     if (i0 === -1 || i1 <= i0) throw new Error('la IA no devolvió datos legibles, probá con otra foto.');
@@ -259,5 +270,5 @@ Reglas:
     return lista.map(normalizar).filter((s) => s.series.length);
   }
 
-  return { analizar, desdeTexto, estado, pedirClave, tieneClave: () => !!claveLocal(), fotoABase64, MAX_FOTOS };
+  return { analizar, desdeTexto, estado, pedirClave, sinCuota: () => sinCuotaHasta() > Date.now(), marcarSinCuota, tieneClave: () => !!claveLocal(), fotoABase64, MAX_FOTOS };
 })();
