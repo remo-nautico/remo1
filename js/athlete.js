@@ -312,9 +312,21 @@ const Athlete = (() => {
       const foto = DB.get('fotos', b.closest('[data-foto-id]').dataset.fotoId);
       if (!foto) return;
       const ent = foto.entrenoId ? DB.get('entrenos', foto.entrenoId) : null;
-      flow = nuevoFlow(ent, { paso: 'leyendo', fotoId: foto.id, ...(ent ? {} : { tipo: foto.tipo, titulo: foto.titulo, fecha: foto.fecha }) });
+      // Vuelve a la fila de la IA
+      DB.put('fotos', { ...foto, cola: true, intentosIA: 0, motivo: '' });
+      U.toast('Volvió a la fila de la IA', 'ok');
+      Fotos.procesarFila().catch(() => {});
+      vElegir(host);
+    });
+    U.on(main, 'click', '[data-revisar-foto]', (e, b) => {
+      const foto = DB.get('fotos', b.closest('[data-foto-id]').dataset.fotoId);
+      if (!foto || !foto.lectura) return;
+      const ent = foto.entrenoId ? DB.get('entrenos', foto.entrenoId) : null;
+      const s = foto.lectura;
+      flow = nuevoFlow(ent, { paso: 'revisar', fotoId: foto.id, fuente: 'foto', series: s.series, fotos: (foto.fotos || []).map((url) => ({ url })),
+        energia: foto.energia ?? null, coste: foto.coste ?? null, comentario: foto.comentario || '',
+        ...(ent ? {} : { tipo: s.medio || foto.tipo, titulo: s.descripcion || foto.titulo, fecha: s.fecha || foto.fecha }) });
       pintarFlow(host);
-      leerFotos(host, Fotos.aFiles(foto));
     });
     U.on(main, 'click', '[data-borrar-foto]', async (e, b) => {
       if (!(await U.confirmar('¿Borrar esta foto? El entrenador ya no la va a ver.', { ok: 'Borrar', peligro: true }))) return;
@@ -339,33 +351,18 @@ const Athlete = (() => {
     });
   }
 
+  // La foto va a la fila de la IA: se lee junto con otras (de a 3) o a los 15 minutos
   async function leerFotos(host, files) {
     const me = yo();
-    let chicas = null;
-    try {
-      chicas = await Fotos.prepararChicas(files).catch(() => null);
-      const { sesiones, fotos } = await Fotos.leer(files, (t) => { const el = $('[data-estado]', host); if (el) el.textContent = t; });
-      if (!sesiones.length || !sesiones[0].series.length) { const e = new Error('no se encontraron datos en la foto. Probá con más luz o más cerca de la pantalla.'); e.sinDatos = true; throw e; }
-      const s = sesiones[0];
-      flow.series = s.series;
-      flow.fotos = fotos;
-      flow.fuente = 'foto';
-      if (!flow.entrenoId) { flow.tipo = s.medio; flow.titulo = s.descripcion || flow.titulo; if (s.fecha) flow.fecha = s.fecha; }
-      flow.paso = 'revisar';
-      if (sesiones.length > 1) U.toast(`La IA encontró ${sesiones.length} sesiones; se carga la primera.`);
-    } catch (err) {
-      console.warn(err);
-      if (err.sinDatos || !chicas || !chicas.length) {
-        U.toast('No se pudo leer la foto: ' + err.message, 'error');
-        flow.paso = flow.plan.length ? 'modo' : 'libre';
-      } else {
-        // La IA falló o tardó: la foto se guarda en Supabase para más tarde
-        const f = Fotos.guardar({ id: flow.fotoId, deportistaId: me.id, entrenoId: flow.entrenoId, fecha: flow.fecha, tipo: flow.tipo, titulo: flow.titulo, fotos: chicas, motivo: err.message });
-        flow.fotoId = f.id;
-        flow.errorIA = err.sinFuncion ? 'La lectura automática todavía no está activada en el club.' : err.message;
-        flow.sinFuncion = !!err.sinFuncion;
-        flow.paso = 'foto-guardada';
-      }
+    const chicas = await Fotos.prepararChicas(files).catch(() => null);
+    if (!chicas || !chicas.length) {
+      U.toast('No se pudo abrir la foto. Probá de nuevo.', 'error');
+      flow.paso = flow.plan.length ? 'modo' : 'libre';
+    } else {
+      const f = Fotos.guardar({ id: flow.fotoId, deportistaId: me.id, entrenoId: flow.entrenoId, fecha: flow.fecha, tipo: flow.tipo, titulo: flow.titulo, fotos: chicas, cola: true });
+      flow.fotoId = f.id;
+      flow.paso = 'foto-guardada';
+      Fotos.procesarFila().catch(() => {}); // si ya hay 3 esperando, sale ahora
     }
     pintarFlow(host);
   }
@@ -394,12 +391,13 @@ const Athlete = (() => {
     }
 
     if (f.paso === 'foto-guardada') {
-      // La IA no pudo leerla: queda guardada para más tarde. Solo se pregunta cómo se sintió.
+      // La foto quedó en la fila de la IA. Mientras, se pregunta cómo se sintió.
       const foto = f.fotoId ? DB.get('fotos', f.fotoId) : null;
       if (foto && f.energia == null && foto.energia != null) { f.energia = foto.energia; f.coste = foto.coste ?? null; f.comentario = foto.comentario || f.comentario; }
-      main.innerHTML = cabFlow('', 'Foto guardada') + `
+      main.innerHTML = cabFlow('', 'Foto enviada') + `
         <div class="photo-zone mt-l"><div class="ic green">${ICON.check}</div>
-          <h3 class="mt-s">Se guardó para más tarde</h3>
+          <h3 class="mt-s">Foto enviada</h3>
+          <div class="small muted mt-s">La IA lee las fotos de a 3. Como mucho en 15 minutos vas a poder revisarla en <b>Anotar</b>.</div>
           ${foto ? `<div class="thumbs mt" style="justify-content:center">${foto.fotos.map((u) => `<img src="${u}" alt="">`).join('')}</div>` : ''}
         </div>
         <div class="eyebrow mt-l">Antes de empezar</div><h3 class="mt-s">¿Con cuánta energía llegabas?</h3><div class="xs muted mb-s">1 agotado/a, arrastrándote · 5 fresco/a y con ganas</div>
@@ -416,7 +414,7 @@ const Athlete = (() => {
       };
       U.on(main, 'click', '[data-en]', (e, b) => { f.energia = Number(b.dataset.en); guardarSens(); pintarFlow(host); });
       U.on(main, 'click', '[data-co]', (e, b) => { f.coste = Number(b.dataset.co); guardarSens(); pintarFlow(host); });
-      $('[data-listo]', main).onclick = () => { guardarSens(); flow = null; U.toast('Listo: se carga más tarde', 'ok'); location.hash = '#/semana'; };
+      $('[data-listo]', main).onclick = () => { guardarSens(); flow = null; U.toast('Listo: te avisamos cuando la IA la lea', 'ok'); location.hash = '#/semana'; };
       return;
     }
 
