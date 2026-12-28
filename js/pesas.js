@@ -203,7 +203,8 @@ const Pesas = (() => {
           e.preventDefault();
           const d = U.formData(f);
           const paso = n(d.paso);
-          if (!d.nombre.trim()) return;
+          if (!d.nombre.trim()) { U.toast('Poné el nombre de la máquina', 'error'); return; }
+          if (Number.isNaN(n(d.peso)) || Number.isNaN(paso)) { U.toast('Escribí los kilos solo con números, por ejemplo 42,5', 'error'); return; }
           if (paso != null && !(paso > 0)) { U.toast('"Sube de a" tiene que ser mayor que 0', 'error'); return; }
           DB.put('maquinas', { ...m, nombre: d.nombre.trim(), categoria: d.categoria, peso: n(d.peso), paso: paso || 2.5, nota: d.nota.trim(), orden: m.orden ?? maquinas().length + 1 });
           close(); ok();

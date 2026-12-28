@@ -534,10 +534,10 @@
       const w = Number(g('vatios')); const pe = Number(String(g('peso')).replace(',', '.'));
       const p2 = w ? U.parcialDeVatios(w) : null;
       o('p2', p2 ? U.fmtTiempo(p2) : '—'); o('t2k2', p2 ? U.fmtTiempo(p2 * 4) : '—'); o('wkg', w && pe ? (w / pe).toFixed(2) : '—');
-      const dm = Number(g('dm')), dt = U.leerTiempo(g('dt'));
+      const dm = U.leerMetros(g('dm')), dt = U.leerTiempo(g('dt'));
       const p3 = dm && dt ? U.parcialDe(dm, dt) : null;
       o('p3', p3 ? U.fmtTiempo(p3) : '—'); o('w3', p3 ? U.vatiosDeParcial(p3) : '—'); o('kmh', dm && dt ? ((dm / dt) * 3.6).toFixed(1) : '—');
-      const op = U.leerTiempo(g('op')), om = Number(g('om'));
+      const op = U.leerTiempo(g('op')), om = U.leerMetros(g('om'));
       o('ot', op && om ? U.fmtTiempo((op * om) / 500) : '—');
     });
   }
@@ -643,7 +643,7 @@
         $('form', el).onsubmit = (e) => {
           e.preventDefault();
           const f = U.formData(e.target);
-          DB.put('deportistas', { ...Logic.conEquipos({ alta: U.hoy(), ...x, ...f }, f.equipos), peso: f.peso ? Number(String(f.peso).replace(',', '.')) : null, altura: f.altura ? Number(f.altura) : null });
+          DB.put('deportistas', { ...Logic.conEquipos({ alta: U.hoy(), ...x, ...f }, f.equipos), peso: U.leerNum(f.peso) || null, altura: U.leerAltura(f.altura) });
           close(); U.toast('Guardado', 'ok'); ok();
         };
       },
@@ -1101,7 +1101,7 @@
         $('form', el).onsubmit = (e) => {
           e.preventDefault(); const f = U.formData(e.target); const tt = U.leerTiempo(f.tiempo);
           if (!tt) { U.toast('Tiempo no válido', 'error'); return; }
-          DB.put('tripulaciones', { ...t, tiempos: [...(t.tiempos || []), { fecha: f.fecha, distancia: Number(f.distancia) || 500, tiempo: tt }].sort((a, b) => a.fecha.localeCompare(b.fecha)) });
+          DB.put('tripulaciones', { ...t, tiempos: [...(t.tiempos || []), { fecha: f.fecha, distancia: U.leerMetros(f.distancia) || 500, tiempo: tt }].sort((a, b) => a.fecha.localeCompare(b.fecha)) });
           close(); ok();
         };
       },

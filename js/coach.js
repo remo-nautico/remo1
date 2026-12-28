@@ -323,12 +323,13 @@ const Coach = (() => {
       <button type="button" class="icon-btn sm" data-del-bloque>${ICON.x}</button>
     </div>`;
   }
-  const minutosASeg = (v) => { if (!v) return 0; const s = String(v); return s.includes(':') ? U.parseTiempo(s) : Math.round(Number(s.replace(',', '.')) * 60); };
+  // "2" → 2 min · "1:30" o "1.30" → 1 min 30 s (el teclado numérico no tiene ":") · "1,5" → minuto y medio
+  const minutosASeg = (v) => { const s = String(v ?? '').trim(); return /[:'’]|[.,]\d\d$/.test(s) ? U.leerTiempo(s) || 0 : Math.round(U.leerNum(s) * 60); };
   function leerBloques(el) {
     return $$('.bloque', el).map((r) => {
       const tipo = $('[name=btipo]', r).value;
       const vRaw = $('[name=valor]', r).value;
-      const valor = tipo === 'tiempo' ? minutosASeg(vRaw) : Number(vRaw);
+      const valor = tipo === 'tiempo' ? minutosASeg(vRaw) : U.leerMetros(vRaw);
       return { reps: Math.max(1, Number($('[name=reps]', r).value) || 1), tipo, valor, descanso: minutosASeg($('[name=descanso]', r).value) };
     }).filter((b) => b.valor > 0);
   }
