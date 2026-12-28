@@ -315,6 +315,21 @@ const Registro = (() => {
   function quitarAusencia(entrenoId, depId) {
     if (Logic.ausenciaDe(entrenoId, depId)) DB.del('asistencia', Logic.idAusencia(entrenoId, depId));
   }
+  // El deportista avisa que no fue con un solo toque (sin motivo). Otro toque lo deshace.
+  function marcarNoFui(ent, depId, onOk) {
+    if (!ent || !depId) return;
+    if (Logic.ausenciaDe(ent.id, depId)) {
+      quitarAusencia(ent.id, depId);
+      U.toast(DB.session.rol === 'entrenador' ? `${Logic.nombreDep(depId)} ya no figura como ausente` : ent.fecha < U.hoy() ? 'Listo, figura que fuiste' : 'Listo, figura que vas', 'ok');
+    } else {
+      DB.put('asistencia', {
+        id: Logic.idAusencia(ent.id, depId), tipo: 'ausente', entrenoId: ent.id, deportistaId: depId, fecha: ent.fecha,
+        motivo: null, nota: '', marcadoPor: DB.session.nombre || null, marcadoPorId: DB.session.userId || null, creado: new Date().toISOString(),
+      });
+      U.toast(DB.session.rol === 'entrenador' ? `${Logic.nombreDep(depId)}: marcado que no fue` : ent.fecha < U.hoy() ? 'Listo: tu entrenador ya sabe que no fuiste' : 'Listo: tu entrenador ya sabe que no vas', 'ok');
+    }
+    if (onOk) onOk();
+  }
   // opts: { entreno, deportistaId, onOk }
   function ausenciaModal(opts) {
     const ent = opts.entreno, depId = opts.deportistaId;
@@ -496,5 +511,5 @@ const Registro = (() => {
     lista.addEventListener('click', (e) => { if (e.target.closest('[data-ver-todo]')) { estado.verTodo = true; pintar(); return; } const r = e.target.closest('[data-res]'); if (r) onAbrir(r.dataset.res); });
   }
 
-  return { montarBote, botePropuesto, boteDetalle, editorModal, tablaSeries, detalleModal, toggleMedio, delMedio, medioDe, montarSesiones, chipsCategoria, delCat, seriesCategoria, selectCategoria, zonaPicker, setZona, tagCategoria, ausenciaModal, quitarAusencia };
+  return { marcarNoFui, montarBote, botePropuesto, boteDetalle, editorModal, tablaSeries, detalleModal, toggleMedio, delMedio, medioDe, montarSesiones, chipsCategoria, delCat, seriesCategoria, selectCategoria, zonaPicker, setZona, tagCategoria, ausenciaModal, quitarAusencia };
 })();

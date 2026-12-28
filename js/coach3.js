@@ -322,10 +322,10 @@
         ${kpi('ok', tot('ok'), `${filas.length ? Math.round((tot('ok') / Math.max(1, tot('ok') + tot('aviso') + tot('no') + tot('falta'))) * 100) : 0} % de lo pedido`)}
         ${kpi('falta', tot('falta'), `${lista('falta').length} deportista${lista('falta').length === 1 ? '' : 's'} · tienen ${Logic.PLAZO_ANOTAR} días`)}
         ${kpi('no', tot('no'), `${lista('no').length} deportista${lista('no').length === 1 ? '' : 's'} · sin avisar`)}
-        ${kpi('aviso', tot('aviso'), 'con motivo')}</div>
+        ${kpi('aviso', tot('aviso'), 'tocaron «No fui»')}</div>
         ${lista('falta').length ? `<div class="card tight mb-s"><div class="small"><b class="amber">Faltan entregar:</b> ${nombres('falta')}</div><div class="row gap mt-s"><button type="button" class="btn sm primary" data-as-recordar>Recordarles</button></div></div>` : ''}
         ${lista('no').length ? `<div class="card tight mb"><div class="small"><b class="red">No lo hicieron:</b> ${nombres('no')}</div></div>` : ''}
-        <div class="row gap wrap mb-s small">${Object.values(ASIS).map((x) => `<span><span class="asis-c ${x.c} mini">${x.ic}</span> ${x.t}</span>`).join('')}<span class="muted xs">Tocá un casillero para ver o corregir.</span></div>
+        <div class="row gap wrap mb-s small">${Object.values(ASIS).map((x) => `<span><span class="asis-c ${x.c} mini">${x.ic}</span> ${x.t}</span>`).join('')}<span class="muted xs">Tocá ✓ para ver el trabajo; tocá los demás para marcar que no fue (o deshacerlo).</span></div>
         <div class="table-wrap asis-wrap"><table class="t asis-t"><thead><tr><th class="asis-nom">Deportista</th>
           ${ents.map((e) => `<th class="c" title="${esc(e.titulo || '')}"><div class="xs">${esc(dia(e.fecha))}</div><div class="xs muted ellipsis asis-tit">${esc(e.titulo || Logic.TIPOS[e.tipo]?.nombre || '')}</div>${st.asEq ? '' : `<div class="xs ellipsis asis-tit" style="color:${esc(Logic.colorEquipo ? Logic.colorEquipo(Logic.equiposEntreno(e)[0]) : 'var(--dim)')}">${esc(Logic.equiposEntreno(e).map((q) => (DB.get('equipos', q) || {}).nombre).filter(Boolean).join(', ') || 'Todos')}</div>`}</th>`).join('')}
           <th class="r">Entregó</th></tr></thead><tbody>
@@ -353,7 +353,7 @@
       if (!e) return;
       const c = Logic.estadoAsistencia(e, did, hoy);
       if (c.k === 'ok') { Registro.detalleModal(c.r, { onGuardado: re }); return; }
-      Registro.ausenciaModal({ entreno: e, deportistaId: did, onOk: re });
+      Registro.marcarNoFui(e, did, re); // un toque: marca que no fue (o lo deshace)
     });
   };
 
