@@ -81,6 +81,15 @@ const U = (() => {
     if (p.length === 2 && p[0] && p[1].length === 2) return parseTiempo(p.join(':'));
     return parseTiempo(s);
   }
+  // Número escrito a mano, con coma o punto. Si no se entiende, 0
+  function leerNum(v) { const n = Number(String(v ?? '').trim().replace(',', '.')); return isFinite(n) && n > 0 ? n : 0; }
+  // Metros: "2.000" y "2 000" son dos mil, no dos
+  function leerMetros(v) {
+    const s = String(v ?? '').trim().replace(/\s|m$/gi, '');
+    return Math.round(leerNum(/^\d{1,3}([.,]\d{3})+$/.test(s) ? s.replace(/[.,]/g, '') : s));
+  }
+  // Altura en cm; "1,75" (metros) → 175
+  function leerAltura(v) { const n = leerNum(v); return n ? Math.round(n < 3 ? n * 100 : n) : null; }
   // 107.6 → "1:47.6"
   function fmtTiempo(seg, dec = 1) {
     if (seg === null || seg === undefined || !isFinite(seg)) return '—';
@@ -152,7 +161,7 @@ const U = (() => {
   }
 
   // Modal genérico. Devuelve { el, close }. onMount(el, close) para enganchar eventos.
-  function modal({ titulo = '', sub = '', html = '', ancho = 560, onMount, onClose } = {}) {
+  function modal({ titulo = '', sub = '', html = '', ancho = 560, onMount, onClose, cuidar = false } = {}) {
     const wrap = document.createElement('div');
     wrap.className = 'modal-bg';
     wrap.innerHTML = `
@@ -173,7 +182,7 @@ const U = (() => {
       if (!$('.modal-bg')) document.body.classList.remove('no-scroll');
       if (onClose) onClose();
     };
-    wrap.addEventListener('mousedown', (e) => { if (e.target === wrap) close(); });
+    wrap.addEventListener('mousedown', (e) => { if (e.target === wrap && !cuidar) close(); }); // cuidar: tocar afuera no cierra (se perdería lo escrito)
     $$('[data-close]', wrap).forEach((b) => b.addEventListener('click', close));
     const keyH = (e) => { if (e.key === 'Escape' && document.body.lastElementChild === wrap) { close(); document.removeEventListener('keydown', keyH); } };
     document.addEventListener('keydown', keyH);
@@ -253,7 +262,7 @@ const U = (() => {
     $, $$, esc, uid, pad, iso, parse, hoy, addDias, lunes, semanaDe, diaSemana, numSemana, difDias,
     fechaLarga, fechaCorta, fechaMedia, rangoSemana, mesTitulo, cuando,
     DIAS, DIAS_CORTO, DIAS_3, MESES, MESES_CORTO,
-    parseTiempo, leerTiempo, fmtTiempo, fmtDuracion, vatiosDeParcial, parcialDeVatios, parcialDe, fmtMetros, fmtM, fmtKm,
+    parseTiempo, leerTiempo, leerNum, leerMetros, leerAltura, fmtTiempo, fmtDuracion, vatiosDeParcial, parcialDeVatios, parcialDe, fmtMetros, fmtM, fmtKm,
     descBloques, metrosEstimados, seriesPlanas,
     on, iniciales, toast, modal, confirmar, formData, descargarCSV, imprimir, promedio,
   };

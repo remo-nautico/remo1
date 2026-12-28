@@ -235,7 +235,8 @@ const DB = (() => {
     if (subiendo) return subiendo;
     if (!cola.size || !session || !session.clubId) return Promise.resolve();
     subiendo = (async () => {
-      for (const [k, x] of [...cola]) {
+      while (cola.size) { // también lo que se agregue mientras sube
+        const [k, x] = cola.entries().next().value;
         let error;
         try {
           ({ error } = x.op === 'put'
@@ -244,7 +245,7 @@ const DB = (() => {
         } catch (e) { error = e; }
         if (error && esErrorDeRed(error)) break; // sigue sin señal: se reintenta después
         if (error) { console.error(error); U.toast('No se pudo guardar un cambio hecho sin conexión: ' + traducirError(error).message, 'error'); }
-        cola.delete(k);
+        if (cola.get(k) === x) cola.delete(k); // si lo cambiaron mientras subía, queda para la próxima vuelta
       }
       guardarCola();
       pintarEstado();
@@ -278,7 +279,16 @@ const DB = (() => {
   const enVuelo = new Map();
   function persistirRemoto(col, obj) {
     const k = col + '\u0001' + obj.id;
-    const p = subirFila(col, obj).finally(() => { if (enVuelo.get(k) === p) enVuelo.delete(k); });
+    const previo = enVuelo.get(k);
+    let tarea;
+    if (previo) {
+      // De a una por fila y en orden: con toques seguidos (pesas) no puede quedar guardado el valor viejo.
+      // El último espera en la cola del celular, así no se pierde si se cierra la app.
+      const { id, ...data } = obj;
+      guardarSnap(); encolar('put', col, id, data);
+      tarea = previo.catch(() => {}).then(subirCola);
+    } else tarea = subirFila(col, obj);
+    const p = tarea.finally(() => { if (enVuelo.get(k) === p) enVuelo.delete(k); });
     enVuelo.set(k, p);
     return p;
   }
