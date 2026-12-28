@@ -15,7 +15,7 @@ const Fotos = (() => {
   const { esc, $ } = U;
   const MAX_GUARDAR = 3;     // fotos por trabajo que se guardan
   const LADO = 1024;         // más chicas que las que van a la IA: ocupan menos en la base
-  const ESPERA_IA_MS = 45000; // si la IA tarda más que esto, se guarda la foto
+  const ESPERA_IA_MS = 180000; // 3 minutos: si la IA tarda más que esto, la foto queda guardada (tiene que ser menos que LEYENDO_VENCE_MIN)
 
   // Achica una foto a JPEG para guardarla (data URL)
   async function achicar(file) {
@@ -130,7 +130,7 @@ const Fotos = (() => {
         g.forEach((f) => DB.put('fotos', { ...f, leyendo: ahora }));
         onEstado(`Leyendo ${g.length === 1 ? '1 foto' : g.length + ' fotos'} con IA…`);
         try {
-          const r = await conTiempo(Gemini.analizarLote(g.map((f, i) => ({ codigo: `F${i + 1}`, files: aFiles(f).slice(0, POR_PEDIDO) }))), 90000);
+          const r = await conTiempo(Gemini.analizarLote(g.map((f, i) => ({ codigo: `F${i + 1}`, files: aFiles(f).slice(0, POR_PEDIDO) }))));
           g.forEach((f, i) => {
             const act = DB.get('fotos', f.id); if (!act) return;
             const s = (r[`F${i + 1}`] || [])[0];
