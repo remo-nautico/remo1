@@ -226,8 +226,8 @@ const Fotos = (() => {
     document.querySelectorAll('[data-vivo-foto]').forEach((el) => { const f = DB.get('fotos', el.dataset.vivoFoto); if (f) el.innerHTML = estadoHTML(f, gs); });
     // Se cumplieron los 15 minutos (o se juntaron 3): sale ya, sin esperar la vuelta del minuto
     if (gs.length && !gs[0].falta && !procesando && Date.now() - ultimoCiclo > 60e3) { ultimoCiclo = Date.now(); ciclo(); }
-    // Lo que suben o leen los otros celulares
-    if (Date.now() - ultimaBajada > 20e3 && navigator.onLine) { ultimaBajada = Date.now(); DB.recargar().catch((e) => console.warn(e)); }
+    // Lo que suben o leen los otros celulares (no mientras se lee acá: volver a pintar borraría el avance)
+    if (!procesando && !leyendoUna && !document.querySelector('.modal-bg') && Date.now() - ultimaBajada > 20e3 && navigator.onLine) { ultimaBajada = Date.now(); DB.recargar().catch((e) => console.warn(e)); }
   }
   setInterval(refrescar, 1000);
 
@@ -539,12 +539,14 @@ Reglas:
       const t1 = setInterval(pinta, 1000);
       leyendoUna++;
       try {
-        const { sesiones } = await leer(aFiles(f), (t) => { paso = t; pinta(); }).finally(() => { clearInterval(t1); leyendoUna--; });
+        const { sesiones } = await leer(aFiles(f), (t) => { paso = t; pinta(); }).finally(() => { clearInterval(t1); leyendoUna--; ultimaBajada = Date.now(); });
         out.textContent = '';
         const s = sesiones[0];
         if (!s || !s.series.length) throw new Error('no se encontraron datos en la foto.');
         abrirEditor(f, { series: s.series, tipo: f.entrenoId ? f.tipo : s.medio, titulo: f.entrenoId ? f.titulo : s.descripcion || f.titulo, fecha: f.entrenoId ? f.fecha : s.fecha || f.fecha });
       } catch (err) {
+        const act = DB.get('fotos', f.id);
+        if (act) DB.put('fotos', { ...act, motivo: err.message }); // queda en la tarjeta aunque se vuelva a pintar
         if (err.sinFuncion && !Gemini.tieneClave()) {
           out.innerHTML = `<span class="red">La IA no está disponible.</span> <button class="link-btn xs" data-clave>Usar clave temporal</button> o cargalo a mano.`;
           const c = $('[data-clave]', out);
