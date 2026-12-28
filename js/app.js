@@ -29,6 +29,26 @@ const App = (() => {
     route();
   }
 
+  // La sesión se cortó sola: se pide solo la contraseña y sigue donde estaba (ver DB.reentrar)
+  function volverAEntrar() {
+    if (document.querySelector('[data-reentrar]')) return;
+    U.modal({
+      titulo: 'Volvé a entrar', sub: DB.session.nombre || '', ancho: 400,
+      html: `<form data-reentrar><p class="small muted" style="margin-top:0">Tu sesión venció. Lo que anotaste sigue guardado en este dispositivo y se sube cuando entres.</p>
+        <input type="hidden" autocomplete="username" value="${U.esc(DB.session.email || '')}">
+        <div class="field"><label>Contraseña</label><input name="pass" type="password" required autocomplete="current-password"></div>
+        <div class="row gap end"><button type="button" class="btn ghost" data-close>Ahora no</button><button class="btn primary">Entrar</button></div></form>`,
+      onMount: (el, close) => {
+        el.querySelector('form').onsubmit = async (e) => {
+          e.preventDefault();
+          const b = el.querySelector('.btn.primary'); b.disabled = true;
+          try { await DB.reentrar(e.target.pass.value); close(); U.toast('Listo, ya estás adentro', 'ok'); route(); }
+          catch (err) { b.disabled = false; U.toast(err.message, 'error'); }
+        };
+      },
+    });
+  }
+
   /* ---------------- Acceso ---------------- */
   function pantallaAcceso(modo = 'entrar') {
     document.body.classList.remove('ath');
@@ -104,7 +124,7 @@ const App = (() => {
 
   // Versión de la app: tiene que coincidir con version.json y con los ?v= de index.html.
   // Si en el servidor hay una más nueva, se recarga con la URL cambiada para saltear el caché.
-  const VERSION = '79';
+  const VERSION = '80';
   function buscarVersionNueva() {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((v) => {
       if (!v || !v.v || v.v === VERSION || sessionStorage.getItem('remo-v') === v.v) return;
@@ -162,7 +182,7 @@ const App = (() => {
     });
   }
 
-  return { iniciar, route, logout, temaHTML };
+  return { iniciar, route, logout, volverAEntrar, temaHTML };
 })();
 
 document.addEventListener('DOMContentLoaded', App.iniciar);
