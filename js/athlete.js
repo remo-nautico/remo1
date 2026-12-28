@@ -78,7 +78,7 @@ const Athlete = (() => {
           ${e.notas ? `<div class="small muted mt-s">${esc(e.notas)}</div>` : ''}
           <div class="xs cyan mt-s">Tocá para ver el entreno completo ›</div>
           ${res ? `<div class="row gap mt" style="border-top:1px solid var(--line);padding-top:10px"><span class="green">${ICON.check}</span><span class="small grow">Anotado · <b class="mono">${U.fmtTiempo(res.parcial)}</b> ${Logic.etqRitmo(res.tipo)}</span><span class="small green" data-go="#/ergo/${e.id}">Ver ›</span></div>`
-          : aus ? `<div class="row gap mt" style="border-top:1px solid var(--line);padding-top:10px"><span class="amber">${ICON.x}</span><span class="small grow">${e.fecha < hoy ? 'No fuiste' : e.fecha === hoy ? 'Hoy no vas' : 'Avisaste que no vas'}${Logic.txtAusencia(aus) ? ` · <span class="muted">${esc(Logic.txtAusencia(aus))}</span>` : ''}</span><button class="link small cyan" data-no-fui="${e.id}">Cambiar</button></div>`
+          : aus ? `<div class="row gap mt" style="border-top:1px solid var(--line);padding-top:10px"><span class="amber">${ICON.x}</span><span class="small grow">${e.fecha < hoy ? 'No fuiste' : e.fecha === hoy ? 'Hoy no vas' : 'Avisaste que no vas'}${Logic.txtAusencia(aus) ? ` · <span class="muted">${esc(Logic.txtAusencia(aus))}</span>` : ''}</span><button class="link small cyan" data-no-fui="${e.id}">${e.fecha < hoy ? 'Sí fui' : 'Sí voy'}</button></div>`
           : `${e.anota && e.anota.length && e.fecha <= hoy ? `<button class="btn primary block upper mt" data-go="#/ergo/${e.id}">${ICON.plus} Anotar resultados</button>` : e.anota && e.anota.length ? '<div class="xs muted mt-s">Ese día vas a anotar tus datos acá.</div>' : ''}
             <button class="link-btn xs mt-s" data-no-fui="${e.id}">${e.fecha < hoy ? 'No fui a este entreno' : 'Aviso que no voy'}</button>`}
         </div>`;
@@ -106,7 +106,7 @@ const Athlete = (() => {
     U.on(main, 'click', '[data-sem]', (ev, b) => { const n = Number(b.dataset.sem); st.semana = n === 0 ? U.lunes(hoy) : U.addDias(st.semana, 7 * n); st.dia = n === 0 ? hoy : U.semanaDe(st.semana)[0]; vSemana(host); });
     U.on(main, 'click', '[data-dia]', (ev, b) => { st.dia = b.dataset.dia; vSemana(host); });
     U.on(main, 'click', '[data-go]', (ev, b) => { location.hash = b.dataset.go; });
-    U.on(main, 'click', '[data-no-fui]', (ev, b) => Registro.ausenciaModal({ entreno: DB.get('entrenos', b.dataset.noFui), deportistaId: me.id, onOk: () => vSemana(host) }));
+    U.on(main, 'click', '[data-no-fui]', (ev, b) => { ev.stopPropagation(); Registro.marcarNoFui(DB.get('entrenos', b.dataset.noFui), me.id, () => vSemana(host)); });
     U.on(main, 'click', '[data-detalle]', (ev, b) => { if (ev.target.closest('[data-go], button')) return; detalleEntreno(b.dataset.detalle, () => vSemana(host)); });
   }
 
@@ -142,7 +142,7 @@ const Athlete = (() => {
       ${!res && Logic.ausenciaDe(e.id, me.id) ? seccion('Asistencia', `<div class="card tight small"><span class="amber">${ICON.x}</span> ${e.fecha < hoy ? 'No fuiste' : 'Avisaste que no vas'}${Logic.txtAusencia(Logic.ausenciaDe(e.id, me.id)) ? ' · ' + esc(Logic.txtAusencia(Logic.ausenciaDe(e.id, me.id))) : ''}</div>`) : ''}
       ${res ? seccion('Tu resultado', `<div class="card tight row gap wrap"><span class="green">${ICON.check}</span>${res.metros ? `<span class="small"><b class="mono">${U.fmtM(res.metros)}</b></span>` : ''}${res.tiempo ? `<span class="small"><b class="mono">${esc(U.fmtDuracion(res.tiempo))}</b></span>` : ''}${res.parcial ? `<span class="small"><b class="mono">${U.fmtTiempo(res.parcial)}</b> ${Logic.etqRitmo(res.tipo)}</span>` : ''}</div>`) : ''}
       <div class="row gap end mt">
-        ${res ? '' : `<button type="button" class="btn ghost" data-no-fui>${Logic.ausenciaDe(e.id, me.id) ? 'Cambiar asistencia' : e.fecha < hoy ? 'No fui' : 'No voy'}</button>`}
+        ${res ? '' : `<button type="button" class="btn ghost" data-no-fui>${Logic.ausenciaDe(e.id, me.id) ? (e.fecha < hoy ? 'Sí fui' : 'Sí voy') : e.fecha < hoy ? 'No fui' : 'No voy'}</button>`}
         <span class="grow"></span>
         <button type="button" class="btn ghost" data-close>Cerrar</button>
         ${res ? `<button type="button" class="btn" data-ir="#/ergo/${e.id}">Ver mi resultado</button>` : e.anota && e.anota.length && e.fecha <= hoy ? `<button type="button" class="btn primary" data-ir="#/ergo/${e.id}">${ICON.plus} Anotar resultados</button>` : ''}
@@ -151,7 +151,7 @@ const Athlete = (() => {
       titulo: e.titulo || 'Entreno', sub: `${U.DIAS[U.diaSemana(e.fecha)]} ${U.parse(e.fecha).getDate()} · ${e.hora || ''}`, ancho: 560, html,
       onMount: (el, close) => {
         U.on(el, 'click', '[data-ir]', (ev, b) => { close(); location.hash = b.dataset.ir; });
-        U.on(el, 'click', '[data-no-fui]', () => { close(); Registro.ausenciaModal({ entreno: e, deportistaId: me.id, onOk: refrescar }); });
+        U.on(el, 'click', '[data-no-fui]', () => { close(); Registro.marcarNoFui(e, me.id, refrescar); });
       },
       onClose: refrescar,
     });
@@ -298,7 +298,7 @@ const Athlete = (() => {
     if (principal) {
       U.on(main, 'click', '[data-p-foto]', () => { fotoDe = principal; $('[data-in="camara"]', main).click(); });
       U.on(main, 'click', '[data-p-galeria]', () => { fotoDe = principal; $('[data-in="galeria"]', main).click(); });
-      U.on(main, 'click', '[data-p-nofui]', () => Registro.ausenciaModal({ entreno: principal, deportistaId: me.id, onOk: () => vElegir(host) }));
+      U.on(main, 'click', '[data-p-nofui]', () => Registro.marcarNoFui(principal, me.id, () => vElegir(host)));
       U.on(main, 'click', '[data-p-vivo]', () => { flow = nuevoFlow(principal, { paso: 'vivo', desde: 'elegir' }); pintarFlow(host); });
       U.on(main, 'click', '[data-p-mano]', () => {
         // En el agua pasa por la pantalla del entreno (puede usar las series de su bote)
