@@ -308,13 +308,14 @@ const Athlete = (() => {
     }
     U.on(main, 'click', '[data-ent]', (e, b) => { flow = null; location.hash = '#/ergo/' + b.dataset.ent; });
     U.on(main, 'click', '[data-ver-foto]', (e, img) => Fotos.verGrande(img.src));
-    U.on(main, 'click', '[data-reintentar]', (e, b) => {
+    U.on(main, 'click', '[data-reintentar]', async (e, b) => {
       const foto = DB.get('fotos', b.closest('[data-foto-id]').dataset.fotoId);
       if (!foto) return;
-      const ent = foto.entrenoId ? DB.get('entrenos', foto.entrenoId) : null;
-      // Vuelve a la fila de la IA
-      DB.put('fotos', { ...foto, cola: true, intentosIA: 0, motivo: '' });
-      U.toast('Volvió a la fila de la IA', 'ok');
+      // Vuelve a la fila de la IA, salvo que ya la estén leyendo o ya esté leída
+      b.disabled = true;
+      const r = await DB.cambiar('fotos', foto.id, (x) => (Fotos.ocupada(x) || x.lectura ? null : { ...x, cola: true, intentosIA: 0, motivo: '' }));
+      if (r.motivo === 'red') DB.put('fotos', { ...foto, cola: true, intentosIA: 0, motivo: '' });
+      U.toast(r.motivo === 'no' ? (r.obj.lectura ? 'La IA ya la leyó: tocá Revisar' : 'La IA ya la está leyendo') : 'Volvió a la fila de la IA', 'ok');
       Fotos.procesarFila().catch(() => {});
       vElegir(host);
     });
@@ -411,7 +412,7 @@ const Athlete = (() => {
       const guardarSens = () => {
         f.comentario = $('[data-com]', main).value;
         const ft = f.fotoId ? DB.get('fotos', f.fotoId) : null;
-        if (ft) DB.put('fotos', { ...ft, energia: f.energia ?? null, coste: f.coste ?? null, comentario: (f.comentario || '').trim() });
+        if (ft) DB.parchar('fotos', ft.id, { energia: f.energia ?? null, coste: f.coste ?? null, comentario: (f.comentario || '').trim() }); // sin pisar la lectura de la IA
       };
       U.on(main, 'click', '[data-en]', (e, b) => { f.energia = Number(b.dataset.en); guardarSens(); pintarFlow(host); });
       U.on(main, 'click', '[data-co]', (e, b) => { f.coste = Number(b.dataset.co); guardarSens(); pintarFlow(host); });
