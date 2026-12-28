@@ -43,7 +43,7 @@ La clave de Gemini **no** está en la app ni en la base: la guarda Supabase como
 
 **Solución temporal sin Supabase:** si la función `gemini` todavía no está instalada, la app ofrece pegar una clave de Gemini que queda guardada **solo en ese dispositivo** (no se sube a la base). El deportista la carga la primera vez que saca una foto (y la puede cambiar o borrar en Perfil); el entrenador, en Club → Inteligencia artificial → *Usar clave temporal*. Cuando la función esté instalada, la app vuelve a usarla sola.
 
-**Lector propio del celular (primera opción, gratis):** la app lee primero la foto con un lector que corre en el mismo celular, sin internet ni claves; si no puede, prueba con Gemini y, si tampoco, la foto queda guardada para que la cargue el entrenador. El lector usa Tesseract (`js/vendor/tesseract`, libre, licencia Apache 2.0) con un umbral por zonas (aguanta sombras y reflejos) más reglas propias para la tabla del PM5 (`js/lector.js`). Cada fila se comprueba con la cuenta tiempo × 500 / metros = parcial: así no se cuelan números mal leídos y, si uno no se lee, se calcula con los otros dos. Si Gemini se queda sin cuota gratis, la app no lo vuelve a intentar por 3 horas. La primera vez baja unos 7 MB y después queda guardado. Lee bien fotos derechas y nítidas de pantallas con números comunes (PM5, SpeedCoach); los números tipo calculadora de 7 segmentos (CoxBox) no los entiende. Cuando lo usa, la app avisa que revisen bien los números.
+**Si la IA no puede:** la foto queda guardada para el entrenador. En **Fotos para revisar**, el botón **Pasar todas a una IA** arma un solo PDF con todas las fotos pendientes (cada página con un código F1, F2…) y unas instrucciones para pegar en Gemini, ChatGPT o Claude. Se pega la respuesta (un JSON con los datos de cada código) y el entrenador revisa y guarda cada trabajo, uno tras otro.
 
 **Si la foto no se puede leer:** cuando la IA falla o tarda más de 45 segundos, la foto se guarda en Supabase (si no hay señal, se sube sola cuando vuelve). El deportista la puede reintentar desde *Anotar*, y el entrenador la ve en **Fotos para revisar**: la lee con IA o carga los datos a mano, y la foto se borra. Se guarda como un resultado del propio deportista con id `fot_…`, así que funciona con los permisos actuales sin cambiar la base.
 
@@ -67,7 +67,6 @@ El entrenador puede bajar una **copia de seguridad** completa en *Club → Copia
 index.html            entrada
 css/app.css           estilos
 js/config.js          Supabase + modelos de Gemini
-js/lector.js          lector propio de pantallas (primera opción, corre en el celular)
 js/vendor/            librería de Supabase (copia fija)
 js/util.js            fechas, tiempos de remo, modales, íconos
 js/logic.js           cálculos (parcial, vatios, asistencia, mejores marcas)
