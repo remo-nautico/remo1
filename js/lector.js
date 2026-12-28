@@ -177,6 +177,10 @@ const Lector = (() => {
       if (cerca(sm, tot.metros, 0.06) || cerca(st, tot.tiempo, 0.06)) { series = rest; total = tot; }
       else if (rest.every((r) => r.metros === tot.metros && Math.abs(r.tiempo - tot.tiempo) < 1)) series = [tot];
     }
+    // Seguridad: si no se pueden comprobar con la cuenta (tiempo, metros y parcial leídos y que
+    // cierren) al menos 2 filas y el 40 % de ellas, no se muestra nada: mejor que datos falsos
+    const verificadas = series.filter((r) => r.ok === 3).length;
+    if (verificadas < Math.min(2, series.length) || verificadas / series.length < 0.4) return null;
     const iguales = (k) => series.every((r) => Math.abs(r[k] - series[0][k]) <= (k === 'metros' ? 2 : 1));
     const totalM = series.reduce((a, r) => a + r.metros, 0);
     const minutos = (t) => `${fmt(t).replace(/\.0$/, '')}`;
