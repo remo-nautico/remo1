@@ -54,23 +54,19 @@ const Fotos = (() => {
       .finally(() => clearTimeout(t));
   }
 
-  // Lee las fotos con Gemini y, si Gemini no anda (caído, sin cuota, sin clave o muy lento),
-  // con el lector propio del celular. Devuelve { sesiones, fotos, local }.
+  // Devuelve { sesiones, fotos, local } (local = lo leyó el lector del celular).
+  // Orden: 1) el lector del celular (gratis, sin internet) · 2) Gemini · 3) si nada sirve,
+  // quien llama guarda la foto para que la cargue el entrenador
   async function leer(files, onEstado = () => {}) {
     try {
-      return await conTiempo(Gemini.analizar(files, onEstado));
-    } catch (err) {
-      // Sesión vencida o cuenta fuera del club: no es problema de la IA
-      if (/sesión|iniciar sesión|no fue aprobada|no está en el club/i.test(err.message || '')) throw err;
-      try {
-        const r = await conTiempo(Lector.leer(files, onEstado), 90000);
-        if (r.sesiones.length && r.sesiones[0].series.length) {
-          const fotos = await Promise.all([...files].slice(0, Gemini.MAX_FOTOS).map(Gemini.fotoABase64));
-          return { sesiones: r.sesiones, fotos, local: true };
-        }
-      } catch (e2) { console.warn('Lector del celular:', e2); }
-      throw err;
-    }
+      const r = await conTiempo(Lector.leer(files, onEstado), 90000);
+      if (r.sesiones.length && r.sesiones[0].series.length) {
+        const fotos = await Promise.all([...files].slice(0, Gemini.MAX_FOTOS).map(Gemini.fotoABase64));
+        return { sesiones: r.sesiones, fotos, local: true };
+      }
+    } catch (e) { console.warn('Lector del celular:', e); }
+    onEstado('El lector no pudo: probando con IA…');
+    return conTiempo(Gemini.analizar(files, onEstado));
   }
 
   // Guarda (o actualiza) la foto pendiente de un deportista
@@ -210,7 +206,7 @@ Reglas:
       b.disabled = true;
       try {
         const { sesiones, local } = await leer(aFiles(f), (t) => { out.textContent = t; });
-        if (local) U.toast('Gemini no respondió: lo leyó el lector del celular. Revisá bien los números.');
+        if (local) U.toast('Leído con el lector del celular. Revisá bien los números.');
         out.textContent = '';
         const s = sesiones[0];
         if (!s || !s.series.length) throw new Error('no se encontraron datos en la foto.');
