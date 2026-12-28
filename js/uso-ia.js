@@ -89,6 +89,8 @@ const UsoIA = (() => {
 
   /* ---------------- Resumen del club ---------------- */
   const filas = () => DB.all('usoia').sort((a, b) => (a.actualizado || '').localeCompare(b.actualizado || ''));
+  // La función de Supabase deja una señal cada 10 minutos: si está, las fotos se leen solas
+  const servidorActivo = () => { const f = DB.get('usoia', 'fot_uso_servidor'); return !!(f && f.visto) && Date.now() - Date.parse(f.visto) < 25 * 60e3; };
   const aliasClub = () => Object.assign({}, ...filas().map((f) => f.alias || {}));
 
   function resumen(clave = 'club') {
@@ -128,10 +130,11 @@ const UsoIA = (() => {
     const propia = Gemini.huellaClave();
     const hayClub = resumen('club').modelos.some((m) => m.usados || m.agotado);
     const t = reinicio();
-    const pausa = Gemini.sinCuota() ? `<div class="xs amber mt-s">En este dispositivo la IA está en pausa por el límite: vuelve a probar a las ${hora(Gemini.sinCuotaHasta())}.</div>` : '';
+    const pausa = Gemini.sinCuota() && !servidorActivo() ? `<div class="xs amber mt-s">En este dispositivo la IA está en pausa por el límite: vuelve a probar a las ${hora(Gemini.sinCuotaHasta())}.</div>` : '';
     return `${!propia || hayClub ? bloque('club', propia ? 'Clave del club' : '', corto) : ''}
       ${propia ? `<div class="${hayClub ? 'mt' : ''}">${bloque(propia, 'Clave temporal de este dispositivo', corto)}</div>` : ''}
       ${pausa}
+      ${corto ? '' : `<div class="xs mt-s ${servidorActivo() ? 'green' : 'amber'}">Lectura automática: ${servidorActivo() ? 'activada (las fotos se leen solas)' : 'sin activar (solo se lee con la app abierta)'}</div>`}
       <div class="xs muted mt-s">Se renueva en <b>${falta(t - Date.now())}</b> (a las ${hora(t)}).${corto ? '' : ` Cuenta lo que usa todo el club desde la app. “≈” es un límite estimado: Google no lo informa y la app aprende el real cuando un modelo llega al tope. <a href="https://aistudio.google.com/usage" target="_blank" rel="noopener">Ver el dato oficial</a>`}</div>`;
   }
   const html = ({ corto = false } = {}) => `<div data-uso-ia="${corto ? 'corto' : 'largo'}">${contenido(corto)}</div>`;
@@ -143,5 +146,5 @@ const UsoIA = (() => {
   DB.onChange(pintar);
   setInterval(pintar, 30e3);
 
-  return { contar, limite, resumen, reinicio, dia, huella, html };
+  return { servidorActivo, contar, limite, resumen, reinicio, dia, huella, html };
 })();
