@@ -1109,3 +1109,11 @@ body.ath .toast { bottom: calc(100px + env(safe-area-inset-bottom)); }
   .card, .kpi, .rep-card, .table-wrap, .logro { background-color: rgba(18, 26, 38, .92); }
   .modal, .tuto-card, .tabbar, .coach-tabbar, .toast { background-color: rgba(24, 34, 50, .96); }
 }
+
+/* Pesas: selector de categoría + botón redondo del progreso */
+.pesas-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.prog-btn { width: 44px; height: 44px; flex: none; display: grid; place-items: center; color: var(--green); }
+.prog-btn svg { width: 20px; height: 20px; }
+.prog-btn.off { color: var(--dim); opacity: .6; }
+.func-fila { padding: 10px 0; border-top: 1px solid var(--line); }
+.func-fila:first-child { border-top: 0; padding-top: 0; }

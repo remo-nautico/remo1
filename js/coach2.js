@@ -331,6 +331,13 @@
 
   V.club = (host) => {
     const main = vista(host);
+    U.on(main, 'click', '[data-funcion]', (e, b) => {
+      const k = b.dataset.funcion;
+      const on = !Logic.funcion(k);
+      DB.put('ajustes', { ...(DB.get('ajustes', 'funciones') || {}), id: 'funciones', [k]: on });
+      U.toast(`${Logic.FUNCIONES[k].nombre}: ${on ? 'activada' : 'apagada'}`, 'ok');
+      V.club(host);
+    });
     const eqs = Logic.equipos();
     main.innerHTML = `<div class="page-head"><div><div class="eyebrow">Ajustes</div><h1>Club</h1></div></div>
       <div class="grid2">
@@ -343,6 +350,9 @@
           <div class="row gap wrap"><button type="button" class="btn" data-ia-probar>Comprobar</button><button type="button" class="btn ghost" data-ia-clave>${Gemini.tieneClave() ? 'Cambiar clave temporal' : 'Usar clave temporal'}</button><span data-ia-estado class="small muted">Tocá Comprobar para ver si está lista.</span></div>
           <div class="xs muted mt-s">¿Todavía no podés entrar a Supabase? Con <b>clave temporal</b> pegás una clave de Gemini que queda guardada solo en este dispositivo. Cada deportista que quiera usar fotos antes de que esté la función la carga en su celular la primera vez.</div></div>
       </div>
+      <div class="card mt"><div class="eyebrow mb">Funciones para los deportistas</div>
+        <p class="small muted" style="margin-top:0">Lo que está apagado no les aparece (o les aparece como “todavía no disponible”). Prendelo cuando quieras que lo usen.</p>
+        <div class="col gap-s">${Object.entries(Logic.FUNCIONES).map(([k, f]) => `<div class="row gap wrap func-fila"><div class="grow" style="min-width:0"><b>${f.nombre}</b><div class="xs muted">${f.txt}</div></div><button type="button" class="btn sm ${Logic.funcion(k) ? 'primary' : ''}" data-funcion="${k}" aria-pressed="${Logic.funcion(k)}">${Logic.funcion(k) ? 'Activada' : 'Apagada'}</button></div>`).join('')}</div></div>
       <div class="card mt"><div class="eyebrow mb">Zonas de entrenamiento · paladas por minuto</div>
         <p class="small muted" style="margin-top:0">La zona de cada trabajo (Z1 a Z6) la elegís vos <b>al programar el entreno</b> o en la plantilla. Si un trabajo no tiene zona elegida (por ejemplo, una sesión libre), la app la detecta sola con estos rangos de paladas (spm), el título ("a 20", "UT1", "Z3") o la distancia. Cambiar los rangos no toca las zonas que elegiste a mano.</p>
         <form data-f="zonas"><div class="zonas-grid">${Logic.ZONAS.map((k) => { const c = Logic.CATEGORIAS[k], z = Logic.zonasConfig()[k]; return `<div class="zona-fila"><span class="cat-tag" style="--c:${c.color}">${c.nombre}</span><span class="small muted grow">${c.desc}</span>
