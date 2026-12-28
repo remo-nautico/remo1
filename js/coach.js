@@ -590,7 +590,7 @@ const Coach = (() => {
         <button class="btn sm danger" data-a="borrar">${ICON.trash}</button>
       </div>
       <div class="table-wrap"><table class="t series-t">
-        <thead><tr><th>Deportista</th>${e.tipo === 'agua' ? '<th>Bote</th>' : ''}${Array.from({ length: nSeries }, (_, i) => `<th class="r">${i + 1}</th>`).join('')}<th class="r" title="Última serie menos la primera">Caída</th><th class="r">${Logic.etqRitmo(e.tipo)}</th><th class="r">W</th><th class="r">Spm</th><th class="r">Ppm</th><th class="r" title="Energía 1-5 · Coste 1-10">E · C</th><th></th></tr></thead>
+        <thead><tr><th>Deportista</th>${e.tipo === 'agua' ? '<th>Bote</th>' : ''}${Array.from({ length: nSeries }, (_, i) => `<th class="r">${i + 1}</th>`).join('')}<th class="r" title="Última serie menos la primera">Caída</th><th class="r">${Logic.etqRitmo(e.tipo)}</th><th class="r">${e.tipo === 'agua' ? 'Prono' : 'W'}</th><th class="r">Spm</th><th class="r">Ppm</th><th class="r" title="Energía 1-5 · Coste 1-10">E · C</th><th></th></tr></thead>
         <tbody>
           ${conR.concat(sinR).map(({ d, r }) => `<tr>
             <td><b>${esc(d.nombre)}</b>${r && r.comentario ? `<div class="xs muted">“${esc(r.comentario)}”</div>` : ''}${r ? `<div class="xs dim">${esc(Logic.quienAnoto(r))}</div>` : ausDe(d) ? `<div class="xs amber">No fue${Logic.txtAusencia(ausDe(d)) ? ' · ' + esc(Logic.txtAusencia(ausDe(d))) : ''} <button class="link xs cyan" data-ausente="${d.id}">cambiar</button></div>` : `<div class="xs dim">sin anotar · <button class="link xs cyan" data-ausente="${d.id}">no fue</button></div>`}</td>
@@ -603,7 +603,7 @@ const Coach = (() => {
             })()}
             <td class="r num small">${(() => { const ps = r ? r.series.map((x) => x.parcial).filter(Boolean) : []; if (ps.length < 2) return ''; const d = ps[ps.length - 1] - ps[0]; return `<span class="${d >= 2 ? 'red' : d <= -1 ? 'green' : 'muted'}">${d > 0 ? '+' : ''}${d.toFixed(1)}</span>`; })()}</td>
             <td class="r num green">${r ? U.fmtTiempo(r.parcial) : ''}</td>
-            <td class="r num">${r && r.vatios ? r.vatios : ''}</td>
+            <td class="r num">${e.tipo === 'agua' ? (r && r.parcial ? Prono.pctTxt((Prono.de(r) || {}).pct) : '') : r && r.vatios ? r.vatios : ''}</td>
             <td class="r num">${r && r.spm ? r.spm : ''}</td>
             <td class="r num">${r && r.ppm ? r.ppm : ''}</td>
             <td class="r num small">${r ? `${r.energia ?? '–'} · <span class="${r.coste >= 8 ? 'red' : ''}">${r.coste ?? '–'}</span>` : ''}</td>

@@ -53,6 +53,8 @@ const DB = (() => {
 
   let sb = null;
   let session = null;   // { modo, userId, nombre, rol, clubId }
+  // El nombre del club sale de js/config.js: el guardado en la base quedó mal escrito y se repetía en todas las pantallas
+  const conNombre = (c) => (c && (window.REMO_CONFIG || {}).CLUB_NOMBRE ? { ...c, nombre: window.REMO_CONFIG.CLUB_NOMBRE } : c);
   let club = null;      // { id, nombre, codigo }
   let cache = {};
   const listeners = new Set();
@@ -147,7 +149,7 @@ const DB = (() => {
     if (snap && snap.v === SNAP_V && snap.clubId) {
       // Abre al instante con lo guardado y sincroniza en segundo plano
       session.clubId = snap.clubId; session.rol = snap.rol; session.nombre = snap.nombre;
-      club = snap.club; marca = snap.marca;
+      club = conNombre(snap.club); marca = snap.marca;
       armarCache(snap.filas, snap.miembros);
       cola.forEach((x) => { if (x.op === 'put') cache[x.col] && cache[x.col].set(x.id, { ...x.data, id: x.id }); else cache[x.col] && cache[x.col].delete(x.id); });
       if (session.rol !== 'pendiente') {
@@ -178,7 +180,7 @@ const DB = (() => {
       ]);
       if (e2) throw traducirError(e2);
       if (e3) throw traducirError(e3);
-      club = cl;
+      club = conNombre(cl);
 
       let cambios = 0;
       if (completo || !marca) {
@@ -473,13 +475,6 @@ const DB = (() => {
     return (data && data.session && data.session.access_token) || null;
   }
 
-  async function guardarClub(patch) {
-    club = { ...club, ...patch };
-    guardarSnap();
-    const { error } = await cliente().from('clubes').update(patch).eq('id', club.id);
-    if (error) throw traducirError(error);
-  }
-
   async function aprobarSolicitud(userId, rol, equipoId) {
     const sol = get('solicitudes', userId);
     if (!sol) return;
@@ -511,7 +506,7 @@ const DB = (() => {
   return {
     init, login, registrar, cambiarPass, logout, recargar,
     all, get, where, put, cambiar, parchar, putMuchos, guardarLote, del,
-    guardarClub, token, aprobarSolicitud, rechazarSolicitud, quitarMiembro,
+    token, aprobarSolicitud, rechazarSolicitud, quitarMiembro,
     supabaseDisponible,
     // Archivos en Supabase Storage (ver js/ejemplos.js)
     deposito: (nombre) => cliente().storage.from(nombre),

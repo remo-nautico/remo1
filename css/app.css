@@ -1154,3 +1154,9 @@ body.ath .toast { bottom: calc(100px + env(safe-area-inset-bottom)); }
 .mano-datos { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 @media (min-width: 700px) { .sf-lista:not(.sf-uno) .sf-campos { grid-template-columns: 1fr 1.4fr .8fr .8fr; } }
 .btn[data-acumulado][hidden] { display: none; }
+/* Pronóstico (js/prono.js) */
+.prono { border: 1px solid var(--line2); border-radius: 12px; padding: 10px 12px; }
+.prono-n { font-size: 22px; white-space: nowrap; }
+.records-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+.records-t td, .records-t th { padding: 9px 7px !important; font-size: 12.5px; }
+.records-t td.num { white-space: nowrap; }
