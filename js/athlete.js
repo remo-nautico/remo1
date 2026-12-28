@@ -175,7 +175,7 @@ const Athlete = (() => {
     const delMedio = Registro.delMedio(todos, st.ses);
     const enAgua = st.ses.medio === 'agua';
     // En el agua no hay vatios (la fórmula es del ergómetro)
-    const metricas = [['parcial', 'Parcial /500m'], ...(st.ses.medio === 'ergo' ? [['vatios', 'Vatios']] : []), ['ppm', 'Pulso'], ['metros', 'Metros']];
+    const metricas = [['parcial', Logic.nombreRitmo(Registro.delCat(delMedio, st.ses))], ...(st.ses.medio === 'ergo' ? [['vatios', 'Vatios']] : []), ['ppm', 'Pulso'], ['metros', 'Metros']];
     if (!metricas.some(([k]) => k === st.metrica)) st.metrica = 'parcial';
     const met = Logic.METRICAS[st.metrica];
     const desde = st.periodo === '4s' ? U.addDias(hoy, -28) : st.periodo === '3m' ? U.addDias(hoy, -91) : '0000';
@@ -197,7 +197,7 @@ const Athlete = (() => {
         ${st.ses.medio === 'ergo' ? `<div class="kpi g"><div class="lbl" style="font-size:9.5px">2000 m</div><div class="v">${m.mejor2000 ? U.fmtTiempo(m.mejor2000) : '—'}</div><div class="s">${m.mejor2000Res ? U.fechaCorta(m.mejor2000Res.fecha) : 'sin test'}</div></div>
         <div class="kpi c"><div class="lbl" style="font-size:9.5px">Mejor /500</div><div class="v">${m.mejorParcial ? U.fmtTiempo(m.mejorParcial) : '—'}</div><div class="s">${m.mejorParcialRes ? 'sesión ' + U.fechaCorta(m.mejorParcialRes.fecha) : ''}</div></div>`
         : `<div class="kpi g"><div class="lbl" style="font-size:9.5px">Sesiones</div><div class="v">${delMedio.length}</div><div class="s">${enAgua ? 'en el agua' : 'otros'}</div></div>
-        <div class="kpi c"><div class="lbl" style="font-size:9.5px">Mejor /500${mejorAgua && Logic.claseDe(mejorAgua) ? ` · ${Logic.claseDe(mejorAgua)}` : ''}</div><div class="v">${mejorAgua ? U.fmtTiempo(mejorAgua.parcial) : '—'}</div><div class="s">${mejorAgua ? U.fechaCorta(mejorAgua.fecha) : ''}</div></div>`}
+        <div class="kpi c"><div class="lbl" style="font-size:9.5px">Mejor ${Logic.etqLista(delCat)}${mejorAgua && Logic.claseDe(mejorAgua) ? ` · ${Logic.claseDe(mejorAgua)}` : ''}</div><div class="v">${mejorAgua ? U.fmtTiempo(mejorAgua.parcial) : '—'}</div><div class="s">${mejorAgua ? U.fechaCorta(mejorAgua.fecha) : ''}</div></div>`}
         <div class="kpi p"><div class="lbl" style="font-size:9.5px">Metros mes</div><div class="v">${U.fmtKm(metrosMes)}</div><div class="s">${U.MESES[new Date().getMonth()]}</div></div>
       </div>
       <div class="chips-scroll mb-s">${Registro.chipsCategoria(todos, st.ses)}</div>
@@ -211,7 +211,7 @@ const Athlete = (() => {
       </div>
       <div class="row between mt-l mb-s"><h2>Mis entrenamientos</h2><span class="tag">${enAgua ? 'Agua' : st.ses.medio === 'ergo' ? 'Ergómetro' : 'Otros'}</span></div>
       <div data-sesiones></div>
-      <div class="xs muted mt">El número de color compara el /500 con la vez anterior que hiciste el mismo trabajo.</div>`;
+      <div class="xs muted mt">El número de color compara el ${st.ses.medio === 'ergo' || enAgua ? '/500' : 'ritmo'} con la vez anterior que hiciste el mismo trabajo.</div>`;
     U.on(main, 'click', '[data-medio]', (e, b) => { st.ses.medio = b.dataset.medio; st.ses.verTodo = false; vDatos(host); });
     { const sm = $('[data-met-sel]', main); if (sm) sm.onchange = () => { st.metrica = sm.value; vDatos(host); }; }
     U.on(main, 'click', '[data-cat]', (e, b) => { st.ses.cat = b.dataset.cat; vDatos(host); });
@@ -493,18 +493,18 @@ const Athlete = (() => {
     if (f.paso === 'vivo') { pintarVivo(main, host); return; }
 
     if (f.paso === 'revisar') {
-      const res = Logic.armarResultado({ series: f.series });
+      const res = Logic.armarResultado({ tipo: f.tipo, series: f.series });
       main.innerHTML = cabFlow('Revisá los datos', f.fuente === 'ergo' ? 'Del ergómetro' : f.fuente === 'tripulacion' ? 'De tu tripulación' : 'Leído con IA') + `
         <div class="thumbs mb">${f.fotos.map((x) => `<img src="${x.url}" alt="">`).join('')}</div>
         <div class="field"><label>Sesión</label><input class="input" data-titulo value="${esc(f.titulo)}" ${f.entrenoId ? 'readonly' : ''}></div>
-        <div class="col gap-s">${f.series.map((s, i) => `<div class="card tight" data-i="${i}"><div class="row between mb-s"><span class="eyebrow muted">Serie ${i + 1}</span><span class="mono small green" data-p>${s.metros && s.tiempo ? U.fmtTiempo(U.parcialDe(s.metros, s.tiempo)) + ' /500' : ''}</span></div>
+        <div class="col gap-s">${f.series.map((s, i) => `<div class="card tight" data-i="${i}"><div class="row between mb-s"><span class="eyebrow muted">Serie ${i + 1}</span><span class="mono small green" data-p>${s.metros && s.tiempo ? U.fmtTiempo(Logic.ritmoTipo(f.tipo, s.metros, s.tiempo)) + ' ' + Logic.etqRitmo(f.tipo) : ''}</span></div>
           <div class="grid2" style="grid-template-columns:repeat(4,1fr);gap:6px">
             <input class="input sm-in" name="metros" inputmode="numeric" value="${s.metros ?? ''}" placeholder="m">
             <input class="input sm-in" name="tiempo" inputmode="decimal" value="${s.tiempo ? U.fmtTiempo(s.tiempo) : ''}" placeholder="tiempo">
             <input class="input sm-in" name="spm" inputmode="numeric" value="${s.spm ?? ''}" placeholder="spm">
             <input class="input sm-in" name="ppm" inputmode="numeric" value="${s.ppm ?? ''}" placeholder="ppm">
           </div></div>`).join('')}</div>
-        <div class="card mt row between"><span class="small muted">Total</span><span class="mono" data-tot>${U.fmtM(res.metros)} · ${U.fmtTiempo(res.parcial)} /500</span></div>
+        <div class="card mt row between"><span class="small muted">Total</span><span class="mono" data-tot>${U.fmtM(res.metros)} · ${U.fmtTiempo(res.parcial)} ${Logic.etqRitmo(f.tipo)}</span></div>
         ${f.plan.length && f.plan.length !== f.series.length ? `<div class="small amber mt">El plan tenía ${f.plan.length} series y la foto ${f.series.length}. Revisá que esté bien.</div>` : ''}
         <div class="sticky-foot"><button class="btn primary block lg upper" data-ok>Todo bien ›</button></div>`;
       bindCab(main, host);
@@ -512,11 +512,11 @@ const Athlete = (() => {
         f.series = $$('[data-i]', main).map((c) => {
           const g = (n) => $(`[name=${n}]`, c).value.trim();
           const s = { metros: g('metros') ? Number(g('metros')) : null, tiempo: U.parseTiempo(g('tiempo')), spm: g('spm') ? Number(g('spm')) : null, ppm: g('ppm') ? Number(g('ppm')) : null };
-          $('[data-p]', c).textContent = s.metros && s.tiempo ? U.fmtTiempo(U.parcialDe(s.metros, s.tiempo)) + ' /500' : '';
+          $('[data-p]', c).textContent = s.metros && s.tiempo ? U.fmtTiempo(Logic.ritmoTipo(f.tipo, s.metros, s.tiempo)) + ' ' + Logic.etqRitmo(f.tipo) : '';
           return s;
         });
-        const r = Logic.armarResultado({ series: f.series.filter((s) => s.metros || s.tiempo) });
-        $('[data-tot]', main).textContent = `${U.fmtM(r.metros)} · ${U.fmtTiempo(r.parcial)} /500`;
+        const r = Logic.armarResultado({ tipo: f.tipo, series: f.series.filter((s) => s.metros || s.tiempo) });
+        $('[data-tot]', main).textContent = `${U.fmtM(r.metros)} · ${U.fmtTiempo(r.parcial)} ${Logic.etqRitmo(f.tipo)}`;
         if (!f.entrenoId) f.titulo = $('[data-titulo]', main).value;
       };
       main.addEventListener('input', leer);

@@ -457,7 +457,7 @@ const Registro = (() => {
     const spm = r.spm ? Math.round(r.spm) : spmSer.length ? Math.round(spmSer.reduce((a, x) => a + x, 0) / spmSer.length) : null;
     const spmTxt = spmSer.length > 1 && spmSer.length <= 12 && new Set(spmSer).size > 1 ? `spm ${spmSer.join('·')}` : '';
     return `<div class="sess-row" data-res="${r.id}"><span class="i" style="width:auto;min-width:22px;text-align:center">${f.getDate()}${conAnio ? `<div class="xs dim">${U.MESES_CORTO[f.getMonth()]}${String(f.getFullYear()).slice(2)}</div>` : ''}</span><div class="grow" style="min-width:0">${opts.conNombre ? `<div class="xs cyan ellipsis">${esc(Logic.nombreDep(r.deportistaId))}</div>` : ''}<b>${tagCategoria(r)}${clase ? `<span class="cat-tag" style="--c:var(--cyan)" title="${esc(Logic.NOMBRE_CLASE[clase] || '')}">${clase}</span>` : ''}${r.incompleto ? '<span class="cat-tag" style="--c:var(--red)">No terminado</span>' : ''}${esc(r.titulo || 'Sesión')}</b><div class="xs muted ellipsis">${[r.metros ? Math.round(r.metros).toLocaleString('es-AR') + ' m' : '', r.tiempo ? U.fmtTiempo(r.tiempo) : '', spmTxt, r.comentario ? '“' + esc(r.comentario) + '”' : ''].filter(Boolean).join(' · ')}${r.fuente === 'foto' ? ' · 📷' : r.fuente === 'ergo' ? ' · 📶' : ''}</div></div>
-      <div style="text-align:right;flex-shrink:0"><div class="mono">${U.fmtTiempo(r.parcial)}</div>${spm ? `<div class="xs mono muted">${spm} spm</div>` : ''}${d !== null ? `<div class="xs mono ${d > 0 ? 'red' : 'green'}">${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(1)}</div>` : ''}</div></div>`;
+      <div style="text-align:right;flex-shrink:0"><div class="mono">${U.fmtTiempo(r.parcial)}${r.parcial && Logic.porKm(r.tipo) ? '<span class="xs muted"> /km</span>' : ''}</div>${spm ? `<div class="xs mono muted">${spm} spm</div>` : ''}${d !== null ? `<div class="xs mono ${d > 0 ? 'red' : 'green'}">${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(1)}</div>` : ''}</div></div>`;
   }
   function listaHTML(rs, estado, todos, opts = {}) {
     let l = filtrar(rs, estado, opts);
@@ -485,7 +485,7 @@ const Registro = (() => {
     el.innerHTML = `<div class="filtros-ses">
         <div class="buscador">${ICON.search}<input class="input" type="search" data-ses-q placeholder="${opts.conNombre ? 'Buscar: remero, 2000, 45\', test…' : 'Buscar: 2000, 45\', viento, test…'}" value="${esc(estado.q)}"></div>
         <select class="input" data-ses-per>${[['todo', 'Todo'], ['1m', 'Último mes'], ['3m', 'Últimos 3 meses'], ['anio', 'Este año']].map(([k, t]) => `<option value="${k}" ${estado.per === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
-        <select class="input" data-ses-orden>${[['nuevo', 'Más nuevos'], ['viejo', 'Más viejos'], ['parcial', 'Mejor /500'], ['metros', 'Más metros']].map(([k, t]) => `<option value="${k}" ${estado.orden === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
+        <select class="input" data-ses-orden>${[['nuevo', 'Más nuevos'], ['viejo', 'Más viejos'], ['parcial', estado.medio === 'otro' ? 'Mejor ritmo' : 'Mejor /500'], ['metros', 'Más metros']].map(([k, t]) => `<option value="${k}" ${estado.orden === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
       </div><div class="mt-s" data-lista-ses></div>`;
     const lista = el.querySelector('[data-lista-ses]');
     const pintar = () => { lista.innerHTML = listaHTML(rs, estado, rs, opts); };

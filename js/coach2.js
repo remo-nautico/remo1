@@ -902,7 +902,7 @@
         <div class="kpi"><div class="lbl">Sesiones 30 d</div><div class="v">${ult.length}</div><div class="s">${nomMedio}</div></div>
         <div class="kpi p"><div class="lbl">Metros 30 d</div><div class="v">${U.fmtKm(ult.reduce((a, r) => a + (r.metros || 0), 0))}</div><div class="s">${nomMedio}</div></div>
         <div class="kpi"><div class="lbl">Remeros que anotaron</div><div class="v">${new Set(ult.map((r) => r.deportistaId)).size}<span class="small muted"> / ${E.dep ? 1 : deps.length}</span></div><div class="s">últimos 30 días</div></div>
-        <div class="kpi ${enAgua ? 'c' : 'g'}"><div class="lbl">Mejor /500 30 d</div><div class="v">${mejor ? U.fmtTiempo(mejor.parcial) : '—'}</div><div class="s ellipsis">${mejor ? esc(Logic.nombreDep(mejor.deportistaId)) : ''}</div></div>
+        <div class="kpi ${enAgua ? 'c' : 'g'}"><div class="lbl">Mejor ${Logic.etqLista(ult)} 30 d</div><div class="v">${mejor ? U.fmtTiempo(mejor.parcial) : '—'}</div><div class="s ellipsis">${mejor ? esc(Logic.nombreDep(mejor.deportistaId)) : ''}</div></div>
       </div>
       <div class="sect-title"><span class="eyebrow">Entrenamientos · ${nomMedio}</span></div>
       <div class="card" data-sesiones></div>`;
@@ -917,7 +917,7 @@
     $('[data-edep]', main).onchange = (e) => { E.dep = e.target.value; re(); };
     Registro.montarSesiones($('[data-sesiones]', main), rs, E, (rid) => Registro.detalleModal(DB.get('resultados', rid), { conNombre: true, onGuardado: re }), { conNombre: !E.dep });
     U.on(main, 'click', '[data-csv]', () => {
-      U.descargarCSV(`entrenamientos-${eq ? eq.nombre : 'club'}-${E.medio}`, [['Remero', 'Fecha', 'Sesión', 'Zona', 'Metros', 'Tiempo', 'Parcial /500', 'Vatios', 'Paladas', 'Pulso', 'Comentario'],
+      U.descargarCSV(`entrenamientos-${eq ? eq.nombre : 'club'}-${E.medio}`, [['Remero', 'Fecha', 'Sesión', 'Zona', 'Metros', 'Tiempo', E.medio === 'otro' ? 'Ritmo (/km en trote)' : 'Parcial /500', 'Vatios', 'Paladas', 'Pulso', 'Comentario'],
         ...[...delMedio].sort((a, b) => b.fecha.localeCompare(a.fecha)).map((r) => [Logic.nombreDep(r.deportistaId), r.fecha, r.titulo, Logic.infoCategoria(Logic.categoriaDe(r)).nombre, r.metros || '', r.tiempo ? U.fmtTiempo(r.tiempo) : '', r.parcial ? U.fmtTiempo(r.parcial) : '', enAgua ? '' : r.vatios || '', r.spm || '', r.ppm || '', r.comentario || ''])]);
     });
   }
@@ -946,14 +946,14 @@
       ${d.retirado ? `<div class="card tight mb row gap wrap" style="border-color:rgba(255,213,74,.45);background:rgba(255,213,74,.07)"><span class="amber">${ICON.logout}</span><div class="grow"><b>Antiguo remero</b><div class="small muted">${esc(txtRetiro(d))}${d.retiroNota ? ' · ' + esc(d.retiroNota) : ''}</div></div><button class="btn sm" data-retiro>Volver a activo</button></div>` : ''}
       <div class="grid3" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
         <div class="kpi g"><div class="lbl">Mejor 2000 m</div><div class="v">${m.mejor2000 ? U.fmtTiempo(m.mejor2000) : '—'}</div><div class="s">${m.mejor2000Res ? U.fechaMedia(m.mejor2000Res.fecha) : ''}</div></div>
-        <div class="kpi c"><div class="lbl">Mejor /500</div><div class="v">${m.mejorParcial ? U.fmtTiempo(m.mejorParcial) : '—'}</div><div class="s">${m.mejorParcialRes ? 'sesión ' + U.fechaCorta(m.mejorParcialRes.fecha) : ''}</div></div>
+        <div class="kpi c"><div class="lbl">Mejor /500 ergo</div><div class="v">${m.mejorParcial ? U.fmtTiempo(m.mejorParcial) : '—'}</div><div class="s">${m.mejorParcialRes ? 'sesión ' + U.fechaCorta(m.mejorParcialRes.fecha) : ''}</div></div>
         <div class="kpi p"><div class="lbl">Metros mes</div><div class="v">${U.fmtKm(Logic.metrosMes(id))}</div><div class="s">${U.MESES[new Date().getMonth()]}</div></div>
         <div class="kpi"><div class="lbl">Sesiones 30 d</div><div class="v">${sesionesDias(id)}</div><div class="s">${rs.length} en total</div></div>
         <div class="kpi"><div class="lbl">Coste medio 7 d</div><div class="v ${U.promedio(costes) >= 8 ? 'red' : ''}">${costes.length ? U.promedio(costes).toFixed(1) : '—'}</div><div class="s">sobre 10</div></div>
       </div>
       <div class="mt">${Registro.toggleMedio(rs, st.depSes)}</div>
       <div class="mt-s">${Registro.chipsCategoria(rs, st.depSes)}</div>
-      <div class="card mt"><div class="card-head"><span><b>Evolución · Parcial /500m</b> <span class="muted small">${enAgua ? 'agua' : st.depSes.medio === 'ergo' ? 'ergómetro' : 'otros'}, media de cada sesión · tocá un punto para ver el trabajo</span></span></div>
+      <div class="card mt"><div class="card-head"><span><b>Evolución · ${Logic.nombreRitmo(conParcial)}</b> <span class="muted small">${enAgua ? 'agua' : st.depSes.medio === 'ergo' ? 'ergómetro' : 'otros'}, media de cada sesión · tocá un punto para ver el trabajo</span></span></div>
         ${Charts.linea(Registro.seriesCategoria(conParcial, (r) => r.parcial, (r) => `${r.titulo} · ${U.fmtTiempo(r.parcial)}`), { invertir: true, fmt: (v) => U.fmtTiempo(v), area: true, mejor: true, puntos: true })}</div>
       <div class="sect-title"><span class="eyebrow">Entrenamientos · ${enAgua ? 'agua' : st.depSes.medio === 'ergo' ? 'ergómetro' : 'otros'}</span></div>
       <div class="card" data-sesiones></div>
