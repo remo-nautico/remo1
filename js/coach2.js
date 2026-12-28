@@ -364,6 +364,7 @@
       <div class="card mt"><div class="eyebrow mb">Copia de seguridad</div>
         <p class="small muted" style="margin-top:0">Baja un archivo con <b>todo lo del club</b>: deportistas, equipos, entrenos, resultados, barcos, eventos y miembros. Guardalo en la compu o en Drive de vez en cuando.</p>
         <button type="button" class="btn" data-copia>${ICON.download || ''} Descargar copia</button></div>
+      ${Ejemplos.html()}
       <div class="card mt"><div class="eyebrow mb">Recalcular datos</div>
         <p class="small muted" style="margin-top:0">Vuelve a calcular <b>todos los trabajos del club</b>: los totales (metros, tiempo, /500, vatios, paladas y pulso) desde sus series, y la zona automática de cada uno (Z1 a Z6) con los rangos de paladas de arriba. Antes de guardar te muestra qué va a cambiar.</p>
         <div class="row gap wrap"><button type="button" class="btn primary" data-recalcular>${ICON.calc} Recalcular todo</button></div>
@@ -381,6 +382,7 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       U.toast(`Copia descargada: ${c.registros.length} registros`, 'ok');
     };
+    Ejemplos.montar(main);
     $('[data-ia-probar]', main).onclick = async (e) => {
       const b = e.currentTarget, out = $('[data-ia-estado]', main);
       b.disabled = true; out.className = 'small muted'; out.textContent = 'Comprobando…';

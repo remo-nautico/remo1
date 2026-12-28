@@ -459,6 +459,9 @@ const DB = (() => {
     all, get, where, put, putMuchos, guardarLote, del,
     guardarClub, token, aprobarSolicitud, rechazarSolicitud, quitarMiembro,
     supabaseDisponible,
+    // Archivos en Supabase Storage (ver js/ejemplos.js)
+    deposito: (nombre) => cliente().storage.from(nombre),
+    depositoInfo: (nombre) => cliente().storage.getBucket(nombre),
     // Mail con el que entra cada miembro (los usuarios creados a mano tienen usuario@remo.local)
     email: (userId) => ((miembrosCache.find((m) => m.user_id === userId) || {}).email || ''),
     tieneCuenta: (userId) => miembrosCache.some((m) => m.user_id === userId),
