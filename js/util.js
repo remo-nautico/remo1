@@ -71,6 +71,16 @@ const U = (() => {
     for (const p of parts) t = t * 60 + p;
     return t;
   }
+  // Tiempo escrito a mano. El teclado numérico del celular no tiene ":", así que también vale con puntos o comas:
+  // "1.47.6" → 1:47.6 · "5.30" → 5:30 · "1.02.03" → 1:02:03 · "47.6" → 47.6 segundos
+  function leerTiempo(v) {
+    const s = String(v ?? '').trim().replace(/,/g, '.');
+    if (s.includes(':')) return parseTiempo(s);
+    const p = s.split('.');
+    if (p.length === 3) return parseTiempo(p[2].length === 1 ? `${p[0]}:${p[1]}.${p[2]}` : p.join(':'));
+    if (p.length === 2 && p[0] && p[1].length === 2) return parseTiempo(p.join(':'));
+    return parseTiempo(s);
+  }
   // 107.6 → "1:47.6"
   function fmtTiempo(seg, dec = 1) {
     if (seg === null || seg === undefined || !isFinite(seg)) return '—';
@@ -243,7 +253,7 @@ const U = (() => {
     $, $$, esc, uid, pad, iso, parse, hoy, addDias, lunes, semanaDe, diaSemana, numSemana, difDias,
     fechaLarga, fechaCorta, fechaMedia, rangoSemana, mesTitulo, cuando,
     DIAS, DIAS_CORTO, DIAS_3, MESES, MESES_CORTO,
-    parseTiempo, fmtTiempo, fmtDuracion, vatiosDeParcial, parcialDeVatios, parcialDe, fmtMetros, fmtM, fmtKm,
+    parseTiempo, leerTiempo, fmtTiempo, fmtDuracion, vatiosDeParcial, parcialDeVatios, parcialDe, fmtMetros, fmtM, fmtKm,
     descBloques, metrosEstimados, seriesPlanas,
     on, iniciales, toast, modal, confirmar, formData, descargarCSV, imprimir, promedio,
   };

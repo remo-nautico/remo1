@@ -22,7 +22,7 @@ const Registro = (() => {
   function leerSeries(el) {
     return U.$$('tbody[data-series] tr', el).map((tr) => {
       const g = (n) => U.$(`[name=${n}]`, tr).value.trim();
-      return { metros: g('metros') ? Number(g('metros')) : null, tiempo: U.parseTiempo(g('tiempo')), spm: g('spm') ? Number(g('spm')) : null, ppm: g('ppm') ? Number(g('ppm')) : null };
+      return { metros: g('metros') ? Number(g('metros')) : null, tiempo: U.leerTiempo(g('tiempo')), spm: g('spm') ? Number(g('spm')) : null, ppm: g('ppm') ? Number(g('ppm')) : null };
     }).filter((s) => s.metros || s.tiempo);
   }
 
@@ -149,7 +149,7 @@ const Registro = (() => {
           ${DB.session.rol === 'entrenador' ? `<label class="check mt-s" data-trip-wrap hidden><input type="checkbox" name="a_tripulacion" checked> <span>Anotar lo mismo a la tripulación: <b data-trip-nombres></b> <span class="xs muted">(mismas series; el pulso y las sensaciones quedan para cada uno)</span></span></label>` : ''}
         </div>
         <div class="lbl mb-s">Series</div>
-        <div class="table-wrap"><table class="t series-t">
+        <div class="table-wrap"><table class="t series-t ${Logic.porKm(tipo) ? 'sin-spm' : ''}" data-tabla-series>
           <thead><tr><th>#</th><th>Metros</th><th>Tiempo</th><th data-etq-ritmo>${Logic.etqRitmo(tipo)}</th><th>Spm</th><th>Ppm</th><th></th></tr></thead>
           <tbody data-series>${series.map((s, i) => filaSerie(s, i, tipo)).join('')}</tbody>
         </table></div>
@@ -192,10 +192,11 @@ const Registro = (() => {
           const res = Logic.armarResultado({ series: ss, tipo: selTipo.value });
           U.$('[data-total]', el).textContent = res.metros ? `${U.fmtM(res.metros)} · ${U.fmtTiempo(res.tiempo)} · ${U.fmtTiempo(res.parcial)} ${Logic.etqRitmo(selTipo.value)}${res.vatios ? ` · ${res.vatios} W` : ''}` : '';
           U.$$('tr', tb).forEach((tr) => {
-            const m = Number(U.$('[name=metros]', tr).value), t = U.parseTiempo(U.$('[name=tiempo]', tr).value);
+            const m = Number(U.$('[name=metros]', tr).value), t = U.leerTiempo(U.$('[name=tiempo]', tr).value);
             U.$('.parc', tr).textContent = m && t ? U.fmtTiempo(Logic.ritmoTipo(selTipo.value, m, t)) : '—';
           });
           U.$('[data-etq-ritmo]', el).textContent = Logic.etqRitmo(selTipo.value);
+          U.$('[data-tabla-series]', el).classList.toggle('sin-spm', Logic.porKm(selTipo.value));
         };
         total();
         tb.addEventListener('input', total);

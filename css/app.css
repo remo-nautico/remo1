@@ -1132,3 +1132,11 @@ body.ath .toast { bottom: calc(100px + env(safe-area-inset-bottom)); }
 .asis-kpi { text-align: left; cursor: pointer; font: inherit; color: inherit; }
 .asis-kpi.on { outline: 2px solid var(--green); }
 @media (max-width: 700px) { .asis-nom { max-width: 118px; overflow: hidden; text-overflow: ellipsis; } .asis-t td, .asis-t th { padding-top: 8px; padding-bottom: 8px; } }
+
+/* Trote a mano: distancia y tiempo (de corrido o por series) */
+.series-t.sin-spm th:nth-child(5), .series-t.sin-spm td:nth-child(5) { display: none; }
+.trote-fila { display: grid; grid-template-columns: 22px minmax(0, 1.2fr) minmax(0, 1.9fr) 34px; gap: 8px; align-items: center; }
+.trote-fila .input, .trote-tiempo .input { font-family: var(--mono); font-weight: 700; text-align: center; padding: 10px 4px; min-width: 0; width: 100%; }
+.trote-tiempo { display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px; align-items: center; }
+.trote-uno .input { font-size: 24px !important; padding: 12px 6px; }
+.trote-ritmo { grid-column: 2 / 4; margin-top: -4px; }
