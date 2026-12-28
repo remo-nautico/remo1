@@ -47,11 +47,17 @@ La clave de Gemini **no** está en la app ni en la base: la guarda Supabase como
 
 **Si la IA no puede:** la foto queda guardada para el entrenador. En **Fotos para revisar**, el botón **Pasar todas a una IA** arma un solo PDF con todas las fotos pendientes (cada página con un código F1, F2…) y unas instrucciones para pegar en Gemini, ChatGPT o Claude. Se pega la respuesta (un JSON con los datos de cada código) y el entrenador revisa y guarda cada trabajo, uno tras otro.
 
-**Si la foto no se puede leer:** cuando la IA falla o tarda más de 45 segundos, la foto se guarda en Supabase (si no hay señal, se sube sola cuando vuelve). El deportista la puede reintentar desde *Anotar*, y el entrenador la ve en **Fotos para revisar**: la lee con IA o carga los datos a mano, y la foto se borra. Se guarda como un resultado del propio deportista con id `fot_…`, así que funciona con los permisos actuales sin cambiar la base.
+**Si la foto no se puede leer:** cuando la IA falla o tarda más de 45 segundos, la foto se guarda en Supabase (si no hay señal, se sube sola cuando vuelve). El deportista la puede reintentar desde *Anotar*, y el entrenador la ve en **Fotos para revisar**: la lee con IA o carga los datos a mano, y la foto sale de la lista. Se guarda como un resultado del propio deportista con id `fot_…`, así que funciona con los permisos actuales sin cambiar la base.
 
 **Cuánto queda de la IA:** en **Club → Inteligencia artificial** y en **Fotos para revisar** hay un contador con los pedidos que quedan hoy (cada uno lleva hasta 3 fotos), cuántos se usaron por modelo y cuánto falta para que se renueve (medianoche de California). Suma lo que usan todos los celulares del club; no ve lo que se use con la misma clave fuera de la app. Google no informa el límite: hasta conocerlo se muestra como *estimado* (`GEMINI_TOPE_ESTIMADO` en `js/config.js`), y cuando un modelo llega al tope la app guarda el número real. Solo cuenta desde esta versión de la app. El dato oficial está en <https://aistudio.google.com/usage>.
 
 Los modelos que se prueban (y en qué orden) están en `js/config.js`.
+
+## Fotos para entrenar una IA propia
+
+Cuando se anota un trabajo que tenía foto, la foto y el resultado ya revisado se guardan en un depósito privado de Supabase Storage (sin el nombre del deportista). **Hay que activarlo una vez:** hay que crear el depósito `entrenamiento-ia` y sus permisos desde el SQL Editor (el SQL no está en este repositorio). Hasta entonces, cada celular guarda los suyos (hasta 200) y los sube cuando el depósito exista.
+
+En **Club → Fotos para entrenar tu propia IA** el entrenador baja un ZIP con las imágenes y `datos.jsonl` (un ejemplo por línea: fotos, resultado correcto y lo que había leído la IA). Si después se corrige un resultado en la app, el ZIP trae el corregido. Las fotos borradas sin anotar no se guardan.
 
 ## Sin señal y caché en el celular
 
@@ -77,6 +83,7 @@ js/logic.js           cálculos (parcial, vatios, asistencia, mejores marcas)
 js/store.js           datos y sesión (Supabase)
 js/gemini.js          lectura de fotos con IA
 js/uso-ia.js          contador de pedidos a Gemini
+js/ejemplos.js        fotos + resultados para entrenar una IA propia
 js/charts.js          gráficos SVG
 js/registro.js        editor de resultados
 js/coach.js, coach2.js, coach3.js  panel del entrenador

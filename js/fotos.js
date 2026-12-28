@@ -9,7 +9,7 @@
    - el entrenador la ve en "Fotos para revisar": baja TODAS en un PDF
      para pasarlas a otra IA (Gemini, ChatGPT, Claude), pega la
      respuesta y revisa cada una; o la lee con IA o a mano. Al guardar,
-     la foto se borra.
+     la foto sale de la lista y se archiva con su resultado (js/ejemplos.js).
    ============================================================ */
 const Fotos = (() => {
   const { esc, $ } = U;
@@ -78,8 +78,9 @@ const Fotos = (() => {
   const todas = () => DB.all('fotos').filter((f) => f.fotos && f.fotos.length).sort((a, b) => (b.creado || '').localeCompare(a.creado || ''));
   const deDep = (depId) => todas().filter((f) => f.deportistaId === depId);
   // Al anotar el trabajo (de cualquier forma), la foto pendiente de ese entreno ya no hace falta
-  function resolver(depId, entrenoId, fotoId) {
-    DB.all('fotos').filter((f) => f.id === fotoId || (entrenoId && f.deportistaId === depId && f.entrenoId === entrenoId)).forEach((f) => DB.del('fotos', f.id));
+  // y se guarda con el resultado para entrenar una IA propia (js/ejemplos.js)
+  function resolver(depId, entrenoId, fotoId, res) {
+    DB.all('fotos').filter((f) => f.id === fotoId || (entrenoId && f.deportistaId === depId && f.entrenoId === entrenoId)).forEach((f) => { Ejemplos.guardar(f, res); DB.del('fotos', f.id); });
   }
 
   const cuandoTxt = (f) => `${U.cuando(f.fecha)}${f.creado ? ` · subida ${U.fechaCorta(f.creado.slice(0, 10))} ${f.creado.slice(11, 16)}` : ''}`;
@@ -382,7 +383,7 @@ Reglas:
     const tok = main._fotosTok = {};
     const on = (sel, fn) => U.on(main, 'click', sel, (ev, b) => { if (main._fotosTok === tok) fn(ev, b); });
     main.innerHTML = `<div class="page-head"><div><div class="eyebrow">Foto + IA</div><h1>Fotos para revisar</h1></div></div>
-      <p class="small muted" style="margin-top:0">Las fotos de los deportistas esperan en la fila y la IA las lee de a 3 (o a los 15 minutos, si no se juntan 3). Si no puede, quedan acá. También podés <b>Pasar todas a una IA</b>: baja un solo archivo con todas las fotos para adjuntar en Gemini, ChatGPT o Claude; pegás la respuesta y revisás cada una. Al guardar, el trabajo queda anotado y la foto se borra.</p>
+      <p class="small muted" style="margin-top:0">Las fotos de los deportistas esperan en la fila y la IA las lee de a 3 (o a los 15 minutos, si no se juntan 3). Si no puede, quedan acá. También podés <b>Pasar todas a una IA</b>: baja un solo archivo con todas las fotos para adjuntar en Gemini, ChatGPT o Claude; pegás la respuesta y revisás cada una. Al guardar, el trabajo queda anotado y la foto sale de esta lista (se guarda para entrenar tu propia IA, ver Club).</p>
       ${l.length ? `<div class="card tight row gap wrap mb" style="align-items:center"><div class="grow small"><b>${l.length} foto${l.length > 1 ? 's' : ''} pendiente${l.length > 1 ? 's' : ''}</b>${leidas.length ? ` · <span class="green">${leidas.length} ya leída${leidas.length > 1 ? 's' : ''} por la IA</span>` : ''}</div>
           ${leidas.length ? `<button class="btn sm primary" data-revisar-todas>${ICON.check} Revisar y guardar (${leidas.length})</button>` : ''}
           ${l.length > leidas.length ? `<button class="btn sm ${leidas.length ? '' : 'primary'}" data-leer-todas>${ICON.sparkle} Leer todas con IA</button>` : ''}
@@ -417,7 +418,7 @@ Reglas:
         fotos: (f.fotos || []).map((url) => ({ url })),
         sensaciones: { energia: f.energia ?? null, coste: f.coste ?? null, comentario: f.comentario || '' },
         ...extra,
-        onGuardado: (res) => { resolver(f.deportistaId, res.entrenoId, f.id); U.toast('Trabajo anotado y foto borrada', 'ok'); vistaCoach(main); },
+        onGuardado: (res) => { resolver(f.deportistaId, res.entrenoId, f.id, res); U.toast('Trabajo anotado', 'ok'); vistaCoach(main); },
       });
     };
     on('[data-mano]', (ev, b) => { const f = de(b); if (f) abrirEditor(f); });
@@ -432,7 +433,7 @@ Reglas:
         fotos: (f.fotos || []).map((url) => ({ url })),
         sensaciones: { energia: f.energia ?? null, coste: f.coste ?? null, comentario: f.comentario || '' },
         ...conLectura(f),
-        onGuardado: (res) => { if (res) resolver(f.deportistaId, res.entrenoId, f.id); setTimeout(() => revisarEnFila(ids.slice(1), hechas + (res ? 1 : 0)), 250); },
+        onGuardado: (res) => { if (res) resolver(f.deportistaId, res.entrenoId, f.id, res); setTimeout(() => revisarEnFila(ids.slice(1), hechas + (res ? 1 : 0)), 250); },
       });
     };
     on('[data-revisar]', (ev, b) => { const f = de(b); if (f && f.lectura) revisarEnFila([f.id]); });

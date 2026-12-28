@@ -398,6 +398,7 @@ const Athlete = (() => {
         <div class="photo-zone mt-l"><div class="ic green">${ICON.check}</div>
           <h3 class="mt-s">Foto enviada</h3>
           <div class="small muted mt-s">La IA lee las fotos de a 3. Como mucho en 15 minutos vas a poder revisarla en <b>Anotar</b>.</div>
+          <div class="xs muted mt-s">Al enviarla, el club guarda la foto y sus datos, sin tu nombre, para mejorar la lectura automática.</div>
           ${foto ? `<div class="thumbs mt" style="justify-content:center">${foto.fotos.map((u) => `<img src="${u}" alt="">`).join('')}</div>` : ''}
         </div>
         <div class="eyebrow mt-l">Antes de empezar</div><h3 class="mt-s">¿Con cuánta energía llegabas?</h3><div class="xs muted mb-s">1 agotado/a, arrastrándote · 5 fresco/a y con ganas</div>
@@ -619,7 +620,7 @@ const Athlete = (() => {
           series: f.series, energia: f.energia, coste: f.coste, comentario: f.comentario, fuente: f.fuente, creado: new Date().toISOString(), ...Logic.firma(),
           ...(f.tipo === 'agua' ? { bote: f.bote, condiciones: f.condiciones, grupo: f.grupo || (f.bote && f.bote.tripulacion.filter(Boolean).length > 1 ? U.uid() : null) } : {}),
         }));
-        Fotos.resolver(me.id, f.entrenoId, f.fotoId);
+        Fotos.resolver(me.id, f.entrenoId, f.fotoId, r);
         Registro.quitarAusencia(f.entrenoId, me.id);
         flow = null;
         const m = Logic.mejores(me.id);
