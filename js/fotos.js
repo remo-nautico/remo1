@@ -165,8 +165,9 @@ const Fotos = (() => {
           }));
         } catch (err) {
           console.warn('Fila de la IA:', err);
-          const vuelve = err.sinCuota || err.lento || /conexión|demanda/.test(err.message);
-          await Promise.all(g.map((f) => DB.parchar('fotos', f.id, fallo(f, err.message, vuelve))));
+          // Solo es culpa de la foto si la IA contestó algo que no se entiende (igual que en el servidor).
+          // Cuota, conexión, sesión o clave mal puesta: la foto sigue en la fila y se prueba en una hora.
+          await Promise.all(g.map((f) => DB.parchar('fotos', f.id, fallo(f, err.message, !err.ilegible))));
           break;
         }
       }
@@ -176,6 +177,10 @@ const Fotos = (() => {
   // Cada minuto (y al terminar los 15 minutos) se mira la fila; si se leyó algo, se avisa
   async function ciclo() {
     if (!DB.session || document.visibilityState === 'hidden') return;
+    // El deportista espera una foto: se mira si ya la leyó el servidor u otro celular.
+    // No mientras anota: volver a pintar la pantalla borraría lo que está escribiendo.
+    if (!esCoach() && navigator.onLine && deDep(DB.session.userId).some((f) => !f.lectura) && !document.querySelector('.modal-bg, [data-salir]')) await DB.recargar().catch((e) => console.warn(e));
+    if (!DB.session) return;
     avisarLeidas();
     if (UsoIA.servidorActivo()) return; // la fila la lee Supabase solo
     const n = await procesarFila().catch(() => 0);
@@ -546,10 +551,13 @@ Reglas:
       // Las que la IA ya no pudo leer también entran a la fila
       btn.disabled = true;
       await Promise.all(todas().filter((f) => !f.lectura && (!f.cola || enEspera(f)) && !ocupada(f)).map((f) => DB.parchar('fotos', f.id, { cola: true, intentosIA: 0, esperaIA: null })));
+      const enOtro = () => todas().filter((f) => ocupada(f) && !(proceso && proceso.ids.includes(f.id))).length;
+      const yaLeyendo = procesando;
       const n = await procesarFila({ forzar: true, onEstado: (t) => { msg.textContent = t; } });
       if (main._fotosTok !== tok) return;
       const quedan = todas().filter((f) => !f.lectura).length;
-      U.toast(n ? `La IA leyó ${n}${quedan ? ` · ${quedan} sin leer` : ''}` : Gemini.sinCuota() ? 'Se terminó la cuota gratis de la IA por ahora' : 'La IA no pudo leerlas', n ? 'ok' : 'error');
+      if (!n && (yaLeyendo || enOtro())) U.toast('La IA ya las está leyendo: esperá el resultado', 'ok');
+      else U.toast(n ? `La IA leyó ${n}${quedan ? ` · ${quedan} sin leer` : ''}` : Gemini.sinCuota() ? 'Se terminó la cuota gratis de la IA por ahora' : 'La IA no pudo leerlas', n ? 'ok' : 'error');
       vistaCoach(main);
     });
     on('[data-lote]', () => loteModal(l, (n) => { U.toast(`La IA leyó ${n} de ${l.length}: revisalas y guardalas`, 'ok'); vistaCoach(main); setTimeout(() => { const b = $('[data-revisar-todas]', main); if (b) b.focus(); }, 50); }));
@@ -597,6 +605,11 @@ Reglas:
   }
 
   /* ---------------- Deportista ---------------- */
+  // En Semana: queda a la vista hasta que la revise (el cartelito que avisa dura unos segundos)
+  function avisoDepHTML(depId) {
+    const n = deDep(depId).filter((f) => f.lectura).length;
+    return n ? `<a class="card aviso-fotos mt" href="#/ergo"><span class="amber">${ICON.camera}</span><div class="grow"><b>La IA ya leyó ${n === 1 ? 'tu foto' : `${n} fotos tuyas`}</b><div class="xs muted">Revisá los datos y envial${n === 1 ? 'a' : 'as'} para que cuente${n === 1 ? '' : 'n'}.</div></div><span class="dim">${ICON.right}</span></a>` : '';
+  }
   // Lista de sus fotos guardadas (en Anotar)
   function listaDepHTML(depId) {
     const l = deDep(depId);
@@ -604,11 +617,11 @@ Reglas:
     return `<div class="eyebrow mt-l mb-s">Tus fotos</div>
       <div class="card flush list">${l.map((f) => {
         const e = f.entrenoId ? DB.get('entrenos', f.entrenoId) : null;
-        const estado = f.lectura ? '<span class="green">la IA ya la leyó</span>' : ocupada(f) ? 'la IA la está leyendo' : f.cola ? 'en la fila de la IA (como mucho 15 min)' : 'el entrenador la puede cargar';
+        const estado = f.lectura ? '<span class="green">la IA ya la leyó</span>' : ocupada(f) ? 'la IA la está leyendo' : f.cola && enEspera(f) ? `la IA no pudo: prueba de nuevo a las ${horaDe(f.esperaIA)}` : f.cola ? 'en la fila de la IA (como mucho 15 min)' : 'el entrenador la puede cargar';
         return `<div class="list-item" data-foto-id="${f.id}"><img class="li-foto" src="${f.fotos[0]}" alt="" data-ver-foto="0"><div class="grow" style="min-width:0"><b class="ellipsis" style="display:block">${esc(e ? e.titulo : f.titulo || 'Trabajo')}</b><div class="xs muted ellipsis">${esc(U.cuando(f.fecha))} · ${estado}</div></div>
           ${f.lectura ? '<button class="btn sm primary" data-revisar-foto>Revisar</button>' : f.cola || ocupada(f) ? '' : '<button class="btn sm" data-reintentar>Reintentar</button>'}<button class="icon-btn sm" data-borrar-foto title="Borrar">${ICON.trash}</button></div>`;
       }).join('')}</div>`;
   }
 
-  return { procesarFila, ocupada, armarPDF, promptLote, leerLote, prepararChicas, aFiles, conTiempo, leer, guardar, todas, deDep, resolver, verGrande, avisoCoachHTML, vistaCoach, listaDepHTML, ESPERA_IA_MS };
+  return { procesarFila, ocupada, armarPDF, promptLote, leerLote, prepararChicas, aFiles, conTiempo, leer, guardar, todas, deDep, resolver, verGrande, avisoCoachHTML, avisoDepHTML, vistaCoach, listaDepHTML, MAX_GUARDAR, ESPERA_IA_MS };
 })();

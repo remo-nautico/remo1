@@ -6,8 +6,8 @@
    SQL Editor de tu proyecto (ver README.md).
 
    Gemini: la clave NO va acá (este archivo es público en GitHub).
-   El entrenador la pega en  Club → Inteligencia artificial  y queda
-   guardada en la base de datos, visible solo para los miembros del club.
+   Es un secreto de Supabase (GEMINI_API_KEY) que solo usa la función
+   "gemini": ningún usuario la puede ver.
    ============================================================ */
 window.REMO_CONFIG = {
   SUPABASE_URL: 'https://bpclsyvvwsdybicddmee.supabase.co',
