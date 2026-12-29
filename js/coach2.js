@@ -1169,7 +1169,7 @@
     let grafico;
     if (entrenoSel) {
       const filas = deps.map((d) => ({ d, r: Logic.resultadoDe(entrenoSel.id, d.id) })).filter((x) => x.r && met.de(x.r) != null).sort((a, b) => (met.menorEsMejor ? met.de(a.r) - met.de(b.r) : met.de(b.r) - met.de(a.r)));
-      grafico = filas.length ? `<div class="list">${filas.map((x, i) => { const v = met.de(x.r); const best = met.de(filas[0].r); const ratio = met.menorEsMejor ? best / v : v / best; return `<div class="row gap" style="padding:8px 0"><span class="mono dim" style="width:20px">${i + 1}</span><span style="width:160px" class="ellipsis">${esc(x.d.nombre)}</span><div class="progress"><i style="width:${Math.max(5, Math.pow(ratio, 6) * 100)}%;background:${Charts.PALETA[i % Charts.PALETA.length]}"></i></div><b class="mono" style="width:80px;text-align:right">${met.fmt(v)}</b></div>`; }).join('')}</div>` : '<div class="empty small">Nadie anotó este entreno.</div>';
+      grafico = filas.length ? Logic.porSexo(filas).map((g) => `<div class="eyebrow mt-s">${g.t}</div><div class="list">${g.l.map((x, i) => { const v = met.de(x.r); const best = met.de(g.l[0].r); const ratio = met.menorEsMejor ? best / v : v / best; return `<div class="row gap" style="padding:8px 0"><span class="mono dim" style="width:20px">${i + 1}</span><span style="width:160px" class="ellipsis">${esc(x.d.nombre)}</span><div class="progress"><i style="width:${Math.max(5, Math.pow(ratio, 6) * 100)}%;background:${Charts.PALETA[i % Charts.PALETA.length]}"></i></div><b class="mono" style="width:80px;text-align:right">${met.fmt(v)}</b></div>`; }).join('')}</div>`).join('') : '<div class="empty small">Nadie anotó este entreno.</div>';
     } else {
       const series = deps.map((d, i) => ({ nombre: d.nombre, color: Charts.PALETA[i % Charts.PALETA.length], puntos: rs.filter((r) => r.deportistaId === d.id && met.de(r) != null).map((r) => ({ fecha: r.fecha, y: met.de(r), txt: `${r.titulo} · ${met.fmt(met.de(r))}`, id: r.id })) })).filter((s) => s.puntos.length);
       grafico = Charts.linea(series, { invertir: met.menorEsMejor, fmt: met.fmt, alto: 320 });
@@ -1217,14 +1217,14 @@
     main.innerHTML = cabeceraEquipo(eq, 'Tests', `${tests.length} tests realizados`) + (tipos.length ? `
       <div class="pills mb">${tipos.map((t) => `<button class="pill ${t === st.testSel ? 'on' : ''}" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>
       <div class="table-wrap"><table class="t"><thead><tr><th>#</th><th>Deportista</th>${sesiones.map((e, i) => `<th class="r">${U.fechaMedia(e.fecha)}${i === 0 ? ' · último' : ''}</th>`).join('')}<th class="r">Δ</th><th class="r">W/kg</th></tr></thead><tbody>
-        ${filas.map((f, i) => {
+        ${Logic.porSexo(filas).map((g) => `<tr class="grupo"><td colspan="${sesiones.length + 4}"><span class="eyebrow">${g.t}</span></td></tr>` + g.l.map((f, i) => {
           const a = f.rs[0], b = f.rs.slice(1).find(Boolean);
           const delta = a && b && a.tiempo && b.tiempo ? a.tiempo - b.tiempo : null;
           const wkg = a && a.vatios && f.d.peso ? (a.vatios / f.d.peso).toFixed(2) : '—';
           return `<tr class="click" data-dep="${f.d.id}"><td class="mono dim">${a ? i + 1 : ''}</td><td><b>${esc(f.d.nombre)}</b></td>
             ${f.rs.map((r, j) => `<td class="r num ${j === 0 ? '' : 'muted'}">${r ? `${U.fmtTiempo(r.tiempo)} <span class="xs dim">${U.fmtTiempo(r.parcial)}</span>` : '<span class="dim">—</span>'}</td>`).join('')}
             <td class="r num ${delta === null ? '' : delta < 0 ? 'green' : 'red'}">${delta === null ? '' : (delta < 0 ? '−' : '+') + Math.abs(delta).toFixed(1) + ' s'}</td><td class="r num">${wkg}</td></tr>`;
-        }).join('')}
+        }).join('')).join('')}
       </tbody></table></div><div class="xs dim mt-s">Tiempo total y, en gris, el parcial /500 medio. Δ = comparado con el test anterior.</div>` : '<div class="empty">Todavía no hay tests. Marcá "Es un test" al programar un entreno (ej. 2000 m o 6000 m).</div>');
     U.on(main, 'click', '[data-t]', (e, b) => { st.testSel = b.dataset.t; V.equipo_tests(host, eq); });
     U.on(main, 'click', '[data-dep]', (e, r) => { location.hash = '#/deportista/' + r.dataset.dep; });
@@ -1234,6 +1234,29 @@
      Rankings: el entrenador los crea y decide cuáles ven los deportistas
      ============================================================ */
   const medalla = (i) => ['🥇', '🥈', '🥉'][i] || String(i + 1);
+  // Chicas y chicos lado a lado (en el celular, uno abajo del otro), cada grupo con sus puestos
+  const gruposHTML = (l, fila) => `<div class="rk-grupos">${Logic.porSexo(l).map((g) => `<div><div class="row between mb-s"><span class="eyebrow">${g.t}</span><span class="xs muted">${g.l.length}</span></div><div class="rk-lista">${g.l.map(fila).join('')}</div></div>`).join('')}</div>`;
+  const sinSexo = () => Logic.activos().filter((d) => !Logic.sexoDe(d) && Logic.puede('put', 'deportistas', d)).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  // Completar de una vez a los que no tienen el dato (si no, quedan en un grupo aparte)
+  function sexoModal(ok) {
+    const l = sinSexo();
+    U.modal({
+      titulo: 'Chicas y chicos', sub: `${l.length} sin el dato`, ancho: 480,
+      html: `<form><div class="small muted mb">Marcá en qué tabla va cada uno. Si no sabés, dejalo sin marcar.</div>
+        ${l.map((d, i) => `<div class="row gap between" style="padding:9px 0;border-top:1px solid var(--line)"><b class="small ellipsis grow">${esc(d.nombre)}</b>${[['F', 'Chica'], ['M', 'Chico']].map(([k, t]) => `<label class="check small"><input type="radio" name="s${i}" value="${k}"> ${t}</label>`).join('')}</div>`).join('')}
+        <div class="row gap end mt"><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn primary">Guardar</button></div></form>`,
+      onMount: (el, close) => {
+        const f = $('form', el);
+        f.onsubmit = async (ev) => {
+          ev.preventDefault();
+          const cambios = l.map((d, i) => { const m = f.querySelector(`[name=s${i}]:checked`); return m && DB.get('deportistas', d.id) ? { ...DB.get('deportistas', d.id), sexo: m.value } : null; }).filter(Boolean);
+          const b = $('.btn.primary', f); b.disabled = true;
+          try { if (cambios.length) await DB.guardarLote('deportistas', cambios); } catch (err) { b.disabled = false; U.toast(err.message, 'error'); return; }
+          close(); if (cambios.length) U.toast('Listo: ya están en su tabla', 'ok'); ok();
+        };
+      },
+    });
+  }
   // La misma tabla "Por entreno" que ven los deportistas, para el entrenador (todos los equipos)
   function tablaEntrenoHTML() {
     const hoy = U.hoy();
@@ -1249,34 +1272,35 @@
     if (e) {
       const rs = DB.where('resultados', (r) => r.entrenoId === e.id);
       const conParcial = rs.some((r) => r.parcial);
-      rs.sort((a, b) => (conParcial ? (a.parcial || 1e9) - (b.parcial || 1e9) : (b.metros || 0) - (a.metros || 0)));
+      // Los no terminados van al final y sin puesto
+      rs.sort((a, b) => (a.incompleto ? 1 : 0) - (b.incompleto ? 1 : 0) || (conParcial ? (a.parcial || 1e9) - (b.parcial || 1e9) : (b.metros || 0) - (a.metros || 0)));
       const ra = Logic.anotaronEntreno(e);
       const varios = Logic.equiposEntreno(e).length !== 1;
       resumen = `<div class="row between gap wrap mb-s"><span class="eyebrow">${conParcial ? 'Ordenado por parcial /500' : 'Ordenado por metros'}</span><span class="xs muted">${ra.anot}/${ra.total} anotaron${ra.aus ? ` · ${ra.aus} no ${ra.aus > 1 ? 'fueron' : 'fue'}` : ''}</span></div>`;
-      lista = rs.map((r, i) => {
-        const d = DB.get('deportistas', r.deportistaId) || { id: r.deportistaId, nombre: '—' };
+      const conPuesto = (r) => !r.incompleto && (conParcial ? r.parcial : r.metros);
+      lista = gruposHTML(rs.map((r) => ({ r, d: DB.get('deportistas', r.deportistaId) || { id: r.deportistaId, nombre: '—' } })), ({ r, d }, i) => {
         const sub = [varios ? esc(Logic.nombresEquipos(d) || '') : '', r.metros ? U.fmtM(r.metros) : '', r.tiempo ? U.fmtTiempo(r.tiempo) : '', r.vatios ? r.vatios + ' W' : '', r.spm ? r.spm + ' spm' : '', r.ppm ? r.ppm + ' ppm' : ''].filter(Boolean).join(' · ');
         const val = conParcial ? (r.parcial ? U.fmtTiempo(r.parcial) : '—') : (r.metros ? U.fmtM(r.metros) : '—');
-        return `<div class="rank click" data-tb-dep="${d.id}"><span class="pos">${medalla(i)}</span><span class="avatar">${U.iniciales(d.nombre)}</span><div class="grow" style="min-width:0"><b class="small ellipsis" style="display:block">${esc(d.nombre)}${r.incompleto ? ' <span class="tag amber">incompleto</span>' : ''}</b>${sub ? `<div class="xs muted ellipsis">${sub}</div>` : ''}</div><span class="mono v">${val}</span></div>`;
-      }).join('');
+        return `<div class="rank click" data-tb-dep="${esc(d.id)}"><span class="pos">${conPuesto(r) ? medalla(i) : '—'}</span><span class="avatar">${U.iniciales(d.nombre)}</span><div class="grow" style="min-width:0"><b class="small ellipsis" style="display:block">${esc(d.nombre)}${r.incompleto ? ' <span class="tag amber">incompleto</span>' : ''}</b>${sub ? `<div class="xs muted ellipsis">${sub}</div>` : ''}</div><span class="mono v">${val}</span></div>`;
+      });
     }
     return `<div class="card mb">
       <div class="row between gap wrap mb-s"><div><h3>Tabla de cada entreno</h3><div class="xs muted">Elegí cualquier entreno. Los deportistas ven solo la del último.</div></div>${e ? `<button class="btn sm" data-tb-abrir="${e.id}">Ver entreno</button>` : ''}</div>
       ${eqs.length > 1 ? `<div class="pills sueltas mb-s"><button class="pill ${!st.tbEq ? 'on solid' : ''}" data-tb-eq="">Todos</button>${eqs.map((q) => `<button class="pill ${st.tbEq === q.id ? 'on solid' : ''}" data-tb-eq="${q.id}">${esc(q.nombre)}</button>`).join('')}</div>` : ''}
       ${ents.length ? `<div class="field"><select class="input" data-tb-ent>${ents.map((x) => `<option value="${x.id}" ${x.id === st.tbEnt ? 'selected' : ''}>${U.fechaCorta(x.fecha)} · ${esc(x.titulo)}${eqs.length > 1 && !st.tbEq ? ' · ' + esc(Logic.equiposEntreno(x).map((id) => Logic.equipo(id)?.nombre).filter(Boolean).join(', ') || 'Todos') : ''}</option>`).join('')}</select></div>` : ''}
-      ${resumen}<div style="max-height:460px;overflow:auto">${lista}</div></div>`;
+      ${resumen}${lista}</div>`;
   }
   V.rankings = (host) => {
     const main = vista(host);
     const cfg = Logic.rankingsConfig();
-    const rks = Logic.rankingsLista();
+    const rks = Logic.rankingsLista(), faltan = sinSexo().length;
     const tarjeta = (rk) => {
       const met = Logic.RANK_METRICAS[rk.metrica] || Logic.RANK_METRICAS.metros;
       const filas = Logic.tablaRanking(rk);
       return `<div class="card">
         <div class="row between top gap"><div style="min-width:0"><h3 class="ellipsis">${esc(rk.nombre)}</h3><div class="xs muted">${esc(Logic.descRanking(rk))}</div></div>
           </div>
-        <div class="mt-s" style="max-height:330px;overflow:auto">${filas.map((x, i) => `<div class="rank"><span class="pos">${medalla(i)}</span><div class="grow" style="min-width:0"><b class="small ellipsis" style="display:block">${esc(x.d.nombre)}</b>${rk.equipoId ? '' : `<div class="xs muted">${esc(Logic.nombresEquipos(x.d))}</div>`}</div><span class="mono small v">${met.fmt(x.v)}</span></div>`).join('') || '<div class="small muted" style="padding:10px 0">Todavía nadie tiene datos en este período.</div>'}</div>
+        <div class="mt-s">${filas.length ? gruposHTML(filas, (x, i) => `<div class="rank"><span class="pos">${medalla(i)}</span><div class="grow" style="min-width:0"><b class="small ellipsis" style="display:block">${esc(x.d.nombre)}</b>${rk.equipoId ? '' : `<div class="xs muted">${esc(Logic.nombresEquipos(x.d))}</div>`}</div><span class="mono small v">${met.fmt(x.v)}</span></div>`) : '<div class="small muted" style="padding:10px 0">Todavía nadie tiene datos en este período.</div>'}</div>
         <div class="row gap mt">
           <span class="grow"></span>
           <button class="btn sm" data-rk="${rk.id}">${ICON.edit} Editar</button>
@@ -1284,14 +1308,16 @@
       </div>`;
     };
     main.innerHTML = `
-      <div class="page-head"><div><div class="eyebrow">${esc(DB.club.nombre)}</div><h1>Rankings</h1><div class="sub">Los rankings de acá son para vos. Los deportistas, en su pestaña Tabla, ven solo los parciales del último entreno.</div></div>
+      <div class="page-head"><div><div class="eyebrow">${esc(DB.club.nombre)}</div><h1>Rankings</h1><div class="sub">Chicas y chicos van siempre por separado. Los rankings de acá son para vos. Los deportistas, en su pestaña Tabla, ven solo los parciales del último entreno.</div></div>
         <div class="row gap wrap"><button class="btn primary upper" data-nuevo>${ICON.plus} Nuevo ranking</button></div></div>
       <div class="card tight mb"><label class="row gap" style="cursor:pointer"><input type="checkbox" data-comparar ${cfg.compararEntrenos ? 'checked' : ''}><div class="grow"><b class="small">Tabla del último entreno</b><div class="xs muted">Los deportistas ven el ranking de parciales /500 del último entreno de su equipo, chicas y chicos por separado.</div></div></label></div>
+      ${faltan ? `<button type="button" class="card tight mb row gap" data-sexo style="width:100%;text-align:left"><span class="amber">${ICON.alert}</span><span class="grow small"><b>${faltan} sin dato de sexo.</b> <span class="muted">Aparecen en un grupo aparte: completalo para que entren en su tabla.</span></span><span class="small cyan">Completar ›</span></button>` : ''}
       ${tablaEntrenoHTML()}
       ${rks.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px">${rks.map(tarjeta).join('')}</div>`
         : `<div class="empty">Todavía no creaste rankings.<div class="row gap center mt wrap"><button class="btn" data-sugeridos>Crear rankings sugeridos</button><button class="btn primary" data-nuevo>${ICON.plus} Nuevo ranking</button></div></div>`}`;
     const re = () => V.rankings(host);
     U.on(main, 'click', '[data-nuevo]', () => rankingModal(null, re));
+    U.on(main, 'click', '[data-sexo]', () => sexoModal(re));
     U.on(main, 'click', '[data-tb-eq]', (e, b) => { st.tbEq = b.dataset.tbEq; st.tbEnt = ''; re(); });
     U.on(main, 'click', '[data-tb-abrir]', (e, b) => Coach.entrenoModal(b.dataset.tbAbrir, re));
     U.on(main, 'click', '[data-tb-dep]', (e, b) => { location.hash = '#/deportista/' + b.dataset.tbDep; });

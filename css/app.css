@@ -1239,3 +1239,11 @@ a.pill { text-decoration: none; }
 /* Los tiempos nunca se parten en varios renglones: si no entran, la tabla se desliza */
 .table-wrap td.num, .table-wrap td.mono, .table-wrap .series-t td.r { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
 .table-wrap table.t td:has(.cat-btn) { min-width: 130px; }
+
+/* Rankings: chicas y chicos por separado */
+.rk-grupos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px 24px; align-items: start; }
+.rk-grupos > div { min-width: 0; }
+.rk-lista { max-height: 340px; overflow: auto; }
+.gd-grupo { padding: 10px 14px 4px; }
+.gd-grupo:not(:first-child) { border-top: 1px solid var(--line); }
+table.t tr.grupo td { padding-top: 14px; padding-bottom: 6px; }

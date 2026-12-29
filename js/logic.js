@@ -196,15 +196,21 @@ const Logic = (() => {
   const eventosOrden = () => DB.all('eventos').sort((a, b) => a.fecha.localeCompare(b.fecha));
   const eventosDe = (equipoId) => eventosOrden().filter((e) => !e.equipos || !e.equipos.length || !equipoId || (Array.isArray(equipoId) ? equipoId.some((q) => e.equipos.includes(q)) : e.equipos.includes(equipoId)));
 
-  // Mejores del entreno: por parcial /500 si hay, si no por metros
+  // Chicas y chicos por separado, sin cambiar el orden de la lista. "primero": el grupo que va arriba
+  const SEXOS = [['F', 'Chicas'], ['M', 'Chicos'], ['', 'Sin dato de sexo']];
+  const sexoDe = (d) => (d && (d.sexo === 'F' || d.sexo === 'M') ? d.sexo : '');
+  function porSexo(lista, primero = '') {
+    return SEXOS.map(([k, t]) => ({ k, t, l: lista.filter((x) => sexoDe(x.d) === k) })).filter((g) => g.l.length)
+      .sort((a, b) => (primero ? (b.k === primero) - (a.k === primero) : 0));
+  }
+  // Mejores del entreno (n de chicas y n de chicos): por parcial /500 si hay, si no por metros
   function topEntreno(e, n = 3) {
     const rs = DB.where('resultados', (r) => r.entrenoId === e.id);
     const porParcial = rs.some((r) => r.parcial);
     const lista = rs.filter((r) => !r.incompleto && (porParcial ? r.parcial : r.metros))
       .sort((a, b) => (porParcial ? a.parcial - b.parcial : b.metros - a.metros))
-      .slice(0, n)
       .map((r) => ({ d: DB.get('deportistas', r.deportistaId) || { id: r.deportistaId, nombre: '—' }, r, v: porParcial ? `${U.fmtTiempo(r.parcial)} ${etqRitmo(r.tipo)}` : `${U.fmtM(r.metros)}` }));
-    return { lista, porParcial, total: rs.length };
+    return { grupos: porSexo(lista).map((g) => ({ ...g, l: g.l.slice(0, n) })), porParcial, total: rs.length };
   }
   // Cuántos del club anotaron el trabajo de un entreno
   // (contra los deportistas de los equipos del entreno, no todo el club)
@@ -543,6 +549,6 @@ const Logic = (() => {
   return { desacumular, intervalos, idResultado, esJefe, ponerJefe, esAdmin, soyAdmin, manejaRoles, puede, equiposMios, puedeConfig,
     TIPOS, porKm, ritmoTipo, etqRitmo, etqLista, nombreRitmo, conFoto, ANOTA, MODALIDADES, CLASES, PLAZAS, NOMBRE_CLASE, VIENTOS, AGUAS, boteDe, claseDe, companerosDe, boteTxt, ultimoBote, anotadoPorTripulacion, conTimonel, esShell, METRICAS,
     armarResultado, recalcularTodos, conCategoriaManual, equipo, equipos, equiposDe, enEquipo, nombresEquipos, conEquipos, equiposEntreno, entrenoDeEquipo, eqDeEntreno, deportistasDe, entrenosDia, entrenosRango, resultadoDe, resultadosDep,
-    eventosOrden, eventosDe, topEntreno, anotaronEntreno, activo, activos, antiguos, MOTIVOS_AUS, idAusencia, ausenciaDe, txtAusencia, PLAZO_ANOTAR, pideDatos, estadoAsistencia, firma, quienAnoto, RANK_METRICAS, RANK_PERIODOS, tablaRanking, FUNCIONES, funcion, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, nombreBote, mejores, metrosMes, colorEquipo, nombreDep, CATEGORIAS, categoriaDe, categoriaAuto, esPieza2000, infoCategoria, es2000, tiempo2000, ZONAS_DEF, ZONAS, normZona, zonasConfig, zonaPorRitmo, rangoTxt,
+    eventosOrden, eventosDe, topEntreno, porSexo, sexoDe, anotaronEntreno, activo, activos, antiguos, MOTIVOS_AUS, idAusencia, ausenciaDe, txtAusencia, PLAZO_ANOTAR, pideDatos, estadoAsistencia, firma, quienAnoto, RANK_METRICAS, RANK_PERIODOS, tablaRanking, FUNCIONES, funcion, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, nombreBote, mejores, metrosMes, colorEquipo, nombreDep, CATEGORIAS, categoriaDe, categoriaAuto, esPieza2000, infoCategoria, es2000, tiempo2000, ZONAS_DEF, ZONAS, normZona, zonasConfig, zonaPorRitmo, rangoTxt,
   };
 })();

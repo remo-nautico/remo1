@@ -871,11 +871,7 @@ const Athlete = (() => {
       const rs = DB.where('resultados', (r) => r.entrenoId === ult.id && r.parcial && !r.incompleto)
         .map((r) => ({ r, d: DB.get('deportistas', r.deportistaId) || { id: r.deportistaId, nombre: '—' } }))
         .sort((a, b) => a.r.parcial - b.r.parcial);
-      const grupos = [['F', 'Chicas'], ['M', 'Chicos'], ['', 'Sin dato de sexo']]
-        .map(([k, t]) => ({ k, t, l: rs.filter((x) => (x.d.sexo || '') === k) }))
-        .filter((g) => g.l.length);
-      // Mi grupo primero
-      grupos.sort((a, b) => (b.k === (me.sexo || '') ? 1 : 0) - (a.k === (me.sexo || '') ? 1 : 0));
+      const grupos = Logic.porSexo(rs, Logic.sexoDe(me)); // mi grupo primero
       const fila = (x, i, l) => {
         const yoMismo = x.d.id === me.id;
         const dif = i ? x.r.parcial - l[0].r.parcial : 0;
@@ -890,11 +886,12 @@ const Athlete = (() => {
       cuerpo = `<div class="card tight mb">
           <div class="xs muted">${esc(U.cuando(ult.fecha))} · ${esc(U.fechaCorta(ult.fecha))}</div>
           <h2 style="margin:2px 0">${esc(ult.titulo)}</h2>
-          ${mio ? `<div class="row gap mt-s"><span class="big-num" style="font-size:30px">${pos + 1}º</span><div class="grow small">${miGrupo.l.length === 1 ? (miGrupo.k === 'M' ? 'Único en anotar' : 'Única en anotar') : `de ${miGrupo.l.length} ${esc(miGrupo.t.toLowerCase())}`} · tu parcial <b class="mono">${U.fmtTiempo(mio.r.parcial)}</b>${pos > 0 ? `<div class="xs muted">a <b class="mono">${(mio.r.parcial - miGrupo.l[0].r.parcial).toFixed(1)} s</b> /500 del primero</div>` : miGrupo.l.length > 1 ? '<div class="xs green">¡Tenés el mejor parcial!</div>' : ''}</div></div>` : '<div class="small muted mt-s">No anotaste este entreno.</div>'}
+          ${mio ? `<div class="row gap mt-s"><span class="big-num" style="font-size:30px">${pos + 1}º</span><div class="grow small">${miGrupo.l.length === 1 ? (miGrupo.k === 'M' ? 'Único en anotar' : 'Única en anotar') : `de ${miGrupo.l.length} ${esc(miGrupo.t.toLowerCase())}`} · tu parcial <b class="mono">${U.fmtTiempo(mio.r.parcial)}</b>${pos > 0 ? `<div class="xs muted">a <b class="mono">${(mio.r.parcial - miGrupo.l[0].r.parcial).toFixed(1)} s</b> /500 ${miGrupo.k === 'F' ? 'de la primera' : 'del primero'}</div>` : miGrupo.l.length > 1 ? '<div class="xs green">¡Tenés el mejor parcial!</div>' : ''}</div></div>` : '<div class="small muted mt-s">No anotaste este entreno.</div>'}
         </div>
         <div class="xs muted mb">Ordenado por parcial /500 promedio: cuanto más bajo, más rápido.</div>
         ${grupos.map((g) => `<div class="row between mt mb-s"><span class="eyebrow">${g.t}</span><span class="xs muted">${g.l.length}</span></div>${g.l.map((x, i) => fila(x, i, g.l)).join('')}`).join('')}`;
     }
+    if (!Logic.sexoDe(me)) cuerpo = `<a href="#/perfil" class="card tight mb small amber" style="display:block">Completá tu sexo en Perfil › Mis datos personales para entrar en la tabla de chicas o de chicos ›</a>${cuerpo}`;
     main.innerHTML = `<a href="#/datos" class="eyebrow">‹ Mis datos</a><h1>Tabla</h1><div class="small muted mb">Parciales del último entreno</div>${cuerpo}`;
   }
 
