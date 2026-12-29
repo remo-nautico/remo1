@@ -73,6 +73,10 @@ La clave de Gemini **no** está en la app ni en la base: la guarda Supabase como
 
 Los modelos que se prueban (y en qué orden) están en `js/config.js`.
 
+## Gráficos y datos de cada entrenamiento
+
+Al abrir un trabajo anotado, **Ver gráficos y más datos** muestra un gráfico por cada dato (ritmo, vatios, paladas, pulso, metros por palada), la comparación con otra vez que se hizo el mismo trabajo y datos calculados (vatios por kilo, intensidad, qué tan parejas fueron las series, carga…). Si se remó conectado al ergómetro, también está palada por palada. En un entreno del equipo, el entrenador tiene **Gráficos y datos** con todos juntos y una tabla para descargar. Está en `js/graficos.js` y no necesita cambios en Supabase.
+
 ## Fotos para entrenar una IA propia
 
 Cuando se anota un trabajo que tenía foto, la foto y el resultado ya revisado se guardan en un depósito privado de Supabase Storage (sin el nombre del deportista). **Hay que activarlo una vez:** hay que crear el depósito `entrenamiento-ia` y sus permisos desde el SQL Editor (el SQL no está en este repositorio). Hasta entonces, cada celular guarda los suyos (hasta 200) y los sube cuando el depósito exista.

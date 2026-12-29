@@ -84,7 +84,7 @@ const PM5 = (() => {
         // historial para el gráfico: una muestra por palada
         if (d.ritmo && !d.descanso && (!d.historial.length || d.historial[d.historial.length - 1].palada !== d.paladas)) {
           d.historial.push({ palada: d.paladas, t: d.tiempo, ritmo: d.ritmo, spm: d.spm, vatios: d.vatios, ppm: d.ppm });
-          if (d.historial.length > 600) d.historial.shift();
+          if (d.historial.length > 5000) d.historial.shift();
         }
         break;
       case '0037': { // parcial / intervalo cerrado
@@ -173,7 +173,7 @@ const PM5 = (() => {
         fuerzaPico: Math.round(780 + Math.random() * 60), fuerzaProm: Math.round(480 + Math.random() * 30),
       });
       sigPalada -= dt;
-      if (sigPalada <= 0) { sigPalada += 60 / spm; d.paladas++; d.historial.push({ palada: d.paladas, t, ritmo, spm, vatios: w, ppm: d.ppm }); if (d.historial.length > 600) d.historial.shift(); }
+      if (sigPalada <= 0) { sigPalada += 60 / spm; d.paladas++; d.historial.push({ palada: d.paladas, t, ritmo, spm, vatios: w, ppm: d.ppm }); if (d.historial.length > 5000) d.historial.shift(); }
       const o = objetivo();
       if (o) {
         if (o.tipo === 'dist') { d.proyectadoTiempo = t + (o.valor - m) / vel; d.proyectadoMetros = null; }

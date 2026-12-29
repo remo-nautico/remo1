@@ -147,13 +147,14 @@ const Athlete = (() => {
         ${res ? '' : `<button type="button" class="btn ghost" data-no-fui>${Logic.ausenciaDe(e.id, me.id) ? (e.fecha < hoy ? 'Sí fui' : 'Sí voy') : e.fecha < hoy ? 'No fui' : 'No voy'}</button>`}
         <span class="grow"></span>
         <button type="button" class="btn ghost" data-close>Cerrar</button>
-        ${res ? `<button type="button" class="btn" data-ir="#/ergo/${e.id}">Ver mi resultado</button>` : e.anota && e.anota.length && e.fecha <= hoy ? `<button type="button" class="btn primary" data-ir="#/ergo/${e.id}">${ICON.plus} Anotar resultados</button>` : ''}
+        ${res ? `${Graficos.hay(res) ? `<button type="button" class="btn primary" data-graficos>${ICON.chart} Gráficos y datos</button>` : ''}<button type="button" class="btn" data-ir="#/ergo/${e.id}">Ver mi resultado</button>` : e.anota && e.anota.length && e.fecha <= hoy ? `<button type="button" class="btn primary" data-ir="#/ergo/${e.id}">${ICON.plus} Anotar resultados</button>` : ''}
       </div>`;
     U.modal({
       titulo: e.titulo || 'Entreno', sub: `${U.DIAS[U.diaSemana(e.fecha)]} ${U.parse(e.fecha).getDate()} · ${e.hora || ''}`, ancho: 560, html,
       onMount: (el, close) => {
         U.on(el, 'click', '[data-ir]', (ev, b) => { close(); location.hash = b.dataset.ir; });
         U.on(el, 'click', '[data-no-fui]', () => { close(); Registro.marcarNoFui(e, me.id, refrescar); });
+        U.on(el, 'click', '[data-graficos]', () => Graficos.abrir(res));
       },
       onClose: refrescar,
     });
@@ -515,6 +516,7 @@ const Athlete = (() => {
           id: Logic.idResultado(f.entrenoId, me.id),
           deportistaId: me.id, entrenoId: f.entrenoId, fecha: f.fecha, tipo: f.tipo, titulo: f.titulo || 'Sesión libre',
           series: f.series, corrido: !!f.corrido, energia: f.energia, coste: f.coste, comentario: f.comentario, fuente: f.fuente, creado: new Date().toISOString(), ...Logic.firma(),
+          ...(f.curva && f.fuente === 'ergo' ? { curva: f.curva } : {}), // palada por palada, para los gráficos
           ...(f.tipo === 'agua' ? { bote: f.bote, condiciones: f.condiciones, grupo: f.grupo || (f.bote && f.bote.tripulacion.filter(Boolean).length > 1 ? U.uid() : null) } : {}),
         }));
         Fotos.resolver(me.id, f.entrenoId, f.fotoId, r);
@@ -741,10 +743,10 @@ const Athlete = (() => {
     $('[data-desc]', main).onclick = () => { const eraDemo = PM5.estado() && PM5.estado().demo; PM5.desconectar(); if (eraDemo) PM5.reiniciar(); soltarPantalla(); pintarFlow(host); };
     $('[data-fin]', main).onclick = () => {
       if (PM5.estado() && PM5.estado().demo) { PM5.desconectar(); PM5.reiniciar(); soltarPantalla(); pintarFlow(host); return; }
-      const series = PM5.aSeries();
+      const series = PM5.aSeries(), curva = Graficos.achicarCurva(PM5.estado().historial);
       if (!series.length) { U.toast('Todavía no hay datos para anotar.', 'error'); return; }
       PM5.desconectar(); soltarPantalla();
-      f.series = series; f.fuente = 'ergo'; f.fotos = [];
+      f.series = series; f.curva = curva; f.fuente = 'ergo'; f.fotos = [];
       if (!f.entrenoId) { f.tipo = 'ergo'; f.titulo = series.length > 1 ? `${series.length} × ${U.fmtM(series[0].metros)}` : `${U.fmtM(series[0].metros)}`; }
       f.paso = 'mano';
       pintarFlow(host);
