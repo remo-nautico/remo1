@@ -32,6 +32,7 @@ const Coach = (() => {
       </div>
       <button class="buscar-btn" data-buscar>${ICON.search}<span class="grow">Buscar…</span><kbd>Ctrl K</kbd></button>
       <nav class="nav">
+        ${Logic.soyAdmin() ? navItem('#/admin', ICON.shield, 'Administración', path) : ''}
         ${navItem('#/panel', ICON.cal, 'Programar entrenos', path)}
         ${navItem('#/calendario', ICON.grid, 'Calendario', path)}
         ${navItem('#/plantillas', ICON.layers, 'Crear plantillas', path)}
@@ -71,7 +72,7 @@ const Coach = (() => {
       <div class="side-foot">
         <div class="row gap" style="padding:8px 10px">
           <span class="avatar ${Logic.esJefe(DB.session.userId) ? 'jefe' : ''}">${U.iniciales(DB.session.nombre)}</span>
-          <div class="grow"><div class="small ellipsis">${esc(DB.session.nombre)}</div><div class="xs muted">${Logic.esJefe(DB.session.userId) ? '<span class="txt-jefe">Jefe</span>' : 'Entrenador'}</div></div>
+          <div class="grow"><div class="small ellipsis">${esc(DB.session.nombre)}</div><div class="xs muted">${Logic.esJefe(DB.session.userId) ? '<span class="txt-jefe">Jefe</span>' : Logic.soyAdmin() ? 'Administrador' : 'Entrenador'}</div></div>
           <button class="icon-btn sm" data-logout title="Cerrar sesión">${ICON.logout}</button>
         </div>
       </div>`;

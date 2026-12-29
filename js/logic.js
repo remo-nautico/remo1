@@ -141,6 +141,11 @@ const Logic = (() => {
   function ponerJefe(id, si) {
     DB.put('ajustes', { ...(DB.get('ajustes', 'jefes') || {}), id: 'jefes', ids: [...jefes().filter((x) => x !== id), ...(si ? [id] : [])] });
   }
+  /* Administrador: el usuario "admin" (js/config.js). En la base también es "entrenador".
+     Si el club tiene administrador, los roles los cambia solo él; si no, los entrenadores como siempre. */
+  const esAdmin = (id) => { const x = id && DB.get('entrenadores', id); return !!x && (x.email || '').toLowerCase() === DB.emailAdmin(); };
+  const soyAdmin = () => !!DB.session && DB.session.rol === 'entrenador' && (DB.session.email || '').toLowerCase() === DB.emailAdmin();
+  const manejaRoles = () => soyAdmin() || !DB.all('entrenadores').some((x) => esAdmin(x.id));
   // Id del resultado de un entreno. Si ese id ya lo tiene otro trabajo (se anotó acá y después se pasó
   // a otro entreno o a sesión libre), no se usa: lo pisaría
   function idResultado(entrenoId, depId) {
@@ -514,7 +519,7 @@ const Logic = (() => {
   function colorEquipo(id) { const e = equipo(id); return e ? e.color : '#9aa4b2'; }
   function nombreDep(id) { const d = DB.get('deportistas', id); return d ? d.nombre : '—'; }
 
-  return { desacumular, intervalos, idResultado, esJefe, ponerJefe,
+  return { desacumular, intervalos, idResultado, esJefe, ponerJefe, esAdmin, soyAdmin, manejaRoles,
     TIPOS, porKm, ritmoTipo, etqRitmo, etqLista, nombreRitmo, conFoto, ANOTA, MODALIDADES, CLASES, PLAZAS, NOMBRE_CLASE, VIENTOS, AGUAS, boteDe, claseDe, companerosDe, boteTxt, ultimoBote, anotadoPorTripulacion, conTimonel, esShell, METRICAS,
     armarResultado, recalcularTodos, conCategoriaManual, equipo, equipos, equiposDe, enEquipo, nombresEquipos, conEquipos, equiposEntreno, entrenoDeEquipo, eqDeEntreno, deportistasDe, entrenosDia, entrenosRango, resultadoDe, resultadosDep,
     eventosOrden, eventosDe, topEntreno, anotaronEntreno, activo, activos, antiguos, MOTIVOS_AUS, idAusencia, ausenciaDe, txtAusencia, PLAZO_ANOTAR, pideDatos, estadoAsistencia, firma, quienAnoto, RANK_METRICAS, RANK_PERIODOS, tablaRanking, FUNCIONES, funcion, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, nombreBote, mejores, metrosMes, colorEquipo, nombreDep, CATEGORIAS, categoriaDe, categoriaAuto, esPieza2000, infoCategoria, es2000, tiempo2000, ZONAS_DEF, ZONAS, normZona, zonasConfig, zonaPorRitmo, rangoTxt,
