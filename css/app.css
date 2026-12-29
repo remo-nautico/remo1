@@ -1182,3 +1182,6 @@ select.input.adm-rol { width: 150px; flex: none; padding-right: 32px; background
   .adm-fila > .tag, .adm-fila > select { margin-left: 44px; }
 }
 .pills.sueltas .pill.on.solid { background: var(--green); color: #06140b; }
+.adm-hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
+[data-permisos] [hidden], .field[hidden] { display: none; }
+a.pill { text-decoration: none; }

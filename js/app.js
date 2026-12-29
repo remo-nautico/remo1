@@ -9,11 +9,12 @@ const App = (() => {
     const s = DB.session;
     if (!s) return pantallaAcceso();
     if (s.rol === 'pendiente') return pantallaPendiente();
+    if (s.rol === 'suspendido') return pantallaSuspendido();
     const path = location.hash || '';
     if (s.rol === 'entrenador') {
       document.body.classList.remove('ath');
       if (Logic.soyAdmin() && (!path || path === '#/')) history.replaceState(null, '', '#/admin');
-      else if ((path === '#/admin' && !Logic.soyAdmin()) || !/^#\/(admin|panel|calendario|plantillas|hangar|eventos|tecnico|solicitudes|club|calculadora|rankings|equipo|deportista|remeros|entrenamientos|agua|seguimiento|asistencia|comparar|fotos|pesas)/.test(path)) { history.replaceState(null, '', '#/panel'); }
+      else if ((/^#\/admin/.test(path) && !Logic.soyAdmin()) || !/^#\/(admin|panel|calendario|plantillas|hangar|eventos|tecnico|solicitudes|club|calculadora|rankings|equipo|deportista|remeros|entrenamientos|agua|seguimiento|asistencia|comparar|fotos|pesas)/.test(path)) { history.replaceState(null, '', '#/panel'); }
       Coach.render(root(), location.hash);
     } else {
       document.body.classList.add('ath');
@@ -113,6 +114,17 @@ const App = (() => {
     pintar(modo);
   }
 
+  function pantallaSuspendido() {
+    const h = DB.session.suspendidoHasta || '';
+    document.body.classList.remove('ath');
+    root().innerHTML = `<div class="login-box" style="min-height:100vh"><div class="inner" style="text-align:center">
+      <div class="logo mb">${ICON.oar} REMO</div><h2>Tu cuenta está suspendida</h2>
+      <p class="muted">${h > '2090' ? 'El administrador del club la tiene que habilitar.' : `Vas a poder entrar de nuevo después del ${U.fechaMedia(h)}.`} Tus datos siguen guardados.</p>
+      <div class="row gap mt" style="justify-content:center"><button class="btn primary" data-re>Volver a comprobar</button><button class="btn" data-out>Cerrar sesión</button></div></div></div>`;
+    $('[data-re]', root()).onclick = async () => { try { await DB.recargar(true); route(); } catch (e) { U.toast(e.message, 'error'); } };
+    $('[data-out]', root()).onclick = logout;
+  }
+
   function pantallaPendiente() {
     root().innerHTML = `<div class="login-box" style="min-height:100vh"><div class="inner" style="text-align:center">
       <div class="logo mb">${ICON.oar} REMO</div>
@@ -125,7 +137,7 @@ const App = (() => {
 
   // Versión de la app: tiene que coincidir con version.json y con los ?v= de index.html.
   // Si en el servidor hay una más nueva, se recarga con la URL cambiada para saltear el caché.
-  const VERSION = '84';
+  const VERSION = '85';
   function buscarVersionNueva() {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((v) => {
       if (!v || !v.v || v.v === VERSION || sessionStorage.getItem('remo-v') === v.v) return;

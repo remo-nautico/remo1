@@ -89,6 +89,7 @@ const Athlete = (() => {
         <div class="grow center"><b>Semana ${U.numSemana(sem[0])}</b> <span class="small muted">${U.parse(sem[0]).getDate()} ${U.MESES_CORTO[U.parse(sem[0]).getMonth()]} – ${U.parse(sem[6]).getDate()} ${U.MESES_CORTO[U.parse(sem[6]).getMonth()]}</span>${esEstaSemana && st.dia === hoy ? '' : '<div><button class="link xs cyan" data-sem="0">Volver a hoy</button></div>'}</div>
         <button class="icon-btn" data-sem="1" aria-label="Semana siguiente">${ICON.right}</button></div>
       ${(() => { const h = Metas.avisosHTML(me.id); return h ? `<div class="mt">${h}</div>` : ''; })()}
+      ${Admin.avisoDepHTML()}
       ${Fotos.avisoDepHTML(me.id)}
       <div class="days7 mt-s">${sem.map((d) => {
         const m = marcasDia(d, eqF);

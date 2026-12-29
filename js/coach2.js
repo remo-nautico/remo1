@@ -273,74 +273,6 @@
   /* ============================================================
      Cuerpo técnico, solicitudes y club
      ============================================================ */
-  // Administración: todos los usuarios con su rol, y los accesos a la configuración (solo el usuario admin)
-  const ROLES = { deportista: 'Atleta', entrenador: 'Entrenador', jefe: 'Jefe' };
-  V.admin = (host) => {
-    const main = vista(host);
-    const f = st.adm = st.adm || { q: '', rol: 'todos' };
-    const rolDe = (m) => (Logic.esAdmin(m.id) ? 'admin' : m.rol === 'entrenador' && Logic.esJefe(m.id) ? 'jefe' : m.rol);
-    const cuentas = DB.miembros().map((m) => ({ ...m, r: rolDe(m), dep: DB.get('deportistas', m.id) }));
-    const con = new Set(cuentas.map((m) => m.id));
-    const todos = [...cuentas, ...Logic.activos().filter((d) => !con.has(d.id)).map((d) => ({ id: d.id, nombre: d.nombre, r: 'deportista', dep: d, sin: true }))];
-    const PESO = { pendiente: 0, admin: 1, jefe: 2, entrenador: 3, deportista: 4 };
-    todos.sort((x, y) => PESO[x.r] - PESO[y.r] || x.nombre.localeCompare(y.nombre));
-    const n = (r) => todos.filter((x) => x.r === r).length;
-    const filtros = [['todos', 'Todos', todos.length], ['deportista', 'Atletas', n('deportista')], ['entrenador', 'Entrenadores', n('entrenador')], ['jefe', 'Jefes', n('jefe')], ['pendiente', 'Esperando', n('pendiente')]];
-    const fila = (x) => {
-      const eqs = x.dep && x.r === 'deportista' ? Logic.nombresEquipos(x.dep) || 'Sin equipo' : '';
-      const c = x.sin ? 'sin cuenta' : cuentaDe(x.id).txt;
-      return `<div class="list-item wrap adm-fila" data-adm="${esc(x.id)}"><span class="avatar ${x.r === 'jefe' ? 'jefe' : ''}">${U.iniciales(x.nombre)}</span>
-        <div class="grow" style="min-width:0;flex-basis:170px"><b>${x.r === 'deportista' ? `<a href="#/deportista/${esc(x.id)}">${esc(x.nombre)}</a>` : esc(x.nombre)}</b>${x.id === DB.session.userId ? ' <span class="tag green">Vos</span>' : ''}${x.r === 'pendiente' ? ' <span class="tag amber">Espera tu OK</span>' : ''}${x.r === 'deportista' && x.dep && x.dep.retirado ? ' <span class="tag">Antiguo</span>' : ''}
-          <div class="xs muted" style="overflow-wrap:anywhere">${esc([c, eqs].filter(Boolean).join(' · '))}</div></div>
-        ${x.r === 'admin' ? '<span class="tag cyan">Administrador</span>' : x.sin ? '<span class="tag">Atleta</span>' : `<select class="input adm-rol" data-rol="${esc(x.id)}" aria-label="Rol de ${esc(x.nombre)}">${x.r === 'pendiente' ? '<option value="" selected disabled>Elegir rol…</option>' : ''}${Object.entries(ROLES).map(([v, t]) => `<option value="${v}" ${x.r === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
-        ${x.r !== 'deportista' ? `<button class="btn sm danger" data-sacar="${esc(x.id)}">${x.r === 'pendiente' ? 'Rechazar' : 'Quitar'}</button>` : ''}`}</div>`;
-    };
-    const cfg = (href, ic, t, d) => `<a class="list-item adm-cfg" href="${href}">${ic}<div class="grow"><b>${t}</b><div class="xs muted">${d}</div></div><span class="dim">›</span></a>`;
-    main.innerHTML = `<div class="page-head"><div><div class="eyebrow">${esc(DB.club.nombre)}</div><h1>Administración</h1><div class="sub">${n('deportista')} atletas · ${n('entrenador') + n('jefe')} en el cuerpo técnico</div></div></div>
-      <div class="eyebrow mb-s">Usuarios y roles</div>
-      <input class="input mb-s" data-q type="search" placeholder="Buscar por nombre, usuario o equipo…" value="${esc(f.q)}" autocomplete="off">
-      <div class="chips-scroll mb"><div class="pills sueltas">${filtros.map(([v, t, c]) => `<button class="pill ${f.rol === v ? 'on solid' : ''}" data-fr="${v}">${t} ${c}</button>`).join('')}</div></div>
-      <div class="card flush list" data-lista></div>
-      <div class="xs muted mt-s">El jefe puede hacer lo mismo que un entrenador. Si un atleta pasa a entrenador no se borra nada: su ficha queda en Antiguos remeros y vuelve si lo pasás de nuevo a atleta.</div>
-      <div class="eyebrow mb-s mt-l">Configuración</div>
-      <div class="card flush list">
-        ${cfg('#/club', ICON.shield, 'Club', 'Equipos, zonas, récords, funciones, inteligencia artificial y copia de seguridad')}
-        ${cfg('#/solicitudes', ICON.inbox, 'Solicitudes', 'Usuarios nuevos y equipo de cada uno')}
-        ${cfg('#/remeros', ICON.users, 'Remeros del club', 'Fichas, equipos y antiguos remeros')}
-      </div>`;
-    const lista = $('[data-lista]', main);
-    const pintar = () => {
-      const q = limpio(f.q.trim());
-      const l = todos.filter((x) => (f.rol === 'todos' || x.r === f.rol) && (!q || limpio(`${x.nombre} ${x.email || ''} ${x.dep ? Logic.nombresEquipos(x.dep) : ''}`).includes(q)));
-      lista.innerHTML = l.map(fila).join('') || '<div class="list-item muted">No hay nadie con ese filtro.</div>';
-    };
-    pintar();
-    $('[data-q]', main).oninput = (e) => { f.q = e.target.value; pintar(); };
-    U.on(main, 'click', '[data-fr]', (e, b) => { f.rol = b.dataset.fr; U.$$('[data-fr]', main).forEach((x) => { x.classList.toggle('on', x === b); x.classList.toggle('solid', x === b); }); pintar(); });
-    U.on(main, 'change', '[data-rol]', async (e, sel) => {
-      const x = todos.find((y) => y.id === sel.dataset.rol), v = sel.value;
-      const aviso = v === 'deportista' ? 'Va a ver solo la app de atletas.' : 'Va a poder ver y cambiar los datos de todo el club.';
-      if (!(await U.confirmar(`¿${x.nombre} pasa a ser ${ROLES[v].toLowerCase()}? ${aviso}`, { ok: 'Cambiar rol' }))) return pintar();
-      sel.disabled = true;
-      try {
-        await DB.cambiarRol(x.id, v === 'deportista' ? 'deportista' : 'entrenador');
-        if (Logic.esJefe(x.id) !== (v === 'jefe')) Logic.ponerJefe(x.id, v === 'jefe');
-        U.toast(`${x.nombre}: ${ROLES[v].toLowerCase()}`, 'ok');
-      } catch (err) { U.toast(err.message, 'error'); }
-      if ((location.hash || '') === '#/admin') Coach.rerender();
-    });
-    U.on(main, 'click', '[data-sacar]', async (e, b) => {
-      const x = todos.find((y) => y.id === b.dataset.sacar);
-      if (!(await U.confirmar(`¿${x.r === 'pendiente' ? 'Rechazar a' : 'Quitar del club a'} ${x.nombre}? Deja de poder entrar.`, { ok: x.r === 'pendiente' ? 'Rechazar' : 'Quitar', peligro: true }))) return;
-      try {
-        if (x.r === 'pendiente') await DB.rechazarSolicitud(x.id); else await DB.quitarMiembro(x.id);
-        if (Logic.esJefe(x.id)) Logic.ponerJefe(x.id, false);
-      } catch (err) { U.toast(err.message, 'error'); }
-      Coach.rerender();
-    });
-  };
-  const limpio = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-
   V.tecnico = (host) => {
     const main = vista(host);
     const manda = Logic.manejaRoles();
@@ -432,16 +364,16 @@
         <div class="card"><div class="eyebrow mb">Datos del club</div>
           <div class="field"><label>Nombre</label><b>${esc(DB.club.nombre || '')}</b></div>
           <div class="field"><label>Código para unirse</label><div class="row gap"><input class="input mono" readonly value="${esc(DB.club.codigo || '')}" style="font-size:18px;letter-spacing:.2em;color:var(--green)"><button type="button" class="btn" data-copiar>Copiar</button></div><div class="hint">Deportistas y entrenadores lo usan al registrarse. Después los aprobás en Solicitudes.</div></div></div>
-        <div class="card"><div class="row gap-s mb"><span class="green">${ICON.sparkle}</span><span class="eyebrow">Inteligencia artificial · Gemini</span></div>
+        <div data-cfg class="card"><div class="row gap-s mb"><span class="green">${ICON.sparkle}</span><span class="eyebrow">Inteligencia artificial · Gemini</span></div>
           <p class="small muted" style="margin-top:0">Los deportistas cargan entrenamientos <b>sacándole una foto</b> a la pantalla del ergómetro o del cuenta remadas. La clave de Gemini se guarda en Supabase como secreto (<span class="mono">GEMINI_API_KEY</span>): ningún usuario la puede ver, ni siquiera desde la app. Cómo configurarla: README → <i>Foto + IA</i>.</p>
           <div class="row gap wrap"><button type="button" class="btn" data-ia-probar>Comprobar</button><button type="button" class="btn ghost" data-ia-clave>${Gemini.tieneClave() ? 'Cambiar clave temporal' : 'Usar clave temporal'}</button><span data-ia-estado class="small muted">Tocá Comprobar para ver si está lista.</span></div>
           <div class="mt mb">${UsoIA.html()}</div>
           <div class="xs muted mt-s">¿Todavía no podés entrar a Supabase? Con <b>clave temporal</b> pegás una clave de Gemini que queda guardada solo en este dispositivo. Cada deportista que quiera usar fotos antes de que esté la función la carga en su celular la primera vez.</div></div>
       </div>
-      <div class="card mt"><div class="eyebrow mb">Funciones para los deportistas</div>
+      <div data-cfg class="card mt"><div class="eyebrow mb">Funciones para los deportistas</div>
         <p class="small muted" style="margin-top:0">Lo que está apagado no les aparece (o les aparece como “todavía no disponible”). Prendelo cuando quieras que lo usen.</p>
         <div class="col gap-s">${Object.entries(Logic.FUNCIONES).map(([k, f]) => `<div class="row gap wrap func-fila"><div class="grow" style="min-width:0"><b>${f.nombre}</b><div class="xs muted">${f.txt}</div></div><button type="button" class="btn sm ${Logic.funcion(k) ? 'primary' : ''}" data-funcion="${k}" aria-pressed="${Logic.funcion(k)}">${Logic.funcion(k) ? 'Activada' : 'Apagada'}</button></div>`).join('')}</div></div>
-      <div class="card mt"><div class="eyebrow mb">Zonas de entrenamiento · paladas por minuto</div>
+      <div data-cfg class="card mt"><div class="eyebrow mb">Zonas de entrenamiento · paladas por minuto</div>
         <p class="small muted" style="margin-top:0">La zona de cada trabajo (Z1 a Z6) la elegís vos <b>al programar el entreno</b> o en la plantilla. Si un trabajo no tiene zona elegida (por ejemplo, una sesión libre), la app la detecta sola con estos rangos de paladas (spm), el título ("a 20", "UT1", "Z3") o la distancia. Cambiar los rangos no toca las zonas que elegiste a mano.</p>
         <form data-f="zonas"><div class="zonas-grid">${Logic.ZONAS.map((k) => { const c = Logic.CATEGORIAS[k], z = Logic.zonasConfig()[k]; return `<div class="zona-fila"><span class="cat-tag" style="--c:${c.color}">${c.nombre}</span><span class="small muted grow">${c.desc}</span>
           <input class="input mono" type="number" inputmode="numeric" min="10" max="60" name="${k}_min" value="${z.min}" aria-label="${c.nombre} desde"><span class="muted">a</span><input class="input mono" type="number" inputmode="numeric" min="10" max="60" name="${k}_max" value="${z.max}" aria-label="${c.nombre} hasta"><span class="xs muted">spm</span></div>`; }).join('')}</div>
@@ -449,27 +381,24 @@
         <div class="xs muted mt-s" data-zonas-estado></div></div>
       ${Prono.tablaHTML()}
       <div class="card flush list mt">${App.temaHTML()}${Metas.instalarHTML()}</div>
-      <div class="card mt"><div class="eyebrow mb">Copia de seguridad</div>
+      <div data-cfg class="card mt"><div class="eyebrow mb">Copia de seguridad</div>
         <p class="small muted" style="margin-top:0">Baja un archivo con <b>todo lo del club</b>: deportistas, equipos, entrenos, resultados, barcos, eventos y miembros. Guardalo en la compu o en Drive de vez en cuando.</p>
         <button type="button" class="btn" data-copia>${ICON.download || ''} Descargar copia</button></div>
       ${Ejemplos.html()}
-      <div class="card mt"><div class="eyebrow mb">Recalcular datos</div>
+      <div data-cfg class="card mt"><div class="eyebrow mb">Recalcular datos</div>
         <p class="small muted" style="margin-top:0">Vuelve a calcular <b>todos los trabajos del club</b>: los totales (metros, tiempo, /500, vatios, paladas y pulso) desde sus series, y la zona automática de cada uno (Z1 a Z6) con los rangos de paladas de arriba. Antes de guardar te muestra qué va a cambiar.</p>
         <div class="row gap wrap"><button type="button" class="btn primary" data-recalcular>${ICON.calc} Recalcular todo</button></div>
         <div class="xs muted mt-s" data-recalc-estado></div></div>
       <div class="sect-title"><div><span class="eyebrow">Equipos</span> <span class="muted small">${eqs.length}</span></div><button class="btn sm" data-eq-nuevo>${ICON.plus} Nuevo equipo</button></div>
       <div class="card flush list">${eqs.map((q) => `<div class="list-item"><span class="dot round" style="background:${q.color};width:12px;height:12px"></span><div class="grow"><b>${esc(q.nombre)}</b><div class="xs muted">${Logic.deportistasDe(q.id).length} deportistas</div></div><button class="btn sm" data-eq="${q.id}">Editar</button></div>`).join('') || '<div class="list-item muted">Todavía no hay equipos.</div>'}</div>`;
-    $('[data-copia]', main).onclick = () => {
-      const c = DB.copia();
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([JSON.stringify(c)], { type: 'application/json' }));
-      a.download = `remo-copia-${U.hoy()}.json`;
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-      U.toast(`Copia descargada: ${c.registros.length} registros`, 'ok');
-    };
+    $('[data-copia]', main).onclick = Admin.bajarCopia;
     Prono.montarTabla(main);
     Ejemplos.montar(main);
+    // Sin permiso de configuración quedan el código, el tema y los equipos
+    if (!Logic.puedeConfig()) {
+      setTimeout(() => $$('[data-cfg], [data-records], [data-ejemplos]', main).forEach((x) => x.remove()));
+      $('.page-head', main).insertAdjacentHTML('beforeend', '<div class="xs muted">La configuración la maneja el administrador.</div>');
+    }
     $('[data-ia-probar]', main).onclick = async (e) => {
       const b = e.currentTarget, out = $('[data-ia-estado]', main);
       b.disabled = true; out.className = 'small muted'; out.textContent = 'Comprobando…';
@@ -795,6 +724,8 @@
   async function transferirCuenta(a, b, nombre) {
     const viejo = DB.get('deportistas', a), nuevo = DB.get('deportistas', b) || { id: b };
     if (!viejo || a === b) return null;
+    const p = DB.misPermisos();
+    if (p && (p.equipos || !p.borrar)) throw new Error('Para juntar cuentas hay que poder manejar todos los equipos y borrar. Pedíselo al administrador.');
     const cuenta = { movidos: 0, libres: 0 };
     COLS_VINCULO.forEach((col) => {
       DB.all(col).forEach((o) => {
@@ -832,6 +763,7 @@
     const eqs = [...new Set([...Logic.equiposDe(nuevo), ...Logic.equiposDe(viejo)])];
     const { retirado, retiroFecha, retiroMotivo, retiroNota, ...sinRetiro } = ficha;
     DB.put('deportistas', { ...Logic.conEquipos({ ...sinRetiro, nombre: (nombre || '').trim() || viejo.nombre || nuevo.nombre }, eqs), vinculadoDe: a });
+    await Admin.moverFicha(a, b);
     // La cuenta vieja se quita del club (si tenía usuario, deja de poder entrar a este club)
     try { await DB.quitarMiembro(a); } catch (err) { DB.del('deportistas', a); }
     if (DB.get('deportistas', a)) DB.del('deportistas', a);

@@ -146,6 +146,27 @@ const Logic = (() => {
   const esAdmin = (id) => { const x = id && DB.get('entrenadores', id); return !!x && (x.email || '').toLowerCase() === DB.emailAdmin(); };
   const soyAdmin = () => !!DB.session && DB.session.rol === 'entrenador' && (DB.session.email || '').toLowerCase() === DB.emailAdmin();
   const manejaRoles = () => soyAdmin() || !DB.all('entrenadores').some((x) => esAdmin(x.id));
+  /* ¿Este entrenador puede guardar ('put') o borrar ('del') esto? Mismas reglas que puede_escribir y
+     puede_borrar en la base: si cambian acá, cambian allá */
+  function puede(op, col, o) {
+    const p = DB.misPermisos();
+    if (!p || col === 'fotos' || col === 'usoia') return true;
+    if (col === 'avisos') return (o || {}).tipo !== 'general';
+    if (op === 'del' && !p.borrar && col !== 'asistencia') return false;
+    if (col === 'ajustes') return p.config && o.id !== 'jefes';
+    if (!p.equipos) return true;
+    const toca = (x, vacio) => { const l = equiposEntreno(x); return l.length ? l.some((q) => p.equipos.includes(q)) : vacio; };
+    const antes = o.id ? DB.get(col, o.id) : null;
+    const las = (fn) => fn(o) && (!antes || fn(antes)); // vale para lo que había y para lo que queda
+    if (col === 'equipos') return p.equipos.includes(o.id);
+    if (col === 'entrenos' || col === 'eventos') return las((x) => toca(x, false));
+    if (col === 'deportistas' || col === 'tripulaciones') return las((x) => toca(x, true));
+    if (col === 'resultados' || col === 'asistencia') return las((x) => { const d = DB.get('deportistas', x.deportistaId); return !d || toca(d, true); });
+    return true;
+  }
+  // Los equipos que maneja (todos, si no está limitado)
+  const equiposMios = () => { const p = DB.misPermisos(); return p && p.equipos ? equipos().filter((q) => p.equipos.includes(q.id)) : equipos(); };
+  const puedeConfig = () => { const p = DB.misPermisos(); return !p || p.config; };
   // Id del resultado de un entreno. Si ese id ya lo tiene otro trabajo (se anotó acá y después se pasó
   // a otro entreno o a sesión libre), no se usa: lo pisaría
   function idResultado(entrenoId, depId) {
@@ -519,7 +540,7 @@ const Logic = (() => {
   function colorEquipo(id) { const e = equipo(id); return e ? e.color : '#9aa4b2'; }
   function nombreDep(id) { const d = DB.get('deportistas', id); return d ? d.nombre : '—'; }
 
-  return { desacumular, intervalos, idResultado, esJefe, ponerJefe, esAdmin, soyAdmin, manejaRoles,
+  return { desacumular, intervalos, idResultado, esJefe, ponerJefe, esAdmin, soyAdmin, manejaRoles, puede, equiposMios, puedeConfig,
     TIPOS, porKm, ritmoTipo, etqRitmo, etqLista, nombreRitmo, conFoto, ANOTA, MODALIDADES, CLASES, PLAZAS, NOMBRE_CLASE, VIENTOS, AGUAS, boteDe, claseDe, companerosDe, boteTxt, ultimoBote, anotadoPorTripulacion, conTimonel, esShell, METRICAS,
     armarResultado, recalcularTodos, conCategoriaManual, equipo, equipos, equiposDe, enEquipo, nombresEquipos, conEquipos, equiposEntreno, entrenoDeEquipo, eqDeEntreno, deportistasDe, entrenosDia, entrenosRango, resultadoDe, resultadosDep,
     eventosOrden, eventosDe, topEntreno, anotaronEntreno, activo, activos, antiguos, MOTIVOS_AUS, idAusencia, ausenciaDe, txtAusencia, PLAZO_ANOTAR, pideDatos, estadoAsistencia, firma, quienAnoto, RANK_METRICAS, RANK_PERIODOS, tablaRanking, FUNCIONES, funcion, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, nombreBote, mejores, metrosMes, colorEquipo, nombreDep, CATEGORIAS, categoriaDe, categoriaAuto, esPieza2000, infoCategoria, es2000, tiempo2000, ZONAS_DEF, ZONAS, normZona, zonasConfig, zonaPorRitmo, rangoTxt,
