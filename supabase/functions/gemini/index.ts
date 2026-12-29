@@ -26,13 +26,17 @@ const MAX_BYTES = 12 * 1024 * 1024; // 6 fotos reducidas entran de sobra
 // Lectura automática de la fila de fotos (sin celulares)
 // Mismas reglas que js/fotos.js: de a 3 imágenes por pedido, o las que haya
 // a los 15 minutos. Si falla, espera 1 hora y prueba de nuevo.
+// Supabase corta la función a los 150 segundos: si un modelo no llega a contestar, la
+// foto no se da por perdida; en la vuelta siguiente (1 minuto) sigue con el próximo modelo.
+// Cada lectura deja su registro ("fot_log_…", ver js/proceso-ia.js) para el administrador.
 // PROMPT, ESQUEMA y normalizar son copia de js/gemini.js: cambiar los dos.
 // ============================================================
 // deno-lint-ignore no-explicit-any
 type Obj = Record<string, any>;
 const MODELOS = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite'];
 const POR_PEDIDO = 3, ESPERA_GRUPO_MIN = 15, LEYENDO_VENCE_MIN = 5, REINTENTO_MIN = 60, MAX_ILEGIBLE = 2;
-const TOPE_PEDIDO_MS = 90_000, TOPE_TOTAL_MS = 125_000; // Supabase corta la función a los 150 segundos
+const TOPE_TOTAL_MS = 130_000, MINIMO_MS = 25_000; // Supabase corta la función a los 150 segundos
+const MAX_MALAS = 2, LOG_DIAS = 7, VERSION = 86;
 const ahora = () => new Date().toISOString();
 const enUnaHora = () => new Date(Date.now() + REINTENTO_MIN * 60e3).toISOString();
 
@@ -103,8 +107,11 @@ function normalizar(s: Obj) {
 
 // Falla que no es culpa de la foto (cuota, demanda, conexión): se reintenta cada hora, sin límite
 class Pasajera extends Error {}
+// Se acabó el tiempo de esta vuelta: la próxima sigue con el modelo número "modelo"
+class Sigue extends Error { constructor(public modelo: number) { super('La IA está tardando: sigue sola en un minuto con otro modelo.'); } }
+type Paso = (txt: string, x?: Obj) => void;
 
-async function pedirAGemini(clave: string, grupo: Obj[], uso: (f: (x: Obj) => void) => void) {
+async function pedirAGemini(clave: string, grupo: Obj[], uso: (f: (x: Obj) => void) => void, desde: number, paso: Paso) {
   const parts: Obj[] = [{ text: PROMPT + '\n\n' + PROMPT_LOTE }];
   grupo.forEach((f, i) => {
     const l = f.fotos.slice(0, POR_PEDIDO);
@@ -113,10 +120,11 @@ async function pedirAGemini(clave: string, grupo: Obj[], uso: (f: (x: Obj) => vo
   });
   const fin = Date.now() + TOPE_TOTAL_MS;
   const fallas: string[] = [];
-  let sinCuota = true;
-  for (const modelo of MODELOS) {
-    const queda = Math.min(TOPE_PEDIDO_MS, fin - Date.now());
-    if (queda < 10_000) break;
+  let sinCuota = true, malas = 0;
+  for (let i = desde; i < MODELOS.length; i++) {
+    const modelo = MODELOS[i], nom = modelo.replace(/^gemini-/, ''), queda = fin - Date.now(), t0 = Date.now();
+    if (queda < MINIMO_MS) throw new Sigue(i);
+    paso(`Gemini está leyendo (${nom})…`);
     const generationConfig: Obj = { responseMimeType: 'application/json', responseSchema: ESQUEMA_LOTE };
     if (/gemini-3/.test(modelo)) generationConfig.thinkingConfig = { thinkingLevel: 'low' };
     let res: Response, j: Obj;
@@ -127,18 +135,29 @@ async function pedirAGemini(clave: string, grupo: Obj[], uso: (f: (x: Obj) => vo
         body: JSON.stringify({ contents: [{ parts }], generationConfig }),
       });
       j = await res.json();
-    } catch { sinCuota = false; fallas.push(`${modelo}: no respondió`); continue; }
+    } catch (e) {
+      const lento = (e as Error).name === 'TimeoutError';
+      paso(`${nom}: ${lento ? 'no llegó a contestar en esta vuelta' : 'se cortó la conexión'}`, { ms: Date.now() - t0, mal: true });
+      sinCuota = false; fallas.push(`${modelo}: no respondió`);
+      continue;
+    }
     if (res.ok) {
       const real = String(j.modelVersion || modelo).replace(/^models\//, '');
       uso((u) => { u.alias[modelo] = real; const c = u.usos.club ||= {}; c[real] = (c[real] || 0) + 1; if (u.agotados.club) delete u.agotados.club[real]; });
       const t = (j.candidates?.[0]?.content?.parts || []).map((p: Obj) => p.text || '').join('');
-      let obj: Obj;
-      try { obj = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); } catch { throw new Error('la IA no devolvió datos legibles.'); }
+      let obj: Obj | null = null;
+      try { obj = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); } catch { /* no se entiende */ }
+      paso(`${nom}: ${obj ? 'contestó' : 'contestó algo que no se entiende'}`, { ms: Date.now() - t0, mal: !obj, modelo: real, tokens: j.usageMetadata?.totalTokenCount, respuesta: t });
+      if (!obj) { // puede ser cosa del modelo: se prueba con otro antes de culpar a la foto
+        if (++malas < MAX_MALAS && i < MODELOS.length - 1) { sinCuota = false; fallas.push(`${modelo}: no se entiende`); continue; }
+        throw new Error('la IA no devolvió datos legibles.');
+      }
       const out: Obj = {};
       for (const x of Array.isArray(obj.fotos) ? obj.fotos : []) out[String(x.codigo || '').trim().toUpperCase()] = (x.sesiones || []).map(normalizar).filter((s: Obj) => s.series.length);
       return out;
     }
     fallas.push(`${modelo}: ${res.status}`);
+    paso(`${nom}: error ${res.status}${res.status === 429 ? ' (límite de la cuota)' : res.status >= 500 ? ' (mucha demanda)' : ''}${j.error?.message ? `: ${String(j.error.message).split('\n')[0]}` : ''}`, { ms: Date.now() - t0, mal: true });
     if (res.status === 429) {
       const v = (j.error?.details || []).flatMap((d: Obj) => d.violations || []).find((x: Obj) => /PerDay/i.test(x.quotaId || '') && /request/i.test(`${x.quotaId} ${x.quotaMetric}`));
       if (v) uso((u) => {
@@ -185,7 +204,7 @@ async function leerFila(clave: string) {
     const uso = (f: (x: Obj) => void) => { f(u); guardarUso = true; };
     const anotarUso = async () => {
       if (!guardarUso) return;
-      u.visto = u.actualizado = ahora(); guardarUso = false;
+      u.visto = u.actualizado = ahora(); u.version = VERSION; guardarUso = false;
       const { error: e } = await tabla().upsert({ ...donde(club, idUso), data: u, updated_at: ahora() });
       if (e) console.error('uso', e);
     };
@@ -204,29 +223,57 @@ async function leerFila(clave: string) {
     for (const f of orden) { const k = Math.min(f.fotos.length, POR_PEDIDO); if (n + k > POR_PEDIDO) break; elegidas.push(f); n += k; }
     if (!elegidas.length) return;
     const lleno = n >= POR_PEDIDO || elegidas.length < listas.length;
-    if (!lleno && Date.now() - Date.parse(elegidas[0].creado || 0) < ESPERA_GRUPO_MIN * 60e3) return;
+    if (!lleno && !elegidas[0].modeloIA && Date.now() - Date.parse(elegidas[0].creado || 0) < ESPERA_GRUPO_MIN * 60e3) return;
 
     const grupo: Obj[] = [];
     for (const f of elegidas) {
-      const t = await cambiar(club, f.id, (x) => (ocupada(x) || x.lectura || !x.cola || enEspera(x) ? null : { ...x, leyendo: ahora(), esperaIA: enUnaHora() })); // si se corta a mitad de camino, también espera 1 hora
+      const t = await cambiar(club, f.id, (x) => (ocupada(x) || x.lectura || !x.cola || enEspera(x) ? null : { ...x, leyendo: ahora(), leyendoDesde: ahora(), esperaIA: enUnaHora() })); // si se corta a mitad de camino, también espera 1 hora
       if (t) grupo.push(t); else if (!grupo.length) return; // la primera la tomó otro: el grupo es de ese
     }
-    const soltar = (f: Obj, parche: Obj) => cambiar(club, f.id, (x) => (x.leyendo === f.leyendo ? { ...x, leyendo: null, ...parche } : null));
+    const soltar = (f: Obj, parche: Obj) => cambiar(club, f.id, (x) => (x.leyendo === f.leyendo ? { ...x, leyendo: null, leyendoDesde: null, modeloIA: 0, ...parche } : null));
     // Si la foto no se pudo leer 2 veces, deja la fila y espera al entrenador todo lo que haga falta
     const fallo = (f: Obj, motivo: string, pasajera = false) => {
       const intentosIA = (f.intentosIA || 0) + (pasajera ? 0 : 1), sigue = intentosIA < MAX_ILEGIBLE;
       return soltar(f, { intentosIA, cola: sigue, esperaIA: sigue ? enUnaHora() : null, motivo });
     };
+    // Registro de esta lectura. Si no se puede guardar, la foto se lee igual
+    const idLog = `fot_log_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+    const log: Obj = { v: 1, origen: 'servidor', quien: 'Supabase', inicio: ahora(), visto: ahora(), fin: null, estado: 'leyendo', pasos: [],
+      items: grupo.map((f) => ({ id: f.id, dep: f.deportistaId, titulo: f.titulo || '', n: f.fotos.length, res: '' })) };
+    let subida: Promise<unknown> = Promise.resolve();
+    const subirLog = () => {
+      const data = structuredClone(log);
+      subida = subida.then(() => tabla().upsert({ ...donde(club, idLog), data, updated_at: ahora() })).catch((e) => console.error('registro', e));
+    };
+    const paso: Paso = (txt, x = {}) => {
+      if (x.modelo) log.modelo = x.modelo;
+      if (x.tokens) log.tokens = (log.tokens || 0) + x.tokens;
+      if (x.respuesta) log.respuesta = String(x.respuesta).slice(0, 4000);
+      log.pasos.push({ t: ahora(), txt: txt.slice(0, 400), ...(x.ms != null ? { ms: x.ms } : {}), ...(x.mal ? { mal: true } : {}) });
+      log.visto = ahora(); subirLog();
+    };
+    const cerrar = (estado: string, txt: string) => { paso(txt, { mal: estado === 'error' }); log.estado = estado; log.fin = ahora(); subirLog(); };
+    const plural = grupo.length === 1 ? '1 trabajo' : `${grupo.length} trabajos`;
+    const desde = Math.max(...grupo.map((f) => Number(f.modeloIA) || 0));
+    paso(`${desde ? 'Sigue' : 'Empieza'} la lectura: ${plural}, ${grupo.reduce((k, f) => k + f.fotos.length, 0)} foto(s)`);
     try {
-      const r = await pedirAGemini(clave, grupo, uso);
-      await Promise.all(grupo.map((f, i) => {
-        const s = (r[`F${i + 1}`] || [])[0];
-        return s ? soltar(f, { cola: false, esperaIA: null, motivo: '', lectura: { ...s, cuando: ahora() } }) : fallo(f, 'La IA no encontró los datos en la foto.');
-      }));
+      const r = await pedirAGemini(clave, grupo, uso, desde, paso);
+      const bien = (await Promise.all(grupo.map(async (f, i) => {
+        const l = r[`F${i + 1}`] || [], s = l[0];
+        log.items[i].res = s ? `${s.series.length} serie${s.series.length === 1 ? '' : 's'}${s.descripcion ? ` · ${s.descripcion}` : ''}${l.length > 1 ? ` (había ${l.length} trabajos en la foto: se tomó el primero)` : ''}` : 'no encontró datos';
+        await (s ? soltar(f, { cola: false, esperaIA: null, motivo: '', lectura: { ...s, cuando: ahora() } }) : fallo(f, 'La IA no encontró los datos en la foto.'));
+        return !!s;
+      }))).filter(Boolean).length;
+      cerrar(bien === grupo.length ? 'ok' : bien ? 'parcial' : 'error', `Terminó: ${bien} de ${grupo.length} ${grupo.length === 1 ? 'trabajo leído' : 'trabajos leídos'}`);
     } catch (e) {
       console.error('fila', e);
-      await Promise.all(grupo.map((f) => fallo(f, (e as Error).message, e instanceof Pasajera)));
+      const m = (e as Error).message;
+      if (e instanceof Sigue) await Promise.all(grupo.map((f) => soltar(f, { esperaIA: null, motivo: m, modeloIA: (e as Sigue).modelo })));
+      else await Promise.all(grupo.map((f) => fallo(f, m, e instanceof Pasajera)));
+      cerrar(e instanceof Sigue ? 'sigue' : 'error', e instanceof Sigue ? m : `No se pudo: ${m}`);
     }
+    await subida;
+    await tabla().delete().eq('club_id', club).eq('coleccion', 'resultados').like('id', 'fot_log_%').lt('updated_at', new Date(Date.now() - LOG_DIAS * 864e5).toISOString());
     await anotarUso();
   }));
 }

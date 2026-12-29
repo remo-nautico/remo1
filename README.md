@@ -33,7 +33,7 @@ Permisos: el entrenador puede editar todo su club; el deportista solo puede escr
 
 ## Administrador
 
-El usuario `admin` (`ADMIN` en `js/config.js`) maneja los roles, los permisos de cada entrenador y las suspensiones, y ve el historial de cambios, la papelera, los avisos, las cuotas, el resumen del mes y la copia de seguridad en **Administración**.
+El usuario `admin` (`ADMIN` en `js/config.js`) maneja los roles, los permisos de cada entrenador y las suspensiones, y ve el historial de cambios, la papelera, los avisos, las cuotas, el resumen del mes, todo lo que hace la IA y la copia de seguridad en **Administración**.
 
 - El historial, la última conexión, los permisos y las cuotas necesitan el SQL de administración en Supabase. Sin él, el resto de la app funciona igual.
 - Para **crear cuentas y cambiar contraseñas** hace falta la función `cuentas`: Supabase → **Edge Functions** → **Deploy a new function** → **Via Editor**, nombre `cuentas`, pegá `supabase/functions/cuentas/index.ts` y tocá **Deploy**. En los ajustes de la función, desactivá **Verify JWT** (la función ya comprueba que sea el administrador). No necesita ningún secreto.
@@ -57,13 +57,17 @@ La clave de Gemini **no** está en la app ni en la base: la guarda Supabase como
 
 **Si la lectura falla:** la foto espera 1 hora y se prueba de nuevo sola. Por falta de cuota, demanda o conexión se reintenta cada hora sin límite. Si la IA no entiende la foto 2 veces, deja de intentar y queda en **Fotos para revisar** hasta que la vea el entrenador, sin vencimiento.
 
+**Sin límite de tiempo:** la app espera a la IA lo que tarde. Supabase corta cada llamada a los 150 segundos: si un modelo no llegó a contestar, la lectura automática sigue sola en la vuelta siguiente (1 minuto) con el próximo modelo.
+
+**Ver lo que hace la IA:** en **Administración → IA** el usuario `admin` ve en vivo la fila, el uso del día y cada lectura paso a paso (fotos, modelo, cuánto tardó, errores y lo que contestó). Se guarda 7 días, como filas `fot_log_…` de `registros`; no hace falta correr SQL, pero sí volver a instalar la función `gemini` para que aparezcan las lecturas automáticas.
+
 **Solución temporal sin Supabase:** si la función `gemini` todavía no está instalada, la app ofrece pegar una clave de Gemini que queda guardada **solo en ese dispositivo** (no se sube a la base). El deportista la carga la primera vez que saca una foto (y la puede cambiar o borrar en Perfil); el entrenador, en Club → Inteligencia artificial → *Usar clave temporal*. Cuando la función esté instalada, la app vuelve a usarla sola.
 
 **Fila de la IA (de a 3):** la foto del deportista no se manda sola: espera en la fila hasta juntar 3 imágenes y van juntas a Gemini en un solo pedido (rinde más el límite gratis). Si en 15 minutos no se juntaron 3, se manda igual con las que haya. Antes de mandarla se marca en Supabase que ya se está leyendo, así dos celulares nunca mandan la misma foto (si el que la leía se cierra, se libera a los 5 minutos). Si la lectura automática no está activada, la fila la procesa cualquier celular con la app abierta (el del entrenador, todas; el de un deportista, solo las suyas). En **Fotos para revisar** el entrenador ve en vivo en qué paso está cada foto, cuánto lleva la lectura y cuánto falta para que salga el próximo pedido. Cuando la IA la lee, el deportista la revisa y la envía desde Anotar (o el entrenador desde Fotos para revisar).
 
 **Si la IA no puede:** la foto queda guardada para el entrenador. En **Fotos para revisar**, el botón **Pasar todas a una IA** arma un solo PDF con todas las fotos pendientes (cada página con un código F1, F2…) y unas instrucciones para pegar en Gemini, ChatGPT o Claude. Se pega la respuesta (un JSON con los datos de cada código) y el entrenador revisa y guarda cada trabajo, uno tras otro.
 
-**Si la foto no se puede leer:** cuando la IA falla o tarda más de 3 minutos, la foto se guarda en Supabase (si no hay señal, se sube sola cuando vuelve). El deportista la puede reintentar desde *Anotar*, y el entrenador la ve en **Fotos para revisar**: la lee con IA o carga los datos a mano, y la foto sale de la lista. Se guarda como un resultado del propio deportista con id `fot_…`, así que funciona con los permisos actuales sin cambiar la base.
+**Si la foto no se puede leer:** cuando la IA falla, la foto se guarda en Supabase (si no hay señal, se sube sola cuando vuelve). El deportista la puede reintentar desde *Anotar*, y el entrenador la ve en **Fotos para revisar**: la lee con IA o carga los datos a mano, y la foto sale de la lista. Se guarda como un resultado del propio deportista con id `fot_…`, así que funciona con los permisos actuales sin cambiar la base.
 
 **Cuánto queda de la IA:** en **Club → Inteligencia artificial** y en **Fotos para revisar** hay un contador con los pedidos que quedan hoy (cada uno lleva hasta 3 fotos), cuántos se usaron por modelo y cuánto falta para que se renueve (medianoche de California). Suma lo que usan todos los celulares del club; no ve lo que se use con la misma clave fuera de la app. Google no informa el límite: hasta conocerlo se muestra como *estimado* (`GEMINI_TOPE_ESTIMADO` en `js/config.js`), y cuando un modelo llega al tope la app guarda el número real. Solo cuenta desde esta versión de la app. El dato oficial está en <https://aistudio.google.com/usage>.
 

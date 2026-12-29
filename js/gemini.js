@@ -79,34 +79,34 @@ Reglas:
 
   function sinFuncion() { const e = new Error(SIN_FUNCION); e.sinFuncion = true; return e; }
 
-  async function llamarDirecto(payload, signal) {
+  async function llamarDirecto(payload) {
     if (payload.ping) return new Response(JSON.stringify({ ok: true, configurada: true, temporal: true }), { headers: { 'Content-Type': 'application/json' } });
     const clave = claveLocal();
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(payload.modelo)}:generateContent`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': clave },
-      body: JSON.stringify(payload.cuerpo), signal,
+      body: JSON.stringify(payload.cuerpo),
     });
     res.claveUso = UsoIA.huella(clave); // a qué clave se le cuenta el pedido (ver js/uso-ia.js)
     return res;
   }
 
-  async function llamar(payload, signal) {
-    if (directo && claveLocal()) return llamarDirecto(payload, signal);
+  async function llamar(payload) {
+    if (directo && claveLocal()) return llamarDirecto(payload);
     const token = await DB.token();
     if (!token) {
-      if (claveLocal()) return llamarDirecto(payload, signal);
+      if (claveLocal()) return llamarDirecto(payload);
       const e = new Error('Tu sesión venció: volvé a entrar.'); e.sesion = true; throw e;
     }
     const pedir = (t) => fetch(URL_FUNCION, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t}`, apikey: CFG.SUPABASE_KEY },
-      body: JSON.stringify(payload), signal,
+      body: JSON.stringify(payload),
     });
     let res = await pedir(token);
     // La función no aceptó la sesión: se renueva y se prueba una vez más
     if (res.status === 401) { const nuevo = await DB.renovarToken(); if (nuevo) res = await pedir(nuevo); }
-    if (res.status === 404 && claveLocal()) { directo = true; return llamarDirecto(payload, signal); }
+    if (res.status === 404 && claveLocal()) { directo = true; return llamarDirecto(payload); }
     return res;
   }
 
@@ -180,12 +180,12 @@ Reglas:
   }
 
   // Más de 3 fotos: se mandan en grupos de 3 y se juntan las sesiones
-  async function analizar(files, onEstado = () => {}, signal) {
+  async function analizar(files, onEstado = () => {}) {
     files = [...files].slice(0, MAX_FOTOS);
-    if (files.length <= POR_PEDIDO) return analizarGrupo(files, onEstado, null, signal);
+    if (files.length <= POR_PEDIDO) return analizarGrupo(files, onEstado, null);
     const sesiones = [], fotos = [];
     for (let i = 0; i < files.length; i += POR_PEDIDO) {
-      const r = await analizarGrupo(files.slice(i, i + POR_PEDIDO), (t) => onEstado(`${t} (fotos ${i + 1}–${Math.min(i + POR_PEDIDO, files.length)})`), null, signal);
+      const r = await analizarGrupo(files.slice(i, i + POR_PEDIDO), (t, d) => onEstado(`${t} (fotos ${i + 1}–${Math.min(i + POR_PEDIDO, files.length)})`, d), null);
       sesiones.push(...r.sesiones); fotos.push(...r.fotos);
     }
     // Las fotos del mismo trabajo: si todas son ergo o agua, se unen en una sesión
@@ -195,11 +195,11 @@ Reglas:
   }
   // Lote: fotos de varios trabajos (de a 3 imágenes) en UN solo pedido, cada trabajo con su código.
   // items: [{ codigo: 'F1', files: [File] }] → { F1: [sesiones], F2: [...] }
-  async function analizarLote(items, onEstado = () => {}, signal) {
+  async function analizarLote(items, onEstado = () => {}) {
     const files = items.flatMap((it) => it.files);
     const etiquetas = []; let k = 0;
     items.forEach((it) => { etiquetas[k] = `Trabajo ${it.codigo} (${it.files.length === 1 ? '1 foto' : it.files.length + ' fotos'}):`; k += it.files.length; });
-    const r = await analizarGrupo(files, onEstado, { etiquetas, codigos: items.map((it) => it.codigo) }, signal);
+    const r = await analizarGrupo(files, onEstado, { etiquetas, codigos: items.map((it) => it.codigo) });
     return r.lote;
   }
   const PROMPT_LOTE = `Las fotos son de VARIOS deportistas distintos. Antes de las fotos de cada trabajo va su código (F1, F2…).
@@ -207,8 +207,12 @@ Respondé un elemento en "fotos" por cada código, con sus "sesiones" (mismas re
 Si no podés leer un trabajo, poné "sesiones": [] para ese código.`;
   const ESQUEMA_LOTE = { type: 'OBJECT', properties: { fotos: { type: 'ARRAY', items: { type: 'OBJECT', properties: { codigo: { type: 'STRING' }, sesiones: ESQUEMA.properties.sesiones } } } }, required: ['fotos'] };
 
-  // signal: si se corta la espera, no se hacen más pedidos (gastarían cuota sin que nadie use la respuesta)
-  async function analizarGrupo(files, onEstado, lote = null, signal) {
+  // onEstado(texto, detalle): sin detalle es lo que está haciendo; con detalle { ms, mal, modelo, tokens, respuesta }
+  // es un paso ya terminado, para el registro del administrador (js/proceso-ia.js).
+  // No hay límite de tiempo: se espera lo que tarde.
+  const MAX_MALAS = 2; // respuestas que no se entienden antes de darse por vencido (cada una gasta un pedido)
+  function leerJSON(t) { try { return JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); } catch (e) { return null; } }
+  async function analizarGrupo(files, onEstado, lote = null) {
     if (sinCuotaHasta() > Date.now()) { const e = new Error('se terminó la cuota gratis de la IA por ahora.'); e.sinCuota = true; throw e; }
     onEstado('Preparando fotos…');
     const fotos = await Promise.all(files.map(fotoABase64));
@@ -224,29 +228,38 @@ Si no podés leer un trabajo, poné "sesiones": [] para ese código.`;
       });
     };
 
-    let data = null, n429 = 0, nOtros = 0;
+    let data = null, n429 = 0, nOtros = 0, malas = 0, leido = null;
     let ultimo = 'Gemini no respondió.';
     const registro = [];
     modelos:
     for (let m = 0; m < MODELOS.length; m++) {
       const modelo = MODELOS[m];
       for (let intento = 1; intento <= REINTENTOS; intento++) {
-        if (signal && signal.aborted) throw new Error('se cortó la espera.');
         const nom = modelo.replace(/^gemini-/, '');
         onEstado(m === 0 && intento === 1 ? `Gemini está leyendo la pantalla (${nom})…` : intento > 1 ? `Reintentando con ${nom} (intento ${intento} de ${REINTENTOS})…` : `Probando con otro modelo (${nom})…`);
+        const t0 = Date.now(), fin = (txt, x = {}) => onEstado(`${nom}: ${txt}`, { ms: Date.now() - t0, mal: true, ...x });
         let res;
         try {
-          res = await llamar({ modelo, cuerpo: cuerpo(modelo) }, signal);
+          res = await llamar({ modelo, cuerpo: cuerpo(modelo) });
         } catch (e) {
           if (e.sesion) throw e;
-          ultimo = 'no hay conexión con Gemini.';
+          ultimo = 'no hay conexión con Gemini.'; nOtros++; fin('sin conexión');
           if (intento < REINTENTOS) { await esperar(ESPERA_MS * 2 ** (intento - 1)); continue; }
           continue modelos;
         }
-        if (res.ok) { data = await res.json(); UsoIA.contar(res.claveUso, modelo, data.modelVersion); break modelos; }
+        if (res.ok) {
+          try { data = await res.json(); } catch (e) { ultimo = 'se cortó la conexión con Gemini.'; nOtros++; fin('se cortó la respuesta'); continue modelos; }
+          UsoIA.contar(res.claveUso, modelo, data.modelVersion);
+          const texto = (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
+          leido = leerJSON(texto);
+          fin(leido ? 'contestó' : 'contestó algo que no se entiende', { mal: !leido, modelo: data.modelVersion || modelo, tokens: data.usageMetadata?.totalTokenCount, respuesta: texto });
+          if (!leido && ++malas < MAX_MALAS && m < MODELOS.length - 1) continue modelos; // puede ser cosa del modelo: se prueba con otro
+          break modelos;
+        }
         if (res.status === 404 && !directo) throw sinFuncion();
         let detalle = '', propio = false, info = null;
         try { const j = await res.json(); detalle = j.error?.message || ''; propio = !!j.remo; info = j.error; } catch (e) { /* nada */ }
+        fin(`error ${res.status}${res.status === 429 ? ' (límite de la cuota)' : [500, 503].includes(res.status) ? ' (mucha demanda)' : [504, 546].includes(res.status) ? ' (Supabase cortó la espera)' : ''}${detalle ? `: ${detalle.split('\n')[0]}` : ''}`);
         // Errores de la función (sesión, permisos, falta la clave): no tiene sentido reintentar
         if (propio && res.status !== 502) throw new Error(detalle);
         registro.push(`${modelo}: ${res.status}`);
@@ -254,7 +267,8 @@ Si no podés leer un trabajo, poné "sesiones": [] para ese código.`;
         if (res.status === 403) throw new Error('la clave de Gemini no tiene permiso (revisá las restricciones de la clave).');
         if (res.status === 429) { UsoIA.limite(res.claveUso, modelo, info); n429++; ultimo = 'se terminó la cuota gratis de la IA por ahora.'; continue modelos; }
         nOtros++;
-        if ([500, 503, 504].includes(res.status)) {
+        if ([504, 546].includes(res.status)) { ultimo = 'la IA no llegó a contestar, se prueba más tarde.'; continue modelos; } // lento: insistir con el mismo no ayuda
+        if ([500, 503].includes(res.status)) {
           ultimo = 'los servidores de la IA están con mucha demanda, probá en un rato.';
           if (intento < REINTENTOS) { await esperar(ESPERA_MS * 2 ** (intento - 1) + Math.random() * 500); continue; }
           continue modelos;
@@ -267,12 +281,8 @@ Si no podés leer un trabajo, poné "sesiones": [] para ese código.`;
     if (!data && n429 && !nOtros) marcarSinCuota(true);
     if (data) marcarSinCuota(false);
     if (!data) { const e = new Error(ultimo + (registro.length ? ` [${[...new Set(registro)].join(' · ')}]` : '')); e.sinCuota = n429 > 0 && !nOtros; throw e; }
-    const texto = (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
-    const i0 = texto.indexOf('{'), i1 = texto.lastIndexOf('}');
-    const ilegible = (m) => Object.assign(new Error(m), { ilegible: true }); // contestó, pero no sirve: puede ser la foto
-    if (i0 === -1 || i1 <= i0) throw ilegible('la IA no devolvió datos legibles, probá con otra foto.');
-    let obj;
-    try { obj = JSON.parse(texto.slice(i0, i1 + 1)); } catch (e) { throw ilegible('la IA no devolvió datos completos.'); }
+    if (!leido) throw Object.assign(new Error('la IA no devolvió datos legibles, probá con otra foto.'), { ilegible: true }); // contestó, pero no sirve: puede ser la foto
+    const obj = leido;
     if (lote) {
       const porCod = {};
       (Array.isArray(obj.fotos) ? obj.fotos : []).forEach((x) => {
