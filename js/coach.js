@@ -133,7 +133,7 @@ const Coach = (() => {
   let troteMigrado = false;
   function migrarTrote() {
     if (troteMigrado) return; troteMigrado = true;
-    DB.where('resultados', (r) => r.tipo === 'carrera' && r.metros && r.tiempo).forEach((r) => {
+    DB.where('resultados', (r) => r.tipo === 'carrera' && r.metros && r.tiempo && Logic.puede('put', 'resultados', r)).forEach((r) => {
       const n = Logic.armarResultado(r);
       if (n.parcial && Math.abs((r.parcial || 0) - n.parcial) > 0.5) DB.put('resultados', n);
     });
@@ -228,6 +228,7 @@ const Coach = (() => {
       <div class="page-head">
         <div><div class="eyebrow">${esc(DB.club.nombre)}</div><h1>Panel general</h1></div>
       </div>
+      ${Metas.avisosCoachHTML()}
       ${Fotos.avisoCoachHTML()}
       <div class="row gap wrap mb">
         <div class="week-nav">
@@ -300,7 +301,7 @@ const Coach = (() => {
   }
 
   async function copiarSemana(semana, ok) {
-    const ents = Logic.entrenosRango(semana[0], semana[6]);
+    const ents = Logic.entrenosRango(semana[0], semana[6]).filter((e) => Logic.puede('put', 'entrenos', e));
     if (!ents.length) { U.toast('No hay entrenos esta semana para copiar.'); return; }
     const sig = U.semanaDe(U.addDias(semana[0], 7));
     const ya = Logic.entrenosRango(sig[0], sig[6]).length;
@@ -363,7 +364,7 @@ const Coach = (() => {
     const pls = DB.all('plantillas').sort((a, b) => a.nombre.localeCompare(b.nombre));
     const pl = opts.plantillaId ? DB.get('plantillas', opts.plantillaId) : null;
     const base = e || opts.base || (pl ? { ...pl, titulo: pl.nombre, plantillaId: pl.id } : { tipo: 'ergo', bloques: [{ reps: 1, tipo: 'dist', valor: 2000, descanso: 0 }], anota: ['m', 't', '/500', 'spm', 'ppm'] });
-    const eqs = Logic.equipos();
+    const eqs = Logic.equiposMios(), todosLosEq = Logic.equipos().length;
     const eqSel = e ? Logic.equiposEntreno(e) : opts.equipos || (opts.equipoId ? [opts.equipoId] : []);
     const todosSel = !eqSel.length || eqSel.length === eqs.length;
     const html = `<form>
@@ -422,7 +423,9 @@ const Coach = (() => {
           // Las tripulaciones se arman después; si deja de ser de agua se quitan
           const conBotes = () => (f.tipo === 'agua' ? { ...datos } : { ...datos, botes: [], barcos: [] });
           // Todos (o ninguno) = todo el club
-          const cats = (f.equipos || []).length === eqs.length ? [] : (f.equipos || []);
+          const ajenos = eqSel.filter((id) => !eqs.some((q) => q.id === id)); // equipos que este entrenador no maneja: se conservan
+          const marcados = [...(f.equipos || []), ...ajenos];
+          const cats = marcados.length === todosLosEq ? [] : marcados;
           const cat = { equipos: cats, equipoId: cats[0] || '' };
           if (e) {
             DB.put('entrenos', { ...e, ...conBotes(), ...cat });
@@ -625,7 +628,7 @@ const Coach = (() => {
           if (a === 'borrar') {
             if (!(await U.confirmar('¿Borrar este entreno? Los resultados ya anotados se conservan como sesiones libres.', { ok: 'Borrar', peligro: true }))) return;
             DB.del('entrenos', id);
-            DB.where('resultados', (x) => x.entrenoId === id).forEach((x) => DB.put('resultados', { ...x, entrenoId: null }));
+            DB.where('resultados', (x) => x.entrenoId === id && Logic.puede('put', 'resultados', x)).forEach((x) => DB.put('resultados', { ...x, entrenoId: null }));
             close(); U.toast('Entreno borrado'); if (refrescar) refrescar();
           }
         });

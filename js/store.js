@@ -176,7 +176,6 @@ const DB = (() => {
     if (vencida) return Promise.reject(new Error(VENCIDA));
     if (sincronizando) return sincronizando;
     sincronizando = (async () => {
-      await subirCola();
       const c = cliente();
       const { data: mem, error: e1 } = await c.from('miembros').select('*').eq('user_id', session.userId).maybeSingle();
       if (vencida) throw new Error(VENCIDA);
@@ -185,6 +184,13 @@ const DB = (() => {
       const antes = { rol: session.rol, clubId: session.clubId };
       session.clubId = mem.club_id; session.rol = mem.rol; session.nombre = mem.nombre; session.rolPedido = mem.rol_pedido || null;
       if (mem.rol === 'pendiente') { club = { id: mem.club_id, nombre: '' }; cache = vacio(); await IDB.del(claveSnap()); avisar(antes, 1); return; }
+      // Suspendido por el administrador: no ve nada hasta esa fecha. Lo que tenía sin subir espera en la cola
+      if (mem.suspendido_hasta && mem.suspendido_hasta >= U.hoy()) {
+        session.rol = 'suspendido'; session.suspendidoHasta = mem.suspendido_hasta;
+        club = conNombre({ id: mem.club_id, nombre: '' }); cache = vacio(); miembrosCache = []; marca = null;
+        clearTimeout(tGuardar); await IDB.del(claveSnap()); avisar(antes, 1); return;
+      }
+      await subirCola();
       if (antes.clubId && antes.clubId !== mem.club_id) completo = true;
 
       const [{ data: cl, error: e2 }, { data: miembros, error: e3 }] = await Promise.all([
@@ -233,8 +239,16 @@ const DB = (() => {
       }
       guardarSnap();
       avisar(antes, cambios);
+      marcarAcceso();
     })().finally(() => { sincronizando = null; });
     return sincronizando;
+  }
+  // Última conexión, para el administrador. Como mucho una vez cada media hora
+  let ultimoAcceso = 0;
+  function marcarAcceso() {
+    if (Date.now() - ultimoAcceso < 30 * 60e3) return;
+    ultimoAcceso = Date.now();
+    cliente().rpc('marcar_acceso').then(() => {}, () => {}); // sin el SQL de administración no existe: no importa
   }
   function avisar(antes, cambios) {
     emitir();
@@ -291,6 +305,7 @@ const DB = (() => {
     if (/relation .* does not exist|Could not find the table|schema cache/i.test(msg)) {
       return new Error('La base de datos todavía no está preparada: ejecutá supabase/schema.sql en Supabase (ver README).');
     }
+    if (/row-level security/i.test(msg)) return new Error(SIN_PERMISO);
     if (/Invalid login credentials/i.test(msg)) return new Error('Usuario o contraseña incorrectos.');
     if (/User already registered/i.test(msg)) return new Error('Ese usuario ya existe. Probá entrar.');
     if (/Password should be at least/i.test(msg)) return new Error('La contraseña debe tener al menos 6 caracteres.');
@@ -461,8 +476,27 @@ const DB = (() => {
   function get(col, id) { return cache[col] ? cache[col].get(id) || null : null; }
   function where(col, fn) { return all(col).filter(fn); }
 
+  /* Permisos que el administrador le dio a este entrenador (columna miembros.permisos):
+     { equipos: [ids] | null, borrar, config }. null = puede todo (admin, atletas o club sin administrador).
+     Las reglas están en Logic.puede y las hace cumplir la base. */
+  function misPermisos() {
+    if (!session || session.rol !== 'entrenador' || Logic.manejaRoles()) return null;
+    const m = miembrosCache.find((x) => x.user_id === session.userId);
+    if (!m || !('permisos' in m)) return null; // la base todavía no tiene el SQL de administración
+    const p = m.permisos || {};
+    return { equipos: Array.isArray(p.equipos) ? p.equipos : null, borrar: p.borrar !== false, config: !!p.config };
+  }
+  // Corta antes de tocar nada: el formulario queda abierto con lo que se escribió
+  const SIN_PERMISO = 'No tenés permiso para hacer eso. Pedíselo al administrador del club.';
+  function exigir(op, col, obj) {
+    if (Logic.puede(op, col, obj)) return;
+    U.toast(SIN_PERMISO, 'error');
+    throw new Error(SIN_PERMISO);
+  }
+
   function put(col, obj) {
     if (!cache[col]) throw new Error('Colección desconocida: ' + col);
+    exigir('put', col, obj);
     const o = { ...obj };
     if (!o.id) o.id = U.uid(col.slice(0, 3) + '_');
     if (col === 'fotos' && !String(o.id).startsWith('fot_')) o.id = 'fot_' + o.id;
@@ -477,6 +511,7 @@ const DB = (() => {
   // Guarda muchos de una vez (en tandas de 500) y avisa el avance
   async function guardarLote(col, arr, alAvanzar) {
     if (!cache[col]) throw new Error('Colección desconocida: ' + col);
+    arr.forEach((o) => exigir('put', col, o));
     const ahora = new Date().toISOString();
     const os = arr.map((o) => ({ ...o, actualizado: ahora }));
     os.forEach((o) => cache[col].set(o.id, o));
@@ -493,6 +528,7 @@ const DB = (() => {
 
   function del(col, id) {
     if (!cache[col]) return;
+    exigir('del', col, get(col, id) || { id });
     cache[col].delete(id);
     borrarRemoto(col, id);
     emitir();
@@ -556,6 +592,31 @@ const DB = (() => {
     guardarSnap();
     emitir();
   }
+  // Permisos y suspensión (solo el administrador)
+  async function cambiarMiembro(userId, patch) {
+    const { data, error } = await cliente().from('miembros').update(patch).match({ club_id: session.clubId, user_id: userId }).select('user_id');
+    if (error) throw error;
+    if (!data || !data.length) throw new Error('La base no aceptó el cambio.');
+    aplicarMiembros(miembrosCache.map((x) => (x.user_id === userId ? { ...x, ...patch } : x)));
+    guardarSnap(); emitir();
+  }
+  // Llama a una función de Supabase con la sesión de esta persona
+  async function funcion(nombre, cuerpo) {
+    const pedir = (t) => fetch(`${(CFG.SUPABASE_URL || '').replace(/\/$/, '')}/functions/v1/${nombre}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t}`, apikey: CFG.SUPABASE_KEY }, body: JSON.stringify(cuerpo),
+    });
+    let res;
+    try {
+      const t = await token();
+      if (!t) throw new Error(VENCIDA);
+      res = await pedir(t);
+      if (res.status === 401) { const n = await renovarToken(); if (n) res = await pedir(n); }
+    } catch (e) { throw e.message === VENCIDA ? e : new Error(navigator.onLine ? `No se pudo usar la función "${nombre}". Fijate si está instalada en Supabase.` : 'Sin conexión: probá cuando tengas señal.'); }
+    const r = await res.json().catch(() => ({}));
+    if (res.status === 404 && !r.error) throw new Error(`Falta instalar la función "${nombre}" en Supabase (ver README → Administrador).`);
+    if (!res.ok) throw new Error(r.error || r.message || 'No se pudo completar.');
+    return r;
+  }
   async function rechazarSolicitud(userId) {
     const { error } = await cliente().from('miembros').delete().match({ club_id: session.clubId, user_id: userId });
     if (error) throw traducirError(error);
@@ -563,6 +624,7 @@ const DB = (() => {
     emitir();
   }
   async function quitarMiembro(userId) {
+    if (cache.deportistas.has(userId) && !Logic.puede('del', 'deportistas', get('deportistas', userId))) throw new Error(SIN_PERMISO);
     const { error } = await cliente().from('miembros').delete().match({ club_id: session.clubId, user_id: userId });
     if (error) throw traducirError(error);
     cache.entrenadores.delete(userId);
@@ -574,14 +636,16 @@ const DB = (() => {
   return {
     init, login, registrar, cambiarPass, logout, recargar,
     all, get, where, put, cambiar, parchar, putMuchos, guardarLote, del,
-    token, renovarToken, reentrar, aprobarSolicitud, rechazarSolicitud, quitarMiembro, cambiarRol,
+    token, renovarToken, reentrar, aprobarSolicitud, rechazarSolicitud, quitarMiembro, cambiarRol, cambiarMiembro, misPermisos, funcion, emailDe,
+    // Tablas de administración (ver js/admin.js)
+    tabla: (n) => cliente().from(n),
     supabaseDisponible,
     // Archivos en Supabase Storage (ver js/ejemplos.js)
     deposito: (nombre) => cliente().storage.from(nombre),
     depositoInfo: (nombre) => cliente().storage.getBucket(nombre),
     // Mail con el que entra cada miembro (los usuarios creados a mano tienen usuario@remo.local)
     email: (userId) => ((miembrosCache.find((m) => m.user_id === userId) || {}).email || ''),
-    miembros: () => miembrosCache.map((m) => ({ id: m.user_id, nombre: (cache.deportistas.get(m.user_id) || {}).nombre || m.nombre, email: m.email || '', rol: m.rol, rolPedido: m.rol_pedido })),
+    miembros: () => miembrosCache.map((m) => ({ id: m.user_id, nombre: (cache.deportistas.get(m.user_id) || {}).nombre || m.nombre, email: m.email || '', rol: m.rol, rolPedido: m.rol_pedido, permisos: m.permisos || null, suspendidoHasta: m.suspendido_hasta || null })),
     emailAdmin: () => emailDe(CFG.ADMIN || 'admin'),
     tieneCuenta: (userId) => miembrosCache.some((m) => m.user_id === userId),
     // Deportistas que se crearon su propia cuenta hace poco (no las cuentas usuario@remo.local que arma el entrenador)

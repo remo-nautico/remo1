@@ -31,6 +31,14 @@ Settings → Pages → *Deploy from a branch* → rama y carpeta `/ (root)`.
 
 Permisos: el entrenador puede editar todo su club; el deportista solo puede escribir sus resultados, su asistencia, su ficha y reportar incidencias.
 
+## Administrador
+
+El usuario `admin` (`ADMIN` en `js/config.js`) maneja los roles, los permisos de cada entrenador y las suspensiones, y ve el historial de cambios, la papelera, los avisos, las cuotas, el resumen del mes y la copia de seguridad en **Administración**.
+
+- El historial, la última conexión, los permisos y las cuotas necesitan el SQL de administración en Supabase. Sin él, el resto de la app funciona igual.
+- Para **crear cuentas y cambiar contraseñas** hace falta la función `cuentas`: Supabase → **Edge Functions** → **Deploy a new function** → **Via Editor**, nombre `cuentas`, pegá `supabase/functions/cuentas/index.ts` y tocá **Deploy**. En los ajustes de la función, desactivá **Verify JWT** (la función ya comprueba que sea el administrador). No necesita ningún secreto.
+- Las reglas de permisos están en `Logic.puede` y en la base (`puede_escribir` y `puede_borrar`): si cambian en un lado, cambian en el otro.
+
 ## Foto + IA (Gemini)
 
 La clave de Gemini **no** está en la app ni en la base: la guarda Supabase como secreto y la usa la función `gemini` (`supabase/functions/gemini/index.ts`). Ningún usuario la puede ver.

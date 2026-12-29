@@ -16,18 +16,25 @@ const Metas = (() => {
 
   /* ---------------- Avisos del entrenador ---------------- */
   const vistos = () => { try { return new Set(JSON.parse(localStorage.getItem(LS_VISTOS) || '[]')); } catch (e) { return new Set(); } };
+  // Avisos del administrador para todo el club, un equipo, los atletas o los entrenadores (ver js/admin.js)
+  function generales(tecnico) {
+    const v = vistos(), me = tecnico ? null : DB.get('deportistas', DB.session.userId);
+    return DB.where('avisos', (a) => a.tipo === 'general' && a.hasta >= U.hoy() && !v.has(a.id)
+      && (a.a === 'todos' || a.a === (tecnico ? 'entrenadores' : 'deportistas') || (!!me && Logic.enEquipo(me, a.a))));
+  }
+  const avisosCoachHTML = () => tarjetas(generales(true).sort((a, b) => (b.creado || '').localeCompare(a.creado || '')));
   function avisosPara(depId) {
     const v = vistos();
     const desde = U.addDias(U.hoy(), -7);
-    return DB.where('avisos', (a) => (a.para || []).includes(depId) && !v.has(a.id) && (a.creado || '').slice(0, 10) >= desde)
+    return [...generales(false), ...DB.where('avisos', (a) => a.tipo !== 'general' && (a.para || []).includes(depId) && !v.has(a.id) && (a.creado || '').slice(0, 10) >= desde)]
       // Si ya anotó ese entreno, el aviso de "te falta anotar" no hace falta
       .filter((a) => !(a.tipo === 'anotar' && a.entrenoId && (Logic.resultadoDe(a.entrenoId, depId) || Logic.ausenciaDe(a.entrenoId, depId))))
       .sort((a, b) => (b.creado || '').localeCompare(a.creado || ''));
   }
-  function avisosHTML(depId) {
-    const l = avisosPara(depId);
+  const avisosHTML = (depId) => tarjetas(avisosPara(depId));
+  function tarjetas(l) {
     return l.map((a) => `<div class="card tight mb-s aviso" data-aviso="${esc(a.id)}">
-      <div class="row gap"><span class="amber">${ICON.alert}</span><div class="grow"><div class="small">${esc(a.texto || '')}</div><div class="xs muted">${esc(a.autor || 'Tu entrenador')} · ${esc(U.fechaCorta((a.creado || U.hoy()).slice(0, 10)))}</div></div></div>
+      <div class="row gap"><span class="amber">${ICON.alert}</span><div class="grow"><div class="small">${esc(a.texto || '')}</div><div class="xs muted">${esc(a.autor || (a.tipo === 'general' ? 'Administración' : 'Tu entrenador'))} · ${esc(U.fechaCorta((a.creado || U.hoy()).slice(0, 10)))}</div></div></div>
       <div class="row gap end mt-s">${a.tipo === 'anotar' && a.entrenoId ? `<a class="btn sm primary" href="#/ergo/${esc(a.entrenoId)}">Anotar</a>` : ''}<button type="button" class="btn sm" data-aviso-ok="${esc(a.id)}">Listo</button></div></div>`).join('');
   }
   document.addEventListener('click', (e) => {
@@ -73,7 +80,7 @@ const Metas = (() => {
       mostrar(`Hoy ${e.hora || ''} · ${e.titulo || 'Entreno'}`.trim(), mb ? `Vas en ${mb.barco.nombre} (${mb.barco.clase}) · ${mb.asiento}` : ([U.descBloques(e.bloques), e.notas].find((x) => x && x !== e.titulo) || 'Tocá para ver el detalle.'), k);
       ya.add(k);
     });
-    avisosPara(me.id).forEach((a) => { const k = 'a:' + a.id; if (!ya.has(k)) { mostrar('Aviso de tu entrenador', a.texto || '', k); ya.add(k); } });
+    avisosPara(me.id).forEach((a) => { const k = 'a:' + a.id; if (!ya.has(k)) { mostrar(a.tipo === 'general' ? 'Aviso del club' : 'Aviso de tu entrenador', a.texto || '', k); ya.add(k); } });
     localStorage.setItem('remo-notif-hechas', JSON.stringify([...ya].slice(-300)));
   }
   function notifHTML() {
@@ -240,5 +247,5 @@ const Metas = (() => {
     if (r && r.outcome === 'accepted') document.querySelectorAll('[data-instalar-wrap]').forEach((x) => x.remove());
   });
 
-  return { avisosHTML, avisosPara, notificar, notifHTML, objetivosHTML, bindObjetivos, progreso, TIPOS, racha, rachaHTML, logros, logrosHTML, avisarLogros, instalarHTML, instalada, esIOS, esAndroid, puedeInstalar, pedirInstalar };
+  return { avisosHTML, avisosCoachHTML, avisosPara, notificar, notifHTML, objetivosHTML, bindObjetivos, progreso, TIPOS, racha, rachaHTML, logros, logrosHTML, avisarLogros, instalarHTML, instalada, esIOS, esAndroid, puedeInstalar, pedirInstalar };
 })();

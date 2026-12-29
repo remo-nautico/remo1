@@ -388,6 +388,7 @@ const Registro = (() => {
           const enAgua = f.tipo === 'agua';
           const bc = enAgua ? boteCtl.leer() : null;
           const companeros = enAgua ? bc.bote.tripulacion.filter((d) => d && d !== opts.deportistaId) : [];
+          if (otro && !Logic.puede('del', 'resultados', otro)) { U.toast('Ese entreno ya tiene un resultado y no tenés permiso para reemplazarlo.', 'error'); return; }
           const res = DB.put('resultados', Logic.armarResultado({
             ...r,
             id: r.id || Logic.idResultado(f.entrenoId, opts.deportistaId),
