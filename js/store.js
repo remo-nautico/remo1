@@ -536,6 +536,26 @@ const DB = (() => {
       put('deportistas', { id: userId, nombre: sol.nombre, equipoId: equipoId || null, equipos: equipoId ? [equipoId] : [], sexo: '', alta: U.hoy() });
     }
   }
+  // Cambia el rol de un miembro. Los datos del atleta no se borran: si pasa a entrenador, su ficha queda
+  // como antiguo remero, y si vuelve a ser atleta se la reactiva.
+  async function cambiarRol(userId, rol) {
+    const m = miembrosCache.find((x) => x.user_id === userId);
+    if (!m) throw new Error('Esa persona ya no está en el club.');
+    if (!navigator.onLine) throw new Error('Sin conexión: probá cuando tengas señal.');
+    if (m.rol === rol) return;
+    const { data, error } = await cliente().from('miembros').update({ rol }).match({ club_id: session.clubId, user_id: userId }).select('user_id');
+    if (error) throw traducirError(error);
+    // Si la base no lo permite, Supabase contesta "bien" pero sin ninguna fila cambiada
+    if (!data || !data.length) throw new Error('La base no aceptó el cambio de rol.');
+    const f = derivados.has(userId) ? null : cache.deportistas.get(userId);
+    miembrosCache = miembrosCache.map((x) => (x.user_id === userId ? { ...x, rol } : x));
+    aplicarMiembros(miembrosCache);
+    if (rol === 'entrenador' && f && !f.retirado) put('deportistas', { ...f, retirado: true, retiroFecha: U.hoy(), retiroMotivo: 'Pasó a entrenador', retiroNota: '', retiroPorRol: true });
+    if (rol === 'deportista' && f && f.retiroPorRol) { const { retirado, retiroFecha, retiroMotivo, retiroNota, retiroPorRol, ...resto } = f; put('deportistas', resto); }
+    if (rol === 'deportista' && !f) put('deportistas', { id: userId, nombre: m.nombre, equipoId: null, equipos: [], sexo: '', alta: U.hoy() });
+    guardarSnap();
+    emitir();
+  }
   async function rechazarSolicitud(userId) {
     const { error } = await cliente().from('miembros').delete().match({ club_id: session.clubId, user_id: userId });
     if (error) throw traducirError(error);
@@ -554,13 +574,15 @@ const DB = (() => {
   return {
     init, login, registrar, cambiarPass, logout, recargar,
     all, get, where, put, cambiar, parchar, putMuchos, guardarLote, del,
-    token, renovarToken, reentrar, aprobarSolicitud, rechazarSolicitud, quitarMiembro,
+    token, renovarToken, reentrar, aprobarSolicitud, rechazarSolicitud, quitarMiembro, cambiarRol,
     supabaseDisponible,
     // Archivos en Supabase Storage (ver js/ejemplos.js)
     deposito: (nombre) => cliente().storage.from(nombre),
     depositoInfo: (nombre) => cliente().storage.getBucket(nombre),
     // Mail con el que entra cada miembro (los usuarios creados a mano tienen usuario@remo.local)
     email: (userId) => ((miembrosCache.find((m) => m.user_id === userId) || {}).email || ''),
+    miembros: () => miembrosCache.map((m) => ({ id: m.user_id, nombre: (cache.deportistas.get(m.user_id) || {}).nombre || m.nombre, email: m.email || '', rol: m.rol, rolPedido: m.rol_pedido })),
+    emailAdmin: () => emailDe(CFG.ADMIN || 'admin'),
     tieneCuenta: (userId) => miembrosCache.some((m) => m.user_id === userId),
     // Deportistas que se crearon su propia cuenta hace poco (no las cuentas usuario@remo.local que arma el entrenador)
     nuevosUsuarios: (dias = 30) => {

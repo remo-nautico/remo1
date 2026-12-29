@@ -273,15 +273,84 @@
   /* ============================================================
      Cuerpo técnico, solicitudes y club
      ============================================================ */
+  // Administración: todos los usuarios con su rol, y los accesos a la configuración (solo el usuario admin)
+  const ROLES = { deportista: 'Atleta', entrenador: 'Entrenador', jefe: 'Jefe' };
+  V.admin = (host) => {
+    const main = vista(host);
+    const f = st.adm = st.adm || { q: '', rol: 'todos' };
+    const rolDe = (m) => (Logic.esAdmin(m.id) ? 'admin' : m.rol === 'entrenador' && Logic.esJefe(m.id) ? 'jefe' : m.rol);
+    const cuentas = DB.miembros().map((m) => ({ ...m, r: rolDe(m), dep: DB.get('deportistas', m.id) }));
+    const con = new Set(cuentas.map((m) => m.id));
+    const todos = [...cuentas, ...Logic.activos().filter((d) => !con.has(d.id)).map((d) => ({ id: d.id, nombre: d.nombre, r: 'deportista', dep: d, sin: true }))];
+    const PESO = { pendiente: 0, admin: 1, jefe: 2, entrenador: 3, deportista: 4 };
+    todos.sort((x, y) => PESO[x.r] - PESO[y.r] || x.nombre.localeCompare(y.nombre));
+    const n = (r) => todos.filter((x) => x.r === r).length;
+    const filtros = [['todos', 'Todos', todos.length], ['deportista', 'Atletas', n('deportista')], ['entrenador', 'Entrenadores', n('entrenador')], ['jefe', 'Jefes', n('jefe')], ['pendiente', 'Esperando', n('pendiente')]];
+    const fila = (x) => {
+      const eqs = x.dep && x.r === 'deportista' ? Logic.nombresEquipos(x.dep) || 'Sin equipo' : '';
+      const c = x.sin ? 'sin cuenta' : cuentaDe(x.id).txt;
+      return `<div class="list-item wrap adm-fila" data-adm="${esc(x.id)}"><span class="avatar ${x.r === 'jefe' ? 'jefe' : ''}">${U.iniciales(x.nombre)}</span>
+        <div class="grow" style="min-width:0;flex-basis:170px"><b>${x.r === 'deportista' ? `<a href="#/deportista/${esc(x.id)}">${esc(x.nombre)}</a>` : esc(x.nombre)}</b>${x.id === DB.session.userId ? ' <span class="tag green">Vos</span>' : ''}${x.r === 'pendiente' ? ' <span class="tag amber">Espera tu OK</span>' : ''}${x.r === 'deportista' && x.dep && x.dep.retirado ? ' <span class="tag">Antiguo</span>' : ''}
+          <div class="xs muted" style="overflow-wrap:anywhere">${esc([c, eqs].filter(Boolean).join(' · '))}</div></div>
+        ${x.r === 'admin' ? '<span class="tag cyan">Administrador</span>' : x.sin ? '<span class="tag">Atleta</span>' : `<select class="input adm-rol" data-rol="${esc(x.id)}" aria-label="Rol de ${esc(x.nombre)}">${x.r === 'pendiente' ? '<option value="" selected disabled>Elegir rol…</option>' : ''}${Object.entries(ROLES).map(([v, t]) => `<option value="${v}" ${x.r === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+        ${x.r !== 'deportista' ? `<button class="btn sm danger" data-sacar="${esc(x.id)}">${x.r === 'pendiente' ? 'Rechazar' : 'Quitar'}</button>` : ''}`}</div>`;
+    };
+    const cfg = (href, ic, t, d) => `<a class="list-item adm-cfg" href="${href}">${ic}<div class="grow"><b>${t}</b><div class="xs muted">${d}</div></div><span class="dim">›</span></a>`;
+    main.innerHTML = `<div class="page-head"><div><div class="eyebrow">${esc(DB.club.nombre)}</div><h1>Administración</h1><div class="sub">${n('deportista')} atletas · ${n('entrenador') + n('jefe')} en el cuerpo técnico</div></div></div>
+      <div class="eyebrow mb-s">Usuarios y roles</div>
+      <input class="input mb-s" data-q type="search" placeholder="Buscar por nombre, usuario o equipo…" value="${esc(f.q)}" autocomplete="off">
+      <div class="chips-scroll mb"><div class="pills sueltas">${filtros.map(([v, t, c]) => `<button class="pill ${f.rol === v ? 'on solid' : ''}" data-fr="${v}">${t} ${c}</button>`).join('')}</div></div>
+      <div class="card flush list" data-lista></div>
+      <div class="xs muted mt-s">El jefe puede hacer lo mismo que un entrenador. Si un atleta pasa a entrenador no se borra nada: su ficha queda en Antiguos remeros y vuelve si lo pasás de nuevo a atleta.</div>
+      <div class="eyebrow mb-s mt-l">Configuración</div>
+      <div class="card flush list">
+        ${cfg('#/club', ICON.shield, 'Club', 'Equipos, zonas, récords, funciones, inteligencia artificial y copia de seguridad')}
+        ${cfg('#/solicitudes', ICON.inbox, 'Solicitudes', 'Usuarios nuevos y equipo de cada uno')}
+        ${cfg('#/remeros', ICON.users, 'Remeros del club', 'Fichas, equipos y antiguos remeros')}
+      </div>`;
+    const lista = $('[data-lista]', main);
+    const pintar = () => {
+      const q = limpio(f.q.trim());
+      const l = todos.filter((x) => (f.rol === 'todos' || x.r === f.rol) && (!q || limpio(`${x.nombre} ${x.email || ''} ${x.dep ? Logic.nombresEquipos(x.dep) : ''}`).includes(q)));
+      lista.innerHTML = l.map(fila).join('') || '<div class="list-item muted">No hay nadie con ese filtro.</div>';
+    };
+    pintar();
+    $('[data-q]', main).oninput = (e) => { f.q = e.target.value; pintar(); };
+    U.on(main, 'click', '[data-fr]', (e, b) => { f.rol = b.dataset.fr; U.$$('[data-fr]', main).forEach((x) => { x.classList.toggle('on', x === b); x.classList.toggle('solid', x === b); }); pintar(); });
+    U.on(main, 'change', '[data-rol]', async (e, sel) => {
+      const x = todos.find((y) => y.id === sel.dataset.rol), v = sel.value;
+      const aviso = v === 'deportista' ? 'Va a ver solo la app de atletas.' : 'Va a poder ver y cambiar los datos de todo el club.';
+      if (!(await U.confirmar(`¿${x.nombre} pasa a ser ${ROLES[v].toLowerCase()}? ${aviso}`, { ok: 'Cambiar rol' }))) return pintar();
+      sel.disabled = true;
+      try {
+        await DB.cambiarRol(x.id, v === 'deportista' ? 'deportista' : 'entrenador');
+        if (Logic.esJefe(x.id) !== (v === 'jefe')) Logic.ponerJefe(x.id, v === 'jefe');
+        U.toast(`${x.nombre}: ${ROLES[v].toLowerCase()}`, 'ok');
+      } catch (err) { U.toast(err.message, 'error'); }
+      if ((location.hash || '') === '#/admin') Coach.rerender();
+    });
+    U.on(main, 'click', '[data-sacar]', async (e, b) => {
+      const x = todos.find((y) => y.id === b.dataset.sacar);
+      if (!(await U.confirmar(`¿${x.r === 'pendiente' ? 'Rechazar a' : 'Quitar del club a'} ${x.nombre}? Deja de poder entrar.`, { ok: x.r === 'pendiente' ? 'Rechazar' : 'Quitar', peligro: true }))) return;
+      try {
+        if (x.r === 'pendiente') await DB.rechazarSolicitud(x.id); else await DB.quitarMiembro(x.id);
+        if (Logic.esJefe(x.id)) Logic.ponerJefe(x.id, false);
+      } catch (err) { U.toast(err.message, 'error'); }
+      Coach.rerender();
+    });
+  };
+  const limpio = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
   V.tecnico = (host) => {
     const main = vista(host);
+    const manda = Logic.manejaRoles();
     const esJ = (x) => Logic.esJefe(x.id);
     const ents = DB.all('entrenadores').sort((a, b) => esJ(b) - esJ(a) || a.nombre.localeCompare(b.nombre)); // los jefes primero
     main.innerHTML = `<div class="page-head"><div><div class="eyebrow">${esc(DB.club.nombre)}</div><h1>Cuerpo técnico</h1><div class="sub">${ents.length} entrenador${ents.length !== 1 ? 'es' : ''}</div></div></div>
-      <div class="card flush list">${ents.map((x) => `<div class="list-item wrap ${esJ(x) ? 'fila-jefe' : ''}"><span class="avatar ${esJ(x) ? 'jefe' : ''}">${U.iniciales(x.nombre)}</span><div class="grow" style="min-width:0;flex-basis:150px"><b>${esc(x.nombre)}</b>${esJ(x) ? ' <span class="tag jefe">Jefe</span>' : ''}${x.id === DB.session.userId ? ' <span class="tag green">Vos</span>' : ''}<div class="xs muted">${esc(x.email || '')}</div></div>
-        <button class="btn sm" data-jefe="${x.id}">${esJ(x) ? 'Pasar a entrenador' : 'Hacer jefe'}</button>
-        ${x.id !== DB.session.userId ? `<button class="btn sm danger" data-quitar="${x.id}">Quitar</button>` : ''}</div>`).join('')}</div>
-      <div class="card mt"><div class="eyebrow">Sumar un entrenador</div><p class="small muted">Pasale el código del club <b class="mono green">${esc(DB.club.codigo || '—')}</b>. Al registrarse elige "Soy entrenador/a" y te aparece en <a href="#/solicitudes">Solicitudes</a> para aprobarlo.</p></div>`;
+      <div class="card flush list">${ents.map((x) => `<div class="list-item wrap ${esJ(x) ? 'fila-jefe' : ''}"><span class="avatar ${esJ(x) ? 'jefe' : ''}">${U.iniciales(x.nombre)}</span><div class="grow" style="min-width:0;flex-basis:150px"><b>${esc(x.nombre)}</b>${esJ(x) ? ' <span class="tag jefe">Jefe</span>' : ''}${Logic.esAdmin(x.id) ? ' <span class="tag cyan">Administrador</span>' : ''}${x.id === DB.session.userId ? ' <span class="tag green">Vos</span>' : ''}<div class="xs muted">${esc(x.email || '')}</div></div>
+        ${manda && !Logic.esAdmin(x.id) ? `<button class="btn sm" data-jefe="${x.id}">${esJ(x) ? 'Pasar a entrenador' : 'Hacer jefe'}</button>` : ''}
+        ${manda && !Logic.esAdmin(x.id) && x.id !== DB.session.userId ? `<button class="btn sm danger" data-quitar="${x.id}">Quitar</button>` : ''}</div>`).join('')}</div>
+      <div class="card mt"><div class="eyebrow">Sumar un entrenador</div><p class="small muted">Pasale el código del club <b class="mono green">${esc(DB.club.codigo || '—')}</b>. Al registrarse elige "Soy entrenador/a" y te aparece en <a href="#/solicitudes">Solicitudes</a> para aprobarlo.</p>${manda ? '' : '<p class="small muted">Los roles los maneja el administrador del club.</p>'}</div>`;
     U.on(main, 'click', '[data-jefe]', (e, b) => {
       const x = DB.get('entrenadores', b.dataset.jefe); if (!x) return;
       const si = !esJ(x);
@@ -298,6 +367,7 @@
   V.solicitudes = (host) => {
     const main = vista(host);
     const sols = DB.all('solicitudes');
+    const manda = Logic.manejaRoles();
     const nuevos = DB.nuevosUsuarios();
     const eqs = Logic.equipos();
     const optsEq = (sel) => `<option value="">Sin equipo</option>${eqs.map((q) => `<option value="${q.id}" ${sel === q.id ? 'selected' : ''}>${esc(q.nombre)}</option>`).join('')}`;
@@ -316,11 +386,11 @@
       <div class="eyebrow mb mt">Entrenadores por aprobar</div>
       ${sols.length ? `<div class="col gap">${sols.map((s) => { const ent = s.rolPedido === 'entrenador'; return `<div class="card"><div class="row gap wrap">
         <span class="avatar lg">${U.iniciales(s.nombre)}</span>
-        <div class="grow"><b>${esc(s.nombre)}</b><div class="xs muted">${esc(s.email || '')} · ${s.fecha ? U.fechaMedia(s.fecha) : ''}</div><div class="mt-s"><span class="tag ${ent ? 'amber' : 'green'}">Pide entrar como ${ent ? 'entrenador/a' : 'deportista'}</span></div></div>
-        <select class="input" data-eq="${s.id}" style="width:auto">${eqs.map((q) => `<option value="${q.id}">${esc(q.nombre)}</option>`).join('')}</select>
+        <div class="grow"><b>${esc(s.nombre)}</b><div class="xs muted">${esc(s.email || '')} · ${s.fecha ? U.fechaMedia(s.fecha) : ''}</div><div class="mt-s"><span class="tag ${ent ? 'amber' : 'green'}">Pide entrar como ${(s.email || '').toLowerCase() === DB.emailAdmin() ? 'administrador' : ent ? 'entrenador/a' : 'deportista'}</span></div></div>
+        ${!manda && ent ? '<span class="small muted">Lo aprueba el administrador</span>' : `<select class="input" data-eq="${s.id}" style="width:auto">${eqs.map((q) => `<option value="${q.id}">${esc(q.nombre)}</option>`).join('')}</select>
         <button class="btn primary" data-ok="${s.id}" data-rol="${ent ? 'entrenador' : 'deportista'}">Aprobar como ${ent ? 'entrenador/a' : 'deportista'}</button>
-        <button class="btn" data-ok="${s.id}" data-rol="${ent ? 'deportista' : 'entrenador'}">Como ${ent ? 'deportista' : 'entrenador/a'}</button>
-        <button class="btn danger" data-no="${s.id}">Rechazar</button>
+        ${manda ? `<button class="btn" data-ok="${s.id}" data-rol="${ent ? 'deportista' : 'entrenador'}">Como ${ent ? 'deportista' : 'entrenador/a'}</button>` : ''}
+        <button class="btn danger" data-no="${s.id}">Rechazar</button>`}
       </div></div>`; }).join('')}</div>` : `<div class="empty">No hay entrenadores esperando.<div class="small mt-s">Código del club para registrarse: <b class="mono green">${esc(DB.club.codigo || '—')}</b></div></div>`}`;
     const re = () => Coach.rerender();
     U.on(main, 'click', '[data-nok]', (e, b) => {
@@ -678,7 +748,7 @@
     if (d.retirado) {
       U.confirmar(`¿${d.nombre} vuelve a remar? Vuelve a la lista de remeros y a sus equipos (${Logic.nombresEquipos(d) || 'sin equipo'}).`, { ok: 'Volver a activo' }).then((si) => {
         if (!si) return;
-        const { retirado, retiroFecha, retiroMotivo, retiroNota, ...resto } = d;
+        const { retirado, retiroFecha, retiroMotivo, retiroNota, retiroPorRol, ...resto } = d;
         DB.put('deportistas', { ...resto, retirado: false });
         U.toast(`${d.nombre} vuelve a estar activo`, 'ok'); ok();
       });

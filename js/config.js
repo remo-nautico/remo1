@@ -22,6 +22,9 @@ window.REMO_CONFIG = {
   // "juan" se convierte en "juan@remo.local" (igual que en la versión anterior).
   DOMINIO_INTERNO: 'remo.local',
 
+  // Usuario del administrador: maneja los roles (atleta, entrenador, jefe) y los ve a todos en Administración
+  ADMIN: 'admin',
+
   // Modelos de Gemini, en orden. Si uno está saturado o no existe, se prueba el siguiente.
   GEMINI_MODELOS: ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite'],
 

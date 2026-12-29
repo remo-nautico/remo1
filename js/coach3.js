@@ -383,6 +383,7 @@
   const PAGINAS = [['#/panel', 'Programar entrenos'], ['#/calendario', 'Calendario'], ['#/plantillas', 'Crear plantillas'], ['#/remeros', 'Remeros del club'], ['#/entrenamientos', 'Entrenamientos'],
     ['#/asistencia', 'Asistencia'], ['#/seguimiento', 'Seguimiento'], ['#/comparar', 'Comparar deportistas'], ['#/agua', 'Botes en el agua'], ['#/pesas', 'Pesas (máquinas)'], ['#/hangar', 'Hangar'], ['#/eventos', 'Eventos'], ['#/rankings', 'Rankings'],
     ['#/solicitudes', 'Solicitudes'], ['#/club', 'Club'], ['#/calculadora', 'Calculadora /500 y vatios']];
+  const paginas = () => (Logic.soyAdmin() ? [['#/admin', 'Administración'], ...PAGINAS] : PAGINAS);
   function buscar() {
     if (!DB.session || DB.session.rol !== 'entrenador' || document.querySelector('[data-buscador]')) return;
     U.modal({
@@ -398,7 +399,7 @@
             ...DB.all('deportistas').sort((a, b) => !!a.retirado - !!b.retirado || a.nombre.localeCompare(b.nombre)).filter((d) => ok(d.nombre)).slice(0, 6).map((d) => ({ ic: ICON.user, t: d.nombre, s: d.retirado ? 'Antiguo remero' : Logic.nombresEquipos(d) || 'Sin equipo', go: '#/deportista/' + d.id })),
             ...Logic.equipos().filter((e) => ok(e.nombre)).slice(0, 3).map((e) => ({ ic: ICON.users, t: e.nombre, s: 'Equipo', go: '#/equipo/' + e.id + '/deportistas' })),
             ...(q ? DB.where('entrenos', (e) => ok(`${e.titulo} ${U.fechaCorta(e.fecha)}`)).sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 5).map((e) => ({ ic: ICON.cal, t: e.titulo || 'Entreno', s: `${U.fechaCorta(e.fecha)} · ${Logic.eqDeEntreno(e).nombre}`, entreno: e.id })) : []),
-            ...PAGINAS.filter(([, t]) => ok(t)).slice(0, q ? 4 : 6).map(([go, t]) => ({ ic: ICON.right, t, s: 'Página', go })),
+            ...paginas().filter(([, t]) => ok(t)).slice(0, q ? 4 : 6).map(([go, t]) => ({ ic: ICON.right, t, s: 'Página', go })),
           ];
           sel = Math.min(sel, Math.max(0, items.length - 1));
           out.innerHTML = items.map((x, i) => `<div class="list-item click ${i === sel ? 'on' : ''}" data-i="${i}" style="padding:9px 6px">${x.ic}<div class="grow"><b class="small">${esc(x.t)}</b><div class="xs muted">${esc(x.s)}</div></div></div>`).join('') || '<div class="small muted" style="padding:10px 6px">Nada con ese nombre.</div>';

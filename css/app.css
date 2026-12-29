@@ -1173,3 +1173,12 @@ body.ath .toast { bottom: calc(100px + env(safe-area-inset-bottom)); }
 .tag.jefe { color: var(--dorado); border-color: var(--dorado); background: rgba(242, 193, 78, .1); }
 .txt-jefe { color: var(--dorado); font-weight: 600; }
 .list-item.fila-jefe { border: 1.5px solid var(--dorado); border-radius: var(--r); }
+.list-item.wrap { flex-wrap: wrap; }
+.adm-fila > .grow { overflow-wrap: anywhere; }
+select.input.adm-rol { width: 150px; flex: none; padding-right: 32px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%238a97a8' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
+.adm-fila a, .adm-cfg b { color: var(--text); }
+@media (max-width: 560px) {
+  .adm-fila > .grow { flex-basis: calc(100% - 60px) !important; }
+  .adm-fila > .tag, .adm-fila > select { margin-left: 44px; }
+}
+.pills.sueltas .pill.on.solid { background: var(--green); color: #06140b; }
