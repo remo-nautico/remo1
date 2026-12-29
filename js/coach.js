@@ -591,6 +591,7 @@ const Coach = (() => {
         <span class="grow"></span>
         ${Graficos.hayEntreno(e) ? `<button class="btn sm primary" data-a="graficos">${ICON.chart} Gráficos y datos</button>` : ''}
         ${e.tipo === 'agua' ? `<button class="btn sm" data-a="botes">${ICON.boat} Armar botes</button>` : ''}
+        ${Logic.puede('put', 'entrenos', e) ? `<button class="btn sm" data-a="zona">${ICON.edit} Zona</button>` : ''}
         <button class="btn sm" data-a="editar">${ICON.edit} Editar</button>
         <button class="btn sm" data-a="duplicar">Duplicar</button>
         <button class="btn sm danger" data-a="borrar">${ICON.trash}</button>
@@ -599,7 +600,7 @@ const Coach = (() => {
         <thead><tr><th>Deportista</th>${e.tipo === 'agua' ? '<th>Bote</th>' : ''}${Array.from({ length: nSeries }, (_, i) => `<th class="r">${i + 1}</th>`).join('')}<th class="r" title="Última serie menos la primera">Caída</th><th class="r">${Logic.etqRitmo(e.tipo)}</th><th class="r">${e.tipo === 'agua' ? 'Prono' : 'W'}</th><th class="r">Spm</th><th class="r">Ppm</th><th class="r" title="Energía 1-5 · Coste 1-10">E · C</th><th></th></tr></thead>
         <tbody>
           ${conR.concat(sinR).map(({ d, r }) => `<tr>
-            <td><b>${esc(d.nombre)}</b>${r && r.comentario ? `<div class="xs muted">“${esc(r.comentario)}”</div>` : ''}${r ? `<div class="xs dim">${esc(Logic.quienAnoto(r))}</div>` : ausDe(d) ? `<div class="xs amber">No fue${Logic.txtAusencia(ausDe(d)) ? ' · ' + esc(Logic.txtAusencia(ausDe(d))) : ''} <button class="link xs cyan" data-ausente="${d.id}">cambiar</button></div>` : `<div class="xs dim">sin anotar · <button class="link xs cyan" data-ausente="${d.id}">no fue</button></div>`}</td>
+            <td>${r ? Registro.botonZona(r) : ''}<b>${esc(d.nombre)}</b>${r && r.comentario ? `<div class="xs muted">“${esc(r.comentario)}”</div>` : ''}${r ? `<div class="xs dim">${esc(Logic.quienAnoto(r))}</div>` : ausDe(d) ? `<div class="xs amber">No fue${Logic.txtAusencia(ausDe(d)) ? ' · ' + esc(Logic.txtAusencia(ausDe(d))) : ''} <button class="link xs cyan" data-ausente="${d.id}">cambiar</button></div>` : `<div class="xs dim">sin anotar · <button class="link xs cyan" data-ausente="${d.id}">no fue</button></div>`}</td>
             ${e.tipo === 'agua' ? `<td class="xs">${r && Logic.boteTxt(r) ? esc(Logic.boteTxt(r)) : r ? '<span class="dim">—</span>' : ''}</td>` : ''}
             ${(() => {
               // Cada serie comparada con el promedio de esa persona: verde la mejor, rojo si se cae 2 s o más
@@ -624,6 +625,7 @@ const Coach = (() => {
         U.on(el, 'click', '[data-a]', async (ev, b) => {
           const a = b.dataset.a;
           if (a === 'graficos') Graficos.entreno(e);
+          if (a === 'zona') Registro.zonaModal({ entreno: e, onOk: reabrir });
           if (a === 'botes') { close(); botesModal(id, refrescar); }
           if (a === 'editar') { close(); programarModal({ entreno: e, onOk: refrescar }); }
           if (a === 'duplicar') { close(); const { id: _i, actualizado, fecha, ...resto } = e; programarModal({ base: resto, fecha: U.addDias(fecha, 7), equipos: Logic.equiposEntreno(e), onOk: refrescar }); }
@@ -635,6 +637,7 @@ const Coach = (() => {
           }
         });
         U.on(el, 'click', '[data-ausente]', (ev, b) => { close(); Registro.ausenciaModal({ entreno: e, deportistaId: b.dataset.ausente, onOk: () => { entrenoModal(id, refrescar); if (refrescar) refrescar(); } }); });
+        U.on(el, 'click', '[data-zona-de]', (ev, b) => Registro.zonaModal({ resultado: DB.get('resultados', b.dataset.zonaDe), onOk: reabrir }));
         U.on(el, 'click', '[data-anotar]', (ev, b) => {
           const r = Logic.resultadoDe(id, b.dataset.anotar);
           Registro.editorModal({ deportistaId: b.dataset.anotar, entreno: e, resultado: r, onGuardado: reabrir });

@@ -457,7 +457,7 @@ const Registro = (() => {
     const kpi = (l, v, c = '') => `<div class="kpi"><div class="lbl">${l}</div><div class="v ${c}" style="font-size:18px">${v}</div></div>`;
     U.modal({
       titulo: r.titulo || 'Sesión', sub: [dep, U.fechaLarga(r.fecha), tipo, r.corrido && r.series && r.series.length > 1 ? 'de corrido' : ''].filter(Boolean).join(' · '), ancho: 560,
-      html: `<div class="row gap wrap mb-s">${tagCategoria(r, true)}${r.incompleto ? '<span class="tag red">No terminado</span>' : ''}${DB.session.rol === 'entrenador' ? `<label class="row gap-s xs muted" style="margin-left:auto;max-width:100%;min-width:0">Zona <select class="input sm" data-cat-rapida style="width:auto;max-width:100%;min-width:0;flex:1;padding:4px 8px">${selectCategoria(r.catEntrenador ? Logic.normZona(r.categoria) : '', Logic.categoriaDe({ ...r, categoria: null, catEntrenador: false }), 'Como el entreno / automática')}</select></label>` : ''}</div>${r.tipo === 'agua' ? boteDetalle(r) : ''}<div class="grid3 mb">${kpi('Metros', r.metros ?? '—')}${kpi('Tiempo', U.fmtTiempo(r.tiempo))}${kpi(Logic.porKm(r.tipo) ? 'Ritmo /km' : '/500', U.fmtTiempo(r.parcial), 'green')}${kpi('Vatios', r.vatios ?? '—')}${kpi('Spm', r.spm ?? '—')}${kpi('Pulso', r.ppm ?? '—')}</div>
+      html: `<div class="row gap wrap mb-s">${tagCategoria(r, true)}${r.incompleto ? '<span class="tag red">No terminado</span>' : ''}${puedeZona(r) ? `<button type="button" class="btn sm" data-zona style="margin-left:auto">${ICON.edit} Cambiar zona</button>` : ''}</div>${r.tipo === 'agua' ? boteDetalle(r) : ''}<div class="grid3 mb">${kpi('Metros', r.metros ?? '—')}${kpi('Tiempo', U.fmtTiempo(r.tiempo))}${kpi(Logic.porKm(r.tipo) ? 'Ritmo /km' : '/500', U.fmtTiempo(r.parcial), 'green')}${kpi('Vatios', r.vatios ?? '—')}${kpi('Spm', r.spm ?? '—')}${kpi('Pulso', r.ppm ?? '—')}</div>
         ${r.series && r.series.length ? tablaSeries(r) : ''}
         ${Graficos.hay(r) ? `<button class="btn block mt" data-graficos>${ICON.chart} Ver gráficos y más datos</button>` : ''}
         <div class="small muted mt">${[r.energia ? `Energía ${r.energia}/5` : '', r.coste ? `Coste ${r.coste}/10` : ''].filter(Boolean).join(' · ')}${r.comentario ? `<br>“${e(r.comentario)}”` : ''}</div>
@@ -470,12 +470,8 @@ const Registro = (() => {
           close(); U.toast(nuevo.incompleto ? 'Marcado como no terminado' : 'Marcado como terminado', 'ok');
           if (opts.onGuardado) opts.onGuardado(nuevo); else App.route();
         };
-        const selCat = el.querySelector('[data-cat-rapida]');
-        if (selCat) selCat.onchange = (ev) => {
-          const nuevo = DB.put('resultados', { ...r, categoria: ev.target.value || null, catEntrenador: !!ev.target.value });
-          close(); U.toast('Zona guardada', 'ok');
-          if (opts.onGuardado) opts.onGuardado(nuevo); else App.route();
-        };
+        const bz = el.querySelector('[data-zona]');
+        if (bz) bz.onclick = () => zonaModal({ resultado: r, onOk: (nuevo) => { close(); if (opts.onGuardado) opts.onGuardado(nuevo); else App.route(); } });
         el.querySelector('[data-edit]').onclick = () => { close(); editorModal({ deportistaId: r.deportistaId, resultado: r, entreno: r.entrenoId ? DB.get('entrenos', r.entrenoId) : null, onGuardado: opts.onGuardado }); }; },
     });
   }
@@ -573,6 +569,51 @@ const Registro = (() => {
     const i = Logic.infoCategoria(c);
     return `<span class="cat-tag" style="--c:${i.color}">${i.nombre}${largo ? ` · ${i.desc}` : ''}</span>`;
   }
+  // La zona como botón, para cambiarla con un toque (entrenador). Al atleta se le muestra fija
+  const puedeZona = (r) => DB.session.rol === 'entrenador' && Logic.puede('put', 'resultados', r);
+  function botonZona(r) {
+    if (!puedeZona(r)) return tagCategoria(r);
+    const i = Logic.infoCategoria(Logic.categoriaDe(r));
+    return `<button type="button" class="cat-tag cat-btn" style="--c:${i.color}" data-zona-de="${esc(r.id)}" title="Cambiar la zona" aria-label="Zona: ${esc(i.nombre)}. Cambiar">${esc(i.nombre)} ▾</button>`;
+  }
+  /* Cambiar la zona. Uno de los tres:
+     { resultado } un trabajo (y, si se quiere, todo su entreno) · { entreno } para todos · { varios: [resultados] } */
+  function zonaModal({ resultado: r, entreno: e, varios, onOk }) {
+    const ent = e || (r && r.entrenoId ? DB.get('entrenos', r.entrenoId) : null);
+    const puedeEnt = !!ent && Logic.puede('put', 'entrenos', ent);
+    const suyos = ent ? DB.where('resultados', (x) => x.entrenoId === ent.id && puedeZona(x)) : [];
+    const propios = suyos.filter((x) => x.catEntrenador && x.categoria); // con una zona puesta a mano
+    const auto = r ? Logic.categoriaDe({ ...r, categoria: null, catEntrenador: false }) : null;
+    const sel = r ? (r.catEntrenador ? r.categoria : '') : e ? e.categoria : '';
+    const txtAuto = r && ent && Logic.normZona(ent.categoria) ? 'La del entreno' : 'Auto';
+    U.modal({
+      titulo: 'Cambiar la zona', sub: r ? `${Logic.nombreDep(r.deportistaId)} · ${r.titulo || 'Sesión'}` : e ? e.titulo || 'Entreno' : `${varios.length} ${varios.length === 1 ? 'trabajo' : 'trabajos'}`, ancho: 560,
+      html: `<form>${zonaPicker(sel, txtAuto)}
+        <div class="xs muted mt-s">${r ? `<b>${txtAuto}</b>: queda en ${esc(Logic.infoCategoria(auto).nombre)}.` : varios ? '<b>Auto</b>: vuelve a la zona del entreno o a la que detecta la app.' : '<b>Auto</b>: la app la detecta por las paladas y el título.'}</div>
+        ${r && puedeEnt && suyos.length > 1 ? `<div class="col gap-s mt"><label class="check"><input type="radio" name="para" value="uno" checked> <span>Solo este trabajo</span></label><label class="check"><input type="radio" name="para" value="todos"> <span>Todo el entreno (${suyos.length} trabajos anotados)</span></label></div>` : ''}
+        ${e && propios.length ? `<label class="check mt"><input type="checkbox" name="propios"> <span>Cambiar también ${propios.length === 1 ? 'el trabajo que tiene' : `los ${propios.length} trabajos que tienen`} una zona propia</span></label>` : ''}
+        ${varios ? `<div class="small amber mt">Se cambia en los ${varios.length} trabajos de la lista.</div>` : ''}
+        <div class="row gap end mt"><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn primary">Guardar</button></div></form>`,
+      onMount: (el, close) => {
+        const f = el.querySelector('form');
+        f.onsubmit = async (ev) => {
+          ev.preventDefault();
+          const z = (f.querySelector('[name=categoria]:checked') || {}).value || null, b = f.querySelector('.btn.primary');
+          const poner = (x, c) => ({ ...DB.get('resultados', x.id), categoria: c, catEntrenador: !!c });
+          b.disabled = true;
+          try {
+            if (varios) await DB.guardarLote('resultados', varios.map((x) => poner(x, z)));
+            else if (e || (f.para && f.para.value === 'todos')) {
+              DB.put('entrenos', { ...DB.get('entrenos', ent.id), categoria: z });
+              if (!e || (f.propios && f.propios.checked)) propios.forEach((x) => DB.put('resultados', poner(x, null))); // siguen al entreno
+            } else DB.put('resultados', poner(r, z));
+          } catch (err) { b.disabled = false; U.toast(err.message, 'error'); return; }
+          close(); U.toast(varios ? `Zona guardada en ${varios.length} trabajos` : 'Zona guardada', 'ok');
+          if (onOk) onOk(r ? DB.get('resultados', r.id) : null); else App.route();
+        };
+      },
+    });
+  }
   // Botones para filtrar por categoría (con su color y cuántos hay en el medio elegido)
   function chipsCategoria(rs, estado) {
     estadoSesiones(estado);
@@ -640,14 +681,14 @@ const Registro = (() => {
     const spmSer = (r.series || []).map((s) => s.spm).filter(Boolean).map((x) => Math.round(x));
     const spm = r.spm ? Math.round(r.spm) : spmSer.length ? Math.round(spmSer.reduce((a, x) => a + x, 0) / spmSer.length) : null;
     const spmTxt = spmSer.length > 1 && spmSer.length <= 12 && new Set(spmSer).size > 1 ? `spm ${spmSer.join('·')}` : '';
-    return `<div class="sess-row" data-res="${r.id}"><span class="i" style="width:auto;min-width:22px;text-align:center">${f.getDate()}${conAnio ? `<div class="xs dim">${U.MESES_CORTO[f.getMonth()]}${String(f.getFullYear()).slice(2)}</div>` : ''}</span><div class="grow" style="min-width:0">${opts.conNombre ? `<div class="xs cyan ellipsis">${esc(Logic.nombreDep(r.deportistaId))}</div>` : ''}<b>${tagCategoria(r)}${clase ? `<span class="cat-tag" style="--c:var(--cyan)" title="${esc(Logic.NOMBRE_CLASE[clase] || '')}">${clase}</span>` : ''}${r.incompleto ? '<span class="cat-tag" style="--c:var(--red)">No terminado</span>' : ''}${esc(r.titulo || 'Sesión')}</b><div class="xs muted ellipsis">${[r.metros ? Math.round(r.metros).toLocaleString('es-AR') + ' m' : '', r.tiempo ? U.fmtTiempo(r.tiempo) : '', spmTxt, r.comentario ? '“' + esc(r.comentario) + '”' : ''].filter(Boolean).join(' · ')}${r.fuente === 'foto' ? ' · 📷' : r.fuente === 'ergo' ? ' · 📶' : ''}</div></div>
+    return `<div class="sess-row" data-res="${r.id}"><span class="i" style="width:auto;min-width:22px;text-align:center">${f.getDate()}${conAnio ? `<div class="xs dim">${U.MESES_CORTO[f.getMonth()]}${String(f.getFullYear()).slice(2)}</div>` : ''}</span><div class="grow" style="min-width:0">${opts.conNombre ? `<div class="xs cyan ellipsis">${esc(Logic.nombreDep(r.deportistaId))}</div>` : ''}<b>${botonZona(r)}${clase ? `<span class="cat-tag" style="--c:var(--cyan)" title="${esc(Logic.NOMBRE_CLASE[clase] || '')}">${clase}</span>` : ''}${r.incompleto ? '<span class="cat-tag" style="--c:var(--red)">No terminado</span>' : ''}${esc(r.titulo || 'Sesión')}</b><div class="xs muted ellipsis">${[r.metros ? Math.round(r.metros).toLocaleString('es-AR') + ' m' : '', r.tiempo ? U.fmtTiempo(r.tiempo) : '', spmTxt, r.comentario ? '“' + esc(r.comentario) + '”' : ''].filter(Boolean).join(' · ')}${r.fuente === 'foto' ? ' · 📷' : r.fuente === 'ergo' ? ' · 📶' : ''}</div></div>
       <div style="text-align:right;flex-shrink:0"><div class="mono">${U.fmtTiempo(r.parcial)}${r.parcial && Logic.porKm(r.tipo) ? '<span class="xs muted"> /km</span>' : ''}</div>${spm ? `<div class="xs mono muted">${spm} spm</div>` : ''}${d !== null ? `<div class="xs mono ${d > 0 ? 'red' : 'green'}">${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(1)}</div>` : ''}</div></div>`;
   }
   function listaHTML(rs, estado, todos, opts = {}) {
     let l = filtrar(rs, estado, opts);
     const nMedio = delCat(delMedio(rs, estado), estado).length;
     if (!l.length) return `<div class="empty small">${nMedio ? 'Ningún entrenamiento coincide con la búsqueda o el filtro.' : estado.medio === 'agua' ? 'Todavía no hay entrenamientos en el agua.' : estado.medio === 'ergo' ? 'Todavía no hay entrenamientos en el ergómetro.' : 'No hay otros entrenamientos.'}</div>`;
-    const cab = `<div class="xs muted mb-s">${l.length === nMedio ? `${l.length} entrenamientos` : `${l.length} de ${nMedio} entrenamientos`} · ${U.fmtKm(l.reduce((a, r) => a + (r.metros || 0), 0))}</div>`;
+    const cab = `<div class="xs muted mb-s">${l.length === nMedio ? `${l.length} entrenamientos` : `${l.length} de ${nMedio} entrenamientos`} · ${U.fmtKm(l.reduce((a, r) => a + (r.metros || 0), 0))}${l.filter(puedeZona).length > 1 ? ' · <button type="button" class="link xs cyan" data-zona-varios>Cambiar la zona de todos estos</button>' : ''}</div>`;
     // Con límite (vista del deportista): los primeros N y un botón para ver el resto
     let mas = '';
     if (opts.limite && !estado.verTodo && !estado.q && l.length > opts.limite) {
@@ -677,8 +718,11 @@ const Registro = (() => {
     el.querySelector('[data-ses-q]').addEventListener('input', (e) => { estado.q = e.target.value; pintar(); });
     el.querySelector('[data-ses-per]').onchange = (e) => { estado.per = e.target.value; pintar(); };
     el.querySelector('[data-ses-orden]').onchange = (e) => { estado.orden = e.target.value; pintar(); };
-    lista.addEventListener('click', (e) => { if (e.target.closest('[data-ver-todo]')) { estado.verTodo = true; pintar(); return; } const r = e.target.closest('[data-res]'); if (r) onAbrir(r.dataset.res); });
+    lista.addEventListener('click', (e) => { if (e.target.closest('[data-ver-todo]')) { estado.verTodo = true; pintar(); return; }
+      if (e.target.closest('[data-zona-varios]')) { zonaModal({ varios: filtrar(rs, estado, opts).filter(puedeZona) }); return; }
+      const z = e.target.closest('[data-zona-de]'); if (z) { zonaModal({ resultado: DB.get('resultados', z.dataset.zonaDe) }); return; }
+      const r = e.target.closest('[data-res]'); if (r) onAbrir(r.dataset.res); });
   }
 
-  return { tituloFinal, planAnotar, estadoSeries, montarSeries, tituloSeries, kmTxt, marcarNoFui, montarBote, botePropuesto, boteDetalle, editorModal, tablaSeries, detalleModal, toggleMedio, delMedio, medioDe, montarSesiones, chipsCategoria, delCat, seriesCategoria, selectCategoria, zonaPicker, setZona, tagCategoria, ausenciaModal, quitarAusencia };
+  return { tituloFinal, planAnotar, estadoSeries, montarSeries, tituloSeries, kmTxt, marcarNoFui, montarBote, botePropuesto, boteDetalle, editorModal, tablaSeries, detalleModal, toggleMedio, delMedio, medioDe, montarSesiones, chipsCategoria, delCat, seriesCategoria, selectCategoria, zonaPicker, setZona, tagCategoria, botonZona, zonaModal, ausenciaModal, quitarAusencia };
 })();

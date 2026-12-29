@@ -1230,3 +1230,12 @@ a.pill { text-decoration: none; }
 .gd-pista b { position: absolute; top: 1px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--muted); }
 .gd-fila.on .gd-pista i, .gd-fila.on .gd-pista b { background: var(--green); }
 .gd-tabla th, .gd-tabla td { white-space: nowrap; overflow-wrap: normal; word-break: normal; padding-left: 9px; padding-right: 9px; }
+
+/* La zona como botón (entrenador): se toca para cambiarla */
+.cat-btn { cursor: pointer; position: relative; margin-right: 6px; }
+.cat-btn::after { content: ''; position: absolute; inset: -9px -6px; } /* más fácil de tocar */
+.cat-btn:hover { border-color: var(--c); }
+.cat-btn:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+/* Los tiempos nunca se parten en varios renglones: si no entran, la tabla se desliza */
+.table-wrap td.num, .table-wrap td.mono, .table-wrap .series-t td.r { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
+.table-wrap table.t td:has(.cat-btn) { min-width: 130px; }
