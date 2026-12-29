@@ -134,6 +134,13 @@ const Logic = (() => {
   const eqOk = (id, q) => !q || (Array.isArray(q) ? q.includes(id) : id === q);
   /* El equipo es solo una categoría: los entrenos son de todo el club y cualquiera puede ir.
      e.equipos = categorías del entreno (vacío = todo el club); e.equipoId = la primera o '' */
+  // Id del resultado de un entreno. Si ese id ya lo tiene otro trabajo (se anotó acá y después se pasó
+  // a otro entreno o a sesión libre), no se usa: lo pisaría
+  function idResultado(entrenoId, depId) {
+    if (!entrenoId) return undefined;
+    const id = `res_${entrenoId}_${depId}`, x = DB.get('resultados', id);
+    return x && x.entrenoId !== entrenoId ? undefined : id;
+  }
   const equiposEntreno = (e) => (!e ? [] : Array.isArray(e.equipos) && e.equipos.length ? e.equipos.filter(Boolean) : e.equipoId ? [e.equipoId] : []);
   // Para filtrar por equipo: entra si es de ese equipo o de todo el club
   const entrenoDeEquipo = (e, q) => { const l = equiposEntreno(e); return !q || !l.length || (Array.isArray(q) ? q.some((x) => l.includes(x)) : l.includes(q)); };
@@ -500,7 +507,7 @@ const Logic = (() => {
   function colorEquipo(id) { const e = equipo(id); return e ? e.color : '#9aa4b2'; }
   function nombreDep(id) { const d = DB.get('deportistas', id); return d ? d.nombre : '—'; }
 
-  return { desacumular, intervalos,
+  return { desacumular, intervalos, idResultado,
     TIPOS, porKm, ritmoTipo, etqRitmo, etqLista, nombreRitmo, conFoto, ANOTA, MODALIDADES, CLASES, PLAZAS, NOMBRE_CLASE, VIENTOS, AGUAS, boteDe, claseDe, companerosDe, boteTxt, ultimoBote, anotadoPorTripulacion, conTimonel, esShell, METRICAS,
     armarResultado, recalcularTodos, conCategoriaManual, equipo, equipos, equiposDe, enEquipo, nombresEquipos, conEquipos, equiposEntreno, entrenoDeEquipo, eqDeEntreno, deportistasDe, entrenosDia, entrenosRango, resultadoDe, resultadosDep,
     eventosOrden, eventosDe, topEntreno, anotaronEntreno, activo, activos, antiguos, MOTIVOS_AUS, idAusencia, ausenciaDe, txtAusencia, PLAZO_ANOTAR, pideDatos, estadoAsistencia, firma, quienAnoto, RANK_METRICAS, RANK_PERIODOS, tablaRanking, FUNCIONES, funcion, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, nombreBote, mejores, metrosMes, colorEquipo, nombreDep, CATEGORIAS, categoriaDe, categoriaAuto, esPieza2000, infoCategoria, es2000, tiempo2000, ZONAS_DEF, ZONAS, normZona, zonasConfig, zonaPorRitmo, rangoTxt,

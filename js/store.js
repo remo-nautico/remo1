@@ -135,6 +135,7 @@ const DB = (() => {
     if (!session || !session.clubId) return;
     clearTimeout(tGuardar);
     tGuardar = setTimeout(() => {
+      if (!session || !session.clubId) return;
       IDB.set(claveSnap(), { v: SNAP_V, clubId: session.clubId, rol: session.rol, nombre: session.nombre, club, miembros: miembrosCache, filas: filasDeCache(), marca });
     }, 400);
   }
@@ -435,6 +436,7 @@ const DB = (() => {
     if (session && session.userId) {
       try { await subirCola(); } catch (e) { /* sin señal */ }
       if (cola.size && !confirm(`Hay ${cola.size} cambios sin subir porque no hay conexión. Si cerrás sesión se pierden. ¿Cerrar igual?`)) return false;
+      clearTimeout(tGuardar); // si no, lo guardado volvía a escribirse después de salir
       await Promise.all([IDB.del(claveSnap()), IDB.del(claveCola())]);
     }
     cola = new Map(); marca = null; miembrosCache = []; derivados = new Set();
@@ -442,6 +444,7 @@ const DB = (() => {
     saliendo = true;
     try { if (sb) await sb.auth.signOut({ scope: 'local' }); } finally { saliendo = false; }
     vencida = false;
+    clearTimeout(tGuardar);
     session = null; club = null; cache = vacio();
     localStorage.removeItem(LS_SESION);
     pintarEstado();

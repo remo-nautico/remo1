@@ -93,20 +93,19 @@ const U = (() => {
   // 107.6 → "1:47.6"
   function fmtTiempo(seg, dec = 1) {
     if (seg === null || seg === undefined || !isFinite(seg)) return '—';
-    const neg = seg < 0; seg = Math.abs(seg);
+    // Se redondea antes de separar: 119,96 es 2:00.0 (no 1:00.0)
+    const neg = seg < 0; seg = Number(Math.abs(seg).toFixed(dec));
     const h = Math.floor(seg / 3600);
     const m = Math.floor((seg % 3600) / 60);
-    let s = seg - h * 3600 - m * 60;
-    let sStr = s.toFixed(dec);
-    if (Number(sStr) >= 60) { sStr = (0).toFixed(dec); }
-    const sPad = sStr.padStart(dec ? 3 + dec : 2, '0');
+    const sPad = (seg - h * 3600 - m * 60).toFixed(dec).padStart(dec ? 3 + dec : 2, '0');
     const out = h ? `${h}:${pad(m)}:${sPad}` : `${m}:${sPad}`;
     return (neg ? '-' : '') + out;
   }
   function fmtDuracion(seg) {
+    seg = Math.round(seg || 0);
     if (!seg) return '';
     if (seg % 60 === 0) return `${seg / 60}'`;
-    return `${Math.floor(seg / 60)}'${pad(Math.round(seg % 60))}"`;
+    return `${Math.floor(seg / 60)}'${pad(seg % 60)}"`;
   }
   // Concept2: vatios = 2.80 / (seg por metro)^3
   function vatiosDeParcial(parcial) { if (!parcial) return null; return Math.round(2.8 / Math.pow(parcial / 500, 3)); }
@@ -177,14 +176,15 @@ const U = (() => {
       </div>`;
     document.body.appendChild(wrap);
     document.body.classList.add('no-scroll');
+    // Escape cierra solo la ventana de más arriba (y no las que cuidan lo escrito)
+    const keyH = (e) => { if (e.key === 'Escape' && !e.defaultPrevented && !cuidar && $$('.modal-bg').pop() === wrap) { e.preventDefault(); close(); } };
     const close = () => {
-      wrap.remove();
+      wrap.remove(); document.removeEventListener('keydown', keyH);
       if (!$('.modal-bg')) document.body.classList.remove('no-scroll');
       if (onClose) onClose();
     };
     wrap.addEventListener('mousedown', (e) => { if (e.target === wrap && !cuidar) close(); }); // cuidar: tocar afuera no cierra (se perdería lo escrito)
     $$('[data-close]', wrap).forEach((b) => b.addEventListener('click', close));
-    const keyH = (e) => { if (e.key === 'Escape' && document.body.lastElementChild === wrap) { close(); document.removeEventListener('keydown', keyH); } };
     document.addEventListener('keydown', keyH);
     if (onMount) onMount(wrap, close);
     const first = $('input:not([type=hidden]):not([type=checkbox]), select, textarea', wrap);

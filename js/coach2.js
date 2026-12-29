@@ -53,7 +53,7 @@
       cuerpo = incs.length ? `<div class="col gap">${incs.map((i) => {
         const b = i.barcoId ? DB.get('barcos', i.barcoId) : null; const r = i.remoId ? DB.get('remos', i.remoId) : null;
         return `<div class="card tight ${i.resuelta ? '' : 'hl-red'}"><div class="row gap top">
-          <div class="grow"><div class="row gap-s"><b>${esc(b ? b.nombre : r ? r.nombre : 'General')}</b>${i.resuelta ? '<span class="tag green">Resuelta</span>' : '<span class="tag red">Abierta</span>'}</div>
+          <div class="grow"><div class="row gap-s"><b>${esc(b ? b.nombre : r ? r.nombre : 'General')}</b>${i.resuelta ? '<span class="tag green">Resuelta</span>' : '<span class="tag red">Abierta</span>'}${i.pideFuera && !i.resuelta ? ' <span class="tag amber">Pide dejarlo fuera de servicio</span>' : ''}</div>
           <div class="mt-s">${esc(i.texto)}</div><div class="xs muted mt-s">${U.fechaMedia(i.fecha)} · ${esc(i.autorNombre || '')}</div></div>
           <button class="btn sm" data-resolver="${i.id}">${i.resuelta ? 'Reabrir' : `${ICON.check} Resolver`}</button>
           <button class="icon-btn sm" data-del-inc="${i.id}">${ICON.trash}</button></div></div>`;
@@ -134,14 +134,14 @@
           ${rs.length ? `<optgroup label="Remos">${rs.map((r) => `<option value="r:${r.id}">${esc(r.nombre)}</option>`).join('')}</optgroup>` : ''}
         </select></div>
         <div class="field"><label>Qué pasó</label><textarea name="texto" required placeholder="Ej: el carro del asiento 3 se traba"></textarea></div>
-        <label class="check mb"><input type="checkbox" name="fuera"> Dejarlo fuera de servicio hasta que se arregle</label>
+        <label class="check mb"><input type="checkbox" name="fuera"> ${DB.session.rol === 'entrenador' ? 'Dejarlo fuera de servicio hasta que se arregle' : 'Pedir que quede fuera de servicio hasta que se arregle'}</label>
         <div class="row gap end"><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn solid-danger">Reportar</button></div></form>`,
       onMount: (el, close) => {
         $('form', el).onsubmit = (ev) => {
           ev.preventDefault();
           const f = U.formData(ev.target);
           const [k, id] = (f.obj || ':').split(':');
-          DB.put('incidencias', { barcoId: k === 'b' ? id : null, remoId: k === 'r' ? id : null, texto: f.texto, fecha: U.hoy(), autorId: DB.session.userId, autorNombre: DB.session.nombre, resuelta: false });
+          DB.put('incidencias', { barcoId: k === 'b' ? id : null, remoId: k === 'r' ? id : null, texto: f.texto, fecha: U.hoy(), autorId: DB.session.userId, autorNombre: DB.session.nombre, resuelta: false, pideFuera: !!f.fuera && DB.session.rol !== 'entrenador' });
           if (f.fuera && k === 'b' && DB.session.rol === 'entrenador') DB.put('barcos', { ...DB.get('barcos', id), estado: 'fuera' });
           if (f.fuera && k === 'r' && DB.session.rol === 'entrenador') DB.put('remos', { ...DB.get('remos', id), estado: 'fuera' });
           close(); U.toast('Incidencia reportada. ¡Gracias!', 'ok'); if (ok) ok();
@@ -219,6 +219,7 @@
           const f = U.formData(e.target);
           if (f.fechaFin && f.fechaFin < f.fecha) { U.toast('La fecha "hasta" es anterior a "desde".', 'error'); return; }
           DB.put('eventos', { ...x, ...f, equipos: f.equipos || [], convocados: x.convocados || [] });
+          st.evTemporada = f.fecha.slice(0, 4); // si es del año que viene, que se vea al guardar
           close(); U.toast('Evento guardado', 'ok'); ok();
         };
       },
@@ -227,14 +228,22 @@
   function convocatoriaModal(ev, ok) {
     const eqs = Logic.equipos().filter((q) => !ev.equipos || !ev.equipos.length || ev.equipos.includes(q.id));
     const sel = new Set(ev.convocados || []);
+    const grupos = eqs.map((q) => ({ id: q.id, nombre: q.nombre, color: q.color, deps: Logic.deportistasDe(q.id) }));
+    // Los que no están en esos equipos: sin equipo (si es de todo el club) o ya convocados de otro equipo
+    const vistos = new Set(grupos.flatMap((g) => g.deps.map((d) => d.id)));
+    const resto = Logic.activos().filter((d) => !vistos.has(d.id) && (sel.has(d.id) || !ev.equipos || !ev.equipos.length)).sort((a, b) => a.nombre.localeCompare(b.nombre));
+    if (resto.length) grupos.push({ id: 'otros', nombre: ev.equipos && ev.equipos.length ? 'De otros equipos' : 'Sin equipo', color: 'var(--muted)', deps: resto });
     U.modal({
       titulo: 'Convocatoria', sub: ev.nombre, ancho: 560,
-      html: `<form>${eqs.map((q) => `<div class="row between mt mb-s"><span class="row gap-s"><span class="dot round" style="background:${q.color}"></span><b>${esc(q.nombre)}</b></span><button type="button" class="link small" data-todos="${q.id}">Marcar todos</button></div>
-        <div class="card tight">${Logic.deportistasDe(q.id).map((d) => `<label class="check" style="padding:5px 0"><input type="checkbox" name="c" data-multi value="${d.id}" data-eq="${q.id}" ${sel.has(d.id) ? 'checked' : ''}> ${esc(d.nombre)}</label>`).join('') || '<span class="small muted">Sin deportistas</span>'}</div>`).join('')}
+      html: `<form>${grupos.map((q) => `<div class="row between mt mb-s"><span class="row gap-s"><span class="dot round" style="background:${q.color}"></span><b>${esc(q.nombre)}</b></span><button type="button" class="link small" data-todos="${q.id}">Marcar todos</button></div>
+        <div class="card tight">${q.deps.map((d) => `<label class="check" style="padding:5px 0"><input type="checkbox" name="c" data-multi value="${d.id}" data-eq="${q.id}" ${sel.has(d.id) ? 'checked' : ''}> ${esc(d.nombre)}</label>`).join('') || '<span class="small muted">Sin deportistas</span>'}</div>`).join('')}
         <div class="row gap end mt"><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn primary">Guardar convocatoria</button></div></form>`,
       onMount: (el, close) => {
-        U.on(el, 'click', '[data-todos]', (e, b) => $$(`[data-eq="${b.dataset.todos}"]`, el).forEach((c) => { c.checked = true; }));
-        $('form', el).onsubmit = (e) => { e.preventDefault(); const f = U.formData(e.target); DB.put('eventos', { ...ev, convocados: f.c || [] }); close(); U.toast(`${(f.c || []).length} convocados`, 'ok'); ok(); };
+        // Quien está en dos equipos aparece dos veces: las dos marcas van juntas
+        const igualar = (c) => $$('[name=c]', el).forEach((x) => { if (x.value === c.value) x.checked = c.checked; });
+        U.on(el, 'click', '[data-todos]', (e, b) => $$(`[data-eq="${b.dataset.todos}"]`, el).forEach((c) => { c.checked = true; igualar(c); }));
+        el.addEventListener('change', (e) => { if (e.target.name === 'c') igualar(e.target); });
+        $('form', el).onsubmit = (e) => { e.preventDefault(); const cs = [...new Set(U.formData(e.target).c || [])]; DB.put('eventos', { ...ev, convocados: cs }); close(); U.toast(`${cs.length} convocado${cs.length === 1 ? '' : 's'}`, 'ok'); ok(); };
       },
     });
   }
@@ -482,7 +491,7 @@
         },
       });
     });
-    U.on(main, 'click', '[data-copiar]', () => { navigator.clipboard?.writeText(DB.club.codigo || ''); U.toast('Código copiado'); });
+    U.on(main, 'click', '[data-copiar]', () => { const cod = DB.club.codigo || ''; (navigator.clipboard ? navigator.clipboard.writeText(cod) : Promise.reject()).then(() => U.toast('Código copiado', 'ok'), () => U.toast(`No se pudo copiar. El código es ${cod}`, 'error')); });
     U.on(main, 'click', '[data-eq-nuevo]', () => equipoModal(null));
     U.on(main, 'click', '[data-eq]', (e, b) => equipoModal(DB.get('equipos', b.dataset.eq)));
   };
@@ -636,8 +645,12 @@
         const del = $('[data-del]', el);
         if (del) del.onclick = async () => {
           if (!(await U.confirmar(`¿Quitar a ${d.nombre}? Sus resultados se conservan pero deja de aparecer en el equipo.`, { ok: 'Quitar', peligro: true }))) return;
-          try { await DB.quitarMiembro(d.id); } catch (err) { DB.del('deportistas', d.id); }
-          close(); location.hash = '#/equipo/' + d.equipoId + '/deportistas';
+          try { await DB.quitarMiembro(d.id); } catch (err) {
+            // Con cuenta propia hay que quitarlo en el servidor: si falló, sigue en el club
+            if (DB.tieneCuenta(d.id)) { U.toast(err.message, 'error'); return; }
+            DB.del('deportistas', d.id);
+          }
+          close(); location.hash = Logic.equipo(d.equipoId) ? '#/equipo/' + d.equipoId + '/deportistas' : '#/remeros';
         };
         $('form', el).onsubmit = (e) => {
           e.preventDefault();
@@ -728,6 +741,14 @@
     ['sexo', 'nacimiento', 'peso', 'altura', 'objetivos'].forEach((k) => { if (vacio(ficha[k]) && !vacio(viejo[k])) ficha[k] = viejo[k]; });
     if (viejo.objetivos && viejo.objetivos.length && nuevo.objetivos && nuevo.objetivos.length) ficha.objetivos = [...nuevo.objetivos, ...viejo.objetivos];
     if (viejo.alta && (!ficha.alta || viejo.alta < ficha.alta)) ficha.alta = viejo.alta;
+    // Los pesos de cada máquina: se juntan los dos historiales (si coincide el día, queda el de la cuenta nueva)
+    if (viejo.pesos) {
+      ficha.pesos = { ...(nuevo.pesos || {}) };
+      Object.entries(viejo.pesos).forEach(([maq, h]) => {
+        const suyos = ficha.pesos[maq] || [], dias = new Set(suyos.map((x) => x.f));
+        ficha.pesos[maq] = [...(h || []).filter((x) => !dias.has(x.f)), ...suyos].sort((x, y) => x.f.localeCompare(y.f));
+      });
+    }
     ficha.tutorial = Math.max(viejo.tutorial || 0, nuevo.tutorial || 0) || undefined;
     const eqs = [...new Set([...Logic.equiposDe(nuevo), ...Logic.equiposDe(viejo)])];
     const { retirado, retiroFecha, retiroMotivo, retiroNota, ...sinRetiro } = ficha;
@@ -860,7 +881,7 @@
     U.on(main, 'click', '[data-rant]', (e, b) => { R.ant = b.dataset.rant === '1'; R.eq = ''; re(); });
     U.on(main, 'click', '[data-dep]', (e, r) => { location.hash = '#/deportista/' + r.dataset.dep; });
     U.on(main, 'click', '[data-nuevo]', () => deportistaModal(null, R.eq && R.eq !== 'sin' ? R.eq : '', re));
-    U.on(main, 'click', '[data-integrantes]', () => integrantesModal('', re));
+    U.on(main, 'click', '[data-integrantes]', () => integrantesModal('todos', re));
     U.on(main, 'click', '[data-csv]', () => {
       U.descargarCSV(R.ant ? 'antiguos-remeros' : 'remeros-del-club', [['Nombre', 'Mail', 'Usuario', 'Equipos', 'Sexo', 'Nacimiento', 'Peso', 'Altura', 'Sesiones 30 d', 'Sesiones ergo', 'Sesiones agua', 'Metros mes', 'Mejor 2000', 'Mejor /500'],
         ...datos.map((x) => [x.d.nombre, cuentaDe(x.d.id).mail, cuentaDe(x.d.id).usuario || '', Logic.nombresEquipos(x.d), x.d.sexo, x.d.nacimiento, x.d.peso, x.d.altura, x.n30, x.ergo, x.agua, x.mes, x.m.mejor2000 ? U.fmtTiempo(x.m.mejor2000) : '', x.m.mejorParcial ? U.fmtTiempo(x.m.mejorParcial) : ''])]);
@@ -1008,7 +1029,7 @@
         <div class="pills"><button class="pill ${!st.trClase ? 'on' : ''}" data-cl="">Todo</button>${clases.map((c) => `<button class="pill ${st.trClase === c ? 'on' : ''}" data-cl="${esc(c)}">${esc(c)}</button>`).join('')}</div></div>
       ${trs.length ? `<div class="crew-grid">${trs.map((t) => {
         const b = DB.get('barcos', t.barcoId);
-        const mejor = (t.tiempos || []).reduce((a, x) => (!a || x.tiempo < a.tiempo ? x : a), null);
+        const mejor = (t.tiempos || []).reduce((a, x) => (!a || x.tiempo / (x.distancia || 500) < a.tiempo / (a.distancia || 500) ? x : a), null); // por ritmo: un 500 no le gana a un 2000 por ser más corto
         const ult = (t.tiempos || []).slice(-1)[0];
         const plazas = Logic.PLAZAS[t.clase] || t.asientos.length;
         const timonel = ['4+', '8+'].includes(t.clase);

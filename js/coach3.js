@@ -460,8 +460,9 @@
   V.comparar = (host) => {
     const main = vista(host);
     const todos = Logic.deportistasDe();
-    if (!st.cmpA && todos[0]) st.cmpA = todos[0].id;
-    if (!st.cmpB && todos[1]) st.cmpB = todos[1].id;
+    const esta = (id) => todos.some((d) => d.id === id); // puede haber dejado el remo
+    if (!esta(st.cmpA)) st.cmpA = (todos.find((d) => d.id !== st.cmpB) || {}).id;
+    if (!esta(st.cmpB)) st.cmpB = (todos.find((d) => d.id !== st.cmpA) || {}).id;
     const hoy = U.hoy(), desde30 = U.addDias(hoy, -30);
     const ficha = (id) => {
       const d = DB.get('deportistas', id);

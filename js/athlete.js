@@ -356,7 +356,9 @@ const Athlete = (() => {
   // La foto va a la fila de la IA: se lee junto con otras (de a 3) o a los 15 minutos
   async function leerFotos(host, files) {
     const me = yo();
+    const f0 = flow;
     const chicas = await Fotos.prepararChicas(files).catch(() => null);
+    if (flow !== f0) return; // salió mientras se preparaba la foto
     if (!chicas || !chicas.length) {
       U.toast('No se pudo abrir la foto. Probá de nuevo.', 'error');
       flow.paso = flow.plan.length ? 'modo' : 'mano';
@@ -367,7 +369,7 @@ const Athlete = (() => {
       if (files.length > Fotos.MAX_GUARDAR) U.toast(`Van ${Fotos.MAX_GUARDAR} fotos por trabajo: se mandaron las primeras ${Fotos.MAX_GUARDAR} de ${files.length}`, 'error');
       Fotos.procesarFila().catch(() => {}); // si ya hay 3 esperando, sale ahora
     }
-    pintarFlow(host);
+    if (/^#\/ergo/.test(location.hash)) pintarFlow(host); // si cambió de pestaña, no se le tapa la pantalla
   }
 
   function pasos() {
@@ -509,7 +511,7 @@ const Athlete = (() => {
         if (flow !== f) return; // ya se envió (doble toque)
         const me = yo();
         const r = DB.put('resultados', Logic.armarResultado({
-          id: f.entrenoId ? `res_${f.entrenoId}_${me.id}` : undefined,
+          id: Logic.idResultado(f.entrenoId, me.id),
           deportistaId: me.id, entrenoId: f.entrenoId, fecha: f.fecha, tipo: f.tipo, titulo: f.titulo || 'Sesión libre',
           series: f.series, corrido: !!f.corrido, energia: f.energia, coste: f.coste, comentario: f.comentario, fuente: f.fuente, creado: new Date().toISOString(), ...Logic.firma(),
           ...(f.tipo === 'agua' ? { bote: f.bote, condiciones: f.condiciones, grupo: f.grupo || (f.bote && f.bote.tripulacion.filter(Boolean).length > 1 ? U.uid() : null) } : {}),
@@ -858,7 +860,7 @@ const Athlete = (() => {
     // El último entreno de mi equipo que tiene parciales anotados
     const ult = DB.where('entrenos', (e) => e.fecha <= hoy && (e.tipo === 'ergo' || e.tipo === 'agua') && Logic.entrenoDeEquipo(e, eqs))
       .sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.hora || '').localeCompare(a.hora || ''))
-      .find((e) => DB.where('resultados', (r) => r.entrenoId === e.id && r.parcial).length);
+      .find((e) => DB.where('resultados', (r) => r.entrenoId === e.id && r.parcial && !r.incompleto).length);
     let cuerpo;
     if (!Logic.rankingsConfig().compararEntrenos) cuerpo = '<div class="empty">Tu entrenador desactivó la tabla por ahora.</div>';
     else if (!ult) cuerpo = '<div class="empty">Cuando tu equipo anote un entreno de ergómetro o de agua, acá vas a ver la tabla de parciales.</div>';
@@ -943,12 +945,13 @@ const Athlete = (() => {
     $('[data-f]', main).onsubmit = (e) => {
       e.preventDefault();
       const f = U.formData(e.target);
-      DB.put('deportistas', { ...me, ...f, peso: U.leerNum(f.peso) || null, altura: U.leerAltura(f.altura) });
+      DB.put('deportistas', { ...yo(), ...f, peso: U.leerNum(f.peso) || null, altura: U.leerAltura(f.altura) });
       U.toast('Guardado', 'ok');
     };
     U.on(main, 'click', '[data-clave-ia]', async () => { await Gemini.pedirClave(); vPerfil(host); });
     U.on(main, 'click', '[data-logout]', () => App.logout());
   }
 
-  return { render };
+  // ¿Está anotando algo o conectado al ergómetro? (para no recargar la app en el medio)
+  return { render, ocupado: () => !!flow };
 })();

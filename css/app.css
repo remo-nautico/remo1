@@ -105,6 +105,7 @@ h3 { font-size: 17px; }
 .tag.amber { color: var(--amber); border-color: rgba(255, 181, 71, .45); background: var(--amber-bg); }
 .tag.cyan { color: var(--cyan); border-color: rgba(61, 214, 208, .45); background: var(--cyan-bg); }
 .tag.round { border-radius: 999px; }
+.modal .tag { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex: none; }
 .dot.round { border-radius: 50%; }
 .badge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--green); color: #06130b; font-size: 11.5px; font-weight: 700; font-family: var(--mono); }
@@ -176,7 +177,10 @@ table.t td.r, table.t th.r { text-align: right; }
 .modal-bg { position: fixed; inset: 0; background: rgba(3, 5, 8, .72); backdrop-filter: blur(3px); display: flex; align-items: flex-start; justify-content: center; padding: 6vh 16px 24px; z-index: 100; overflow-y: auto; animation: fade .15s; }
 .modal { background: var(--panel); border: 1px solid var(--line2); border-radius: 14px; width: 100%; box-shadow: 0 30px 80px rgba(0, 0, 0, .55); animation: pop .18s; }
 .modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 18px 20px 0; }
-.modal-body { padding: 16px 20px 20px; }
+.modal-head > div { min-width: 0; }
+.modal-head h2, .modal-head .eyebrow { overflow-wrap: anywhere; }
+.modal-head .icon-btn { flex: none; }
+.modal-body { padding: 16px 20px 20px; overflow-wrap: anywhere; }
 @keyframes fade { from { opacity: 0; } }
 @keyframes pop { from { transform: translateY(8px) scale(.98); opacity: 0; } }
 .toast { position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 20px); background: #1b232d; border: 1px solid var(--line2); color: var(--text); padding: 11px 18px; border-radius: 10px; font-size: 14px; opacity: 0; pointer-events: none; transition: all .2s; z-index: 200; max-width: min(92vw, 520px); text-align: center; box-shadow: 0 10px 30px rgba(0, 0, 0, .4); }
@@ -209,7 +213,7 @@ body.ath .toast { bottom: 96px; }
 /* ============================================================
    ENTRENADOR (escritorio)
    ============================================================ */
-.coach { display: grid; grid-template-columns: 248px 1fr; min-height: 100vh; }
+.coach { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; }
 .side { position: sticky; top: 0; height: 100vh; overflow-y: auto; border-right: 1px solid var(--line); background: var(--bg2); padding: 18px 12px 24px; display: flex; flex-direction: column; }
 .side .club { padding: 4px 10px 18px; }
 .side .club .n { color: var(--muted); font-size: 13px; margin-top: 4px; }
@@ -438,7 +442,7 @@ body.ath { background: #05070a; }
   .cal-layout { grid-template-columns: 1fr; }
 }
 @media (max-width: 860px) {
-  .coach { grid-template-columns: 1fr; }
+  .coach { grid-template-columns: minmax(0, 1fr); }
   .side { position: fixed; z-index: 60; left: 0; top: 0; width: 270px; transform: translateX(-100%); transition: transform .2s; box-shadow: 0 0 60px rgba(0, 0, 0, .6); }
   .coach.menu-open .side { transform: none; }
   .coach.menu-open::after { content: ''; position: fixed; inset: 0; background: rgba(0, 0, 0, .5); z-index: 55; }

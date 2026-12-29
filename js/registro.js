@@ -274,7 +274,7 @@ const Registro = (() => {
     const ss = base.series.map((s, i) => ({ ...s, ppm: existente && existente.series && existente.series[i] ? existente.series[i].ppm ?? null : null }));
     return Logic.armarResultado({
       ...(existente || {}),
-      id: existente ? existente.id : base.entrenoId ? `res_${base.entrenoId}_${depId}` : undefined,
+      id: existente ? existente.id : Logic.idResultado(base.entrenoId, depId),
       deportistaId: depId, entrenoId: base.entrenoId, fecha: base.fecha, tipo: 'agua', titulo: base.titulo,
       categoria: base.categoria, incompleto: base.incompleto, series: ss, corrido: !!base.corrido,
       bote: { ...b, asiento: b.tripulacion.indexOf(depId) }, condiciones: base.condiciones, grupo: base.grupo,
@@ -292,7 +292,9 @@ const Registro = (() => {
     const e = opts.entreno || null;
     const dep = DB.get('deportistas', opts.deportistaId);
     const tipo = r.tipo || (e && e.tipo) || opts.tipo || 'ergo';
-    const entrenosDep = dep ? DB.where('entrenos', (x) => x.fecha <= U.hoy() && x.fecha >= U.addDias(U.hoy(), -21)).sort((a, b) => b.fecha.localeCompare(a.fecha)) : [];
+    // Los de las últimas 3 semanas y siempre el que ya tiene: si no, al guardar uno viejo quedaba como sesión libre
+    const entActual = r.entrenoId || (e && e.id);
+    const entrenosDep = dep ? DB.where('entrenos', (x) => x.id === entActual || (x.fecha <= U.hoy() && x.fecha >= U.addDias(U.hoy(), -21))).sort((a, b) => b.fecha.localeCompare(a.fecha)) : [];
     const html = `
       <form class="reg-form">
         ${opts.fotos && opts.fotos.length ? `<div class="thumbs mb">${opts.fotos.map((f) => `<img src="${f.url}" alt="">`).join('')}</div>` : ''}
@@ -301,7 +303,7 @@ const Registro = (() => {
           <div class="field"><label>Tipo</label><select name="tipo">${Object.entries(Logic.TIPOS).map(([k, t]) => `<option value="${k}" ${k === tipo ? 'selected' : ''}>${t.nombre}</option>`).join('')}</select></div>
           <div class="field full"><label>Entreno del plan</label>
             <select name="entrenoId"><option value="">— Sesión libre (no está en el plan) —</option>
-              ${entrenosDep.map((x) => `<option value="${x.id}" ${(r.entrenoId || (e && e.id)) === x.id ? 'selected' : ''}>${U.fechaCorta(x.fecha)} · ${esc(x.titulo)}</option>`).join('')}
+              ${entrenosDep.map((x) => `<option value="${x.id}" ${entActual === x.id ? 'selected' : ''}>${U.fechaCorta(x.fecha)} · ${esc(x.titulo)}</option>`).join('')}
             </select></div>
           <div class="field full"><label>Descripción</label><input name="titulo" value="${esc(r.titulo || (e && e.titulo) || opts.titulo || '')}" placeholder="Ej: 8 × 500 m r 2'"></div>
           <label class="check full mb-s"><input type="checkbox" name="incompleto" ${r.incompleto ? 'checked' : ''}> No lo terminé <span class="xs muted">(queda anotado pero no cuenta para marcas ni rankings)</span></label>
@@ -375,12 +377,20 @@ const Registro = (() => {
           const f = U.formData(ev.target);
           const ss = await series.confirmar({ conservar: !!opts.resultado || !!opts.series, vacio: f.tipo === 'gimnasio' }).finally(() => { guardando = false; });
           if (!ss || !el.isConnected) return;
+          // Ese entreno ya tenía otro resultado: no se pisa sin avisar
+          const otro = f.entrenoId ? Logic.resultadoDe(f.entrenoId, opts.deportistaId) : null;
+          if (otro && otro.id !== r.id) {
+            guardando = true;
+            const si = await U.confirmar('Ese entreno ya tiene un resultado anotado. ¿Reemplazarlo por este?', { ok: 'Reemplazar', peligro: true });
+            guardando = false;
+            if (!si || !el.isConnected) return;
+          }
           const enAgua = f.tipo === 'agua';
           const bc = enAgua ? boteCtl.leer() : null;
           const companeros = enAgua ? bc.bote.tripulacion.filter((d) => d && d !== opts.deportistaId) : [];
           const res = DB.put('resultados', Logic.armarResultado({
             ...r,
-            id: r.id || (f.entrenoId ? `res_${f.entrenoId}_${opts.deportistaId}` : undefined),
+            id: r.id || Logic.idResultado(f.entrenoId, opts.deportistaId),
             deportistaId: opts.deportistaId,
             entrenoId: f.entrenoId || null,
             fecha: f.fecha, tipo: f.tipo, titulo: tituloFinal(f.titulo, ss, f.tipo, series.corrido(), !!f.entrenoId) || 'Sesión', corrido: series.corrido(),
@@ -397,6 +407,7 @@ const Registro = (() => {
             condiciones: enAgua && (bc.condiciones.viento || bc.condiciones.agua) ? bc.condiciones : null,
             grupo: enAgua && companeros.length ? r.grupo || U.uid() : null,
           }));
+          if (otro && otro.id !== res.id) DB.del('resultados', otro.id);
           // El entrenador puede anotar el mismo trabajo a toda la tripulación de una vez
           let nTrip = 0;
           if (enAgua && companeros.length && f.a_tripulacion && DB.session.rol === 'entrenador') {
