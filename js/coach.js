@@ -70,8 +70,8 @@ const Coach = (() => {
       </nav>
       <div class="side-foot">
         <div class="row gap" style="padding:8px 10px">
-          <span class="avatar">${U.iniciales(DB.session.nombre)}</span>
-          <div class="grow"><div class="small ellipsis">${esc(DB.session.nombre)}</div><div class="xs muted">Entrenador</div></div>
+          <span class="avatar ${Logic.esJefe(DB.session.userId) ? 'jefe' : ''}">${U.iniciales(DB.session.nombre)}</span>
+          <div class="grow"><div class="small ellipsis">${esc(DB.session.nombre)}</div><div class="xs muted">${Logic.esJefe(DB.session.userId) ? '<span class="txt-jefe">Jefe</span>' : 'Entrenador'}</div></div>
           <button class="icon-btn sm" data-logout title="Cerrar sesión">${ICON.logout}</button>
         </div>
       </div>`;
@@ -112,6 +112,7 @@ const Coach = (() => {
     U.$$('[data-ctab]', shell).forEach((a) => a.classList.toggle('on', a.dataset.ctab === tab));
     $('[data-club-m]', shell).textContent = DB.club.nombre || '';
     $('[data-av-m]', shell).textContent = U.iniciales(DB.session.nombre);
+    $('[data-av-m]', shell).classList.toggle('jefe', Logic.esJefe(DB.session.userId));
     return $('.main', root);
   }
 

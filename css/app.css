@@ -1165,3 +1165,11 @@ body.ath .toast { bottom: calc(100px + env(safe-area-inset-bottom)); }
 .records-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
 .records-t td, .records-t th { padding: 9px 7px !important; font-size: 12.5px; }
 .records-t td.num { white-space: nowrap; }
+
+/* Jefe: borde dorado */
+:root { --dorado: #f2c14e; }
+:root[data-tema="claro"] { --dorado: #a87900; }
+.avatar.jefe { border: 2px solid var(--dorado); color: var(--dorado); box-shadow: 0 0 0 2px rgba(242, 193, 78, .22); }
+.tag.jefe { color: var(--dorado); border-color: var(--dorado); background: rgba(242, 193, 78, .1); }
+.txt-jefe { color: var(--dorado); font-weight: 600; }
+.list-item.fila-jefe { border: 1.5px solid var(--dorado); border-radius: var(--r); }

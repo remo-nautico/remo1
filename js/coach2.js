@@ -275,14 +275,23 @@
      ============================================================ */
   V.tecnico = (host) => {
     const main = vista(host);
-    const ents = DB.all('entrenadores').sort((a, b) => a.nombre.localeCompare(b.nombre));
+    const esJ = (x) => Logic.esJefe(x.id);
+    const ents = DB.all('entrenadores').sort((a, b) => esJ(b) - esJ(a) || a.nombre.localeCompare(b.nombre)); // los jefes primero
     main.innerHTML = `<div class="page-head"><div><div class="eyebrow">${esc(DB.club.nombre)}</div><h1>Cuerpo técnico</h1><div class="sub">${ents.length} entrenador${ents.length !== 1 ? 'es' : ''}</div></div></div>
-      <div class="card flush list">${ents.map((x) => `<div class="list-item"><span class="avatar">${U.iniciales(x.nombre)}</span><div class="grow"><b>${esc(x.nombre)}</b>${x.id === DB.session.userId ? ' <span class="tag green">Vos</span>' : ''}<div class="xs muted">${esc(x.email || '')}</div></div>
+      <div class="card flush list">${ents.map((x) => `<div class="list-item wrap ${esJ(x) ? 'fila-jefe' : ''}"><span class="avatar ${esJ(x) ? 'jefe' : ''}">${U.iniciales(x.nombre)}</span><div class="grow" style="min-width:0;flex-basis:150px"><b>${esc(x.nombre)}</b>${esJ(x) ? ' <span class="tag jefe">Jefe</span>' : ''}${x.id === DB.session.userId ? ' <span class="tag green">Vos</span>' : ''}<div class="xs muted">${esc(x.email || '')}</div></div>
+        <button class="btn sm" data-jefe="${x.id}">${esJ(x) ? 'Pasar a entrenador' : 'Hacer jefe'}</button>
         ${x.id !== DB.session.userId ? `<button class="btn sm danger" data-quitar="${x.id}">Quitar</button>` : ''}</div>`).join('')}</div>
       <div class="card mt"><div class="eyebrow">Sumar un entrenador</div><p class="small muted">Pasale el código del club <b class="mono green">${esc(DB.club.codigo || '—')}</b>. Al registrarse elige "Soy entrenador/a" y te aparece en <a href="#/solicitudes">Solicitudes</a> para aprobarlo.</p></div>`;
+    U.on(main, 'click', '[data-jefe]', (e, b) => {
+      const x = DB.get('entrenadores', b.dataset.jefe); if (!x) return;
+      const si = !esJ(x);
+      Logic.ponerJefe(x.id, si);
+      U.toast(`${x.nombre} ${si ? 'ahora es jefe' : 'vuelve a ser entrenador/a'}`, 'ok');
+      Coach.rerender();
+    });
     U.on(main, 'click', '[data-quitar]', async (e, b) => {
       if (!(await U.confirmar('¿Quitar a este entrenador del club?', { ok: 'Quitar', peligro: true }))) return;
-      try { await DB.quitarMiembro(b.dataset.quitar); V.tecnico(host); } catch (err) { U.toast(err.message, 'error'); }
+      try { await DB.quitarMiembro(b.dataset.quitar); if (Logic.esJefe(b.dataset.quitar)) Logic.ponerJefe(b.dataset.quitar, false); V.tecnico(host); } catch (err) { U.toast(err.message, 'error'); }
     });
   };
 

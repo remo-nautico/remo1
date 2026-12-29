@@ -134,6 +134,13 @@ const Logic = (() => {
   const eqOk = (id, q) => !q || (Array.isArray(q) ? q.includes(id) : id === q);
   /* El equipo es solo una categoría: los entrenos son de todo el club y cualquiera puede ir.
      e.equipos = categorías del entreno (vacío = todo el club); e.equipoId = la primera o '' */
+  /* Jefe: un entrenador con otro nombre y el borde dorado. Puede hacer lo mismo, así que en la base sigue
+     siendo "entrenador" (los permisos no cambian) y quiénes son se guarda en ajustes → "jefes" */
+  const jefes = () => (DB.get('ajustes', 'jefes') || {}).ids || [];
+  const esJefe = (id) => !!id && jefes().includes(id);
+  function ponerJefe(id, si) {
+    DB.put('ajustes', { ...(DB.get('ajustes', 'jefes') || {}), id: 'jefes', ids: [...jefes().filter((x) => x !== id), ...(si ? [id] : [])] });
+  }
   // Id del resultado de un entreno. Si ese id ya lo tiene otro trabajo (se anotó acá y después se pasó
   // a otro entreno o a sesión libre), no se usa: lo pisaría
   function idResultado(entrenoId, depId) {
@@ -213,7 +220,7 @@ const Logic = (() => {
     if (r.anotadoPorId && r.anotadoPorId === DB.session.userId) return 'Lo anotaste vos';
     if (propio) return DB.session.userId === r.deportistaId ? 'Lo anotaste vos' : `Lo anotó ${nombreDep(r.deportistaId).split(' ')[0]}`;
     const esEnt = r.anotadoPorRol ? r.anotadoPorRol === 'entrenador' : !!r.anotadoPor && r.fuente !== 'tripulacion';
-    if (esEnt) return `Lo anotó ${r.anotadoPor || 'un entrenador'} (entrenador)`;
+    if (esEnt) return `Lo anotó ${r.anotadoPor || 'un entrenador'} (${esJefe(r.anotadoPorId) ? 'jefe' : 'entrenador'})`;
     return `Lo anotó ${r.anotadoPor || 'un compañero de bote'}${r.anotadoPor ? ' (compañero de bote)' : ''}`;
   }
 
@@ -507,7 +514,7 @@ const Logic = (() => {
   function colorEquipo(id) { const e = equipo(id); return e ? e.color : '#9aa4b2'; }
   function nombreDep(id) { const d = DB.get('deportistas', id); return d ? d.nombre : '—'; }
 
-  return { desacumular, intervalos, idResultado,
+  return { desacumular, intervalos, idResultado, esJefe, ponerJefe,
     TIPOS, porKm, ritmoTipo, etqRitmo, etqLista, nombreRitmo, conFoto, ANOTA, MODALIDADES, CLASES, PLAZAS, NOMBRE_CLASE, VIENTOS, AGUAS, boteDe, claseDe, companerosDe, boteTxt, ultimoBote, anotadoPorTripulacion, conTimonel, esShell, METRICAS,
     armarResultado, recalcularTodos, conCategoriaManual, equipo, equipos, equiposDe, enEquipo, nombresEquipos, conEquipos, equiposEntreno, entrenoDeEquipo, eqDeEntreno, deportistasDe, entrenosDia, entrenosRango, resultadoDe, resultadosDep,
     eventosOrden, eventosDe, topEntreno, anotaronEntreno, activo, activos, antiguos, MOTIVOS_AUS, idAusencia, ausenciaDe, txtAusencia, PLAZO_ANOTAR, pideDatos, estadoAsistencia, firma, quienAnoto, RANK_METRICAS, RANK_PERIODOS, tablaRanking, FUNCIONES, funcion, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, nombreBote, mejores, metrosMes, colorEquipo, nombreDep, CATEGORIAS, categoriaDe, categoriaAuto, esPieza2000, infoCategoria, es2000, tiempo2000, ZONAS_DEF, ZONAS, normZona, zonasConfig, zonaPorRitmo, rangoTxt,
