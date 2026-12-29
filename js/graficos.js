@@ -199,7 +199,7 @@ const Graficos = (() => {
   const n2 = (v) => v.toFixed(2).replace('.', ','), conSigno = (v, f) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${f(Math.abs(v))}`;
   // [nombre, valor, explicación] · solo los que se pueden calcular
   function datos(r) {
-    const c = calculos(r), out = [], pon = (v, n, f, nota) => { if (v != null && Number.isFinite(v)) out.push([n, f(v), nota]); };
+    const d = DB.get('deportistas', r.deportistaId), c = calculos(r), out = [], pon = (v, n, f, nota) => { if (v != null && Number.isFinite(v)) out.push([n, f(v), nota]); };
     pon(c.wkg, 'Vatios por kilo', n2, 'con el peso de su ficha');
     pon(c.pct2000, 'Intensidad', (v) => `${Math.round(v)} %`, 'de los vatios de su mejor 2000');
     pon(c.dpp, 'Metros por palada', (v) => n1(v), 'promedio de todo el trabajo');
@@ -212,8 +212,8 @@ const Graficos = (() => {
     pon(c.cal, 'Calorías', (v) => `≈ ${Math.round(v)}`, 'como las calcula Concept2');
     pon(c.carga, 'Carga', (v) => String(Math.round(v)), 'coste × minutos, sin contar pausas');
     if (r.entrenoId && r.parcial && (DB.session.rol === 'entrenador' || Logic.rankingsConfig().compararEntrenos)) {
-      const l = DB.where('resultados', (x) => x.entrenoId === r.entrenoId && x.parcial && !x.incompleto && x.tipo === r.tipo);
-      if (l.length > 1 && !r.incompleto) out.push(['Puesto', `${l.filter((x) => x.parcial < r.parcial).length + 1}º de ${l.length}`, 'por ritmo, en este entreno']);
+      const l = DB.where('resultados', (x) => x.entrenoId === r.entrenoId && x.parcial && !x.incompleto && x.tipo === r.tipo && Logic.sexoDe(DB.get('deportistas', x.deportistaId)) === Logic.sexoDe(d));
+      if (l.length > 1 && !r.incompleto) out.push(['Puesto', `${l.filter((x) => x.parcial < r.parcial).length + 1}º de ${l.length}`, `por ritmo, en este entreno${{ F: ', entre las chicas', M: ', entre los chicos' }[Logic.sexoDe(d)] || ''}`]);
     }
     return out;
   }
@@ -278,7 +278,8 @@ const Graficos = (() => {
   }
 
   /* ---------------- Todo el equipo en un entreno (entrenador) ---------------- */
-  const delEntreno = (e) => Logic.deportistasDe().map((d) => ({ d, r: Logic.resultadoDe(e.id, d.id) })).filter((x) => x.r && x.r.parcial).sort((a, b) => a.r.parcial - b.r.parcial);
+  // Ordenados por ritmo: primero las chicas, después los chicos
+  const delEntreno = (e) => Logic.porSexo(Logic.deportistasDe().map((d) => ({ d, r: Logic.resultadoDe(e.id, d.id) })).filter((x) => x.r && x.r.parcial).sort((a, b) => a.r.parcial - b.r.parcial)).flatMap((g) => g.l);
   const hayEntreno = (e) => delEntreno(e).length > 0;
   function entreno(e) {
     const l = delEntreno(e);
@@ -291,7 +292,7 @@ const Graficos = (() => {
       ['Spm', (x) => si(x.r.spm, red)], ...(km ? [] : [['M por palada', (x) => si(calc.get(x).dpp, n1)], ['Paladas', (x) => si(calc.get(x).paladas, red)]]),
       ['Parejo', (x) => si(calc.get(x).parejo, (v) => `± ${n1(v)} s`)], ['Caída', (x) => si(calc.get(x).caida, (v) => `${conSigno(+v.toFixed(1), n1)} s`)],
       ['Pulso', (x) => si(x.r.ppm, red)], ['Pulso máx.', (x) => si(calc.get(x).pulsoMax, red)], ...(e.tipo === 'ergo' ? [['W por latido', (x) => si(calc.get(x).wLatido, n2)]] : []),
-      ['Energía', (x) => si(x.r.energia, red)], ['Coste', (x) => si(x.r.coste, red)], ['Carga', (x) => si(calc.get(x).carga, red)]].filter(([n, de], i) => i < 4 || l.some((x) => de(x) !== '—'));
+      ['Energía', (x) => si(x.r.energia, red)], ['Coste', (x) => si(x.r.coste, red)], ['Carga', (x) => si(calc.get(x).carga, red)], ['Sexo', (x) => Logic.sexoDe(x.d) || '—']].filter(([n, de], i) => i < 4 || l.some((x) => de(x) !== '—'));
     let quien = l[0].d.id, med = ms.length ? ms[0].k : '';
     // Cada persona: su promedio (punto) y de su serie más lenta a la más rápida (línea)
     const filas = l.map((x) => { const ps = (x.r.series || []).map((s) => s.parcial).filter(Boolean); return { ...x, a: Math.min(x.r.parcial, ...ps), b: Math.max(x.r.parcial, ...ps) }; });
@@ -299,7 +300,7 @@ const Graficos = (() => {
     U.modal({
       titulo: e.titulo || 'Entreno', sub: `Gráficos del equipo · ${U.fechaMedia(e.fecha)}`, ancho: 820,
       html: `<div class="eyebrow mb-s">Ritmo de cada uno</div>
-        <div class="card flush gd-rank mb-s">${filas.map((f) => `<button type="button" class="gd-fila" data-quien="${esc(f.d.id)}"><span class="ellipsis">${esc(f.d.nombre)}${e.tipo === 'agua' && Logic.claseDe(f.r) ? ` <span class="xs muted">${esc(Logic.claseDe(f.r))}</span>` : ''}</span><span class="gd-pista" title="De ${esc(fmt(f.b))} a ${esc(fmt(f.a))}"><i style="left:${pos(f.b)}%;right:${(100 - pos(f.a)).toFixed(1)}%"></i><b style="left:${pos(f.r.parcial)}%"></b></span><span class="mono">${esc(fmt(f.r.parcial))}</span></button>`).join('')}</div>
+        <div class="card flush gd-rank mb-s">${Logic.porSexo(filas).map((g) => `<div class="gd-grupo eyebrow">${g.t}</div>` + g.l.map((f) => `<button type="button" class="gd-fila" data-quien="${esc(f.d.id)}"><span class="ellipsis">${esc(f.d.nombre)}${e.tipo === 'agua' && Logic.claseDe(f.r) ? ` <span class="xs muted">${esc(Logic.claseDe(f.r))}</span>` : ''}</span><span class="gd-pista" title="De ${esc(fmt(f.b))} a ${esc(fmt(f.a))}"><i style="left:${pos(f.b)}%;right:${(100 - pos(f.a)).toFixed(1)}%"></i><b style="left:${pos(f.r.parcial)}%"></b></span><span class="mono">${esc(fmt(f.r.parcial))}</span></button>`).join('')).join('')}</div>
         <div class="xs muted mb">Punto: su promedio. Línea: de su serie más lenta a la más rápida. A la derecha = más rápido. Tocá a alguien para verlo abajo.</div>
         ${ms.length ? `<div class="eyebrow mb-s">Serie por serie</div>${ms.length > 1 ? `<div class="pills sueltas mb-s">${ms.map((m) => `<button class="pill" data-med="${m.k}">${esc(m.nombre)}</button>`).join('')}</div>` : ''}<div class="gd-ley xs muted mb-s" data-ley></div><div data-caja></div>` : ''}
         <div class="eyebrow mb-s mt">Todos los datos</div>
@@ -315,10 +316,11 @@ const Graficos = (() => {
           if (!ms.length) return;
           const m = ms.find((y) => y.k === med), n = Math.max(...conSeries.map((y) => y.r.series.length)), idx = Array.from({ length: n }, (_, i) => i);
           const de = (y) => idx.map((i) => (y.r.series[i] ? m.de(y.r.series[i]) || null : null));
-          const todos = conSeries.map(de), suyo = (x.r.series || []).length > 1 ? de(x) : idx.map(() => null);
-          $('[data-ley]', el).innerHTML = `<span><i class="gd-l1"></i>${esc(x.d.nombre)}</span>${conSeries.length > 1 ? '<span><i class="gd-l2"></i>Promedio del equipo</span><span><i class="gd-l4"></i>Los demás</span>' : ''}`;
-          grupo($('[data-caja]', el), [{ ...m, vals: suyo, comp: conSeries.length > 1 ? idx.map((i) => prom(todos.map((t) => t[i]))) : null, fondo: conSeries.filter((y) => y !== x).map(de), media: false, alto: 240 }],
-            idx.map((i) => (n > 1 ? i / (n - 1) : 0.5)), idx.map((i) => String(i + 1)), { nombrePt: (i) => `Serie ${i + 1}`, nombreComp: 'equipo' });
+          const sx = Logic.sexoDe(x.d), suGrupo = conSeries.filter((y) => Logic.sexoDe(y.d) === sx); // se compara con su grupo
+          const todos = suGrupo.map(de), suyo = (x.r.series || []).length > 1 ? de(x) : idx.map(() => null);
+          $('[data-ley]', el).innerHTML = `<span><i class="gd-l1"></i>${esc(x.d.nombre)}</span>${suGrupo.length > 1 ? `<span><i class="gd-l2"></i>Promedio ${{ F: 'de las chicas', M: 'de los chicos' }[sx] || 'de su grupo'}</span><span><i class="gd-l4"></i>${sx === 'F' ? 'Las demás' : 'Los demás'}</span>` : ''}`;
+          grupo($('[data-caja]', el), [{ ...m, vals: suyo, comp: suGrupo.length > 1 ? idx.map((i) => prom(todos.map((t) => t[i]))) : null, fondo: suGrupo.filter((y) => y !== x).map(de), media: false, alto: 240 }],
+            idx.map((i) => (n > 1 ? i / (n - 1) : 0.5)), idx.map((i) => String(i + 1)), { nombrePt: (i) => `Serie ${i + 1}`, nombreComp: 'su grupo' });
         };
         pintar(); alCambiarAncho(el.querySelector('.modal-body'), pintar);
         U.on(el, 'click', '[data-quien]', (ev, b) => { quien = b.dataset.quien; pintar(); });
