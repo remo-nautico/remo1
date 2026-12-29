@@ -589,6 +589,7 @@ const Coach = (() => {
       <div class="row gap wrap mb">
         <span class="small">Anotaron: <b class="mono">${ra.anot}/${ra.total}</b>${ra.aus ? ` · <span class="amber">No fueron: <b class="mono">${ra.aus}</b></span>` : ''}${ra.total - ra.anot - ra.aus > 0 ? ` · <span class="muted">Sin anotar: <b class="mono">${ra.total - ra.anot - ra.aus}</b></span>` : ''}</span>
         <span class="grow"></span>
+        ${Graficos.hayEntreno(e) ? `<button class="btn sm primary" data-a="graficos">${ICON.chart} Gráficos y datos</button>` : ''}
         ${e.tipo === 'agua' ? `<button class="btn sm" data-a="botes">${ICON.boat} Armar botes</button>` : ''}
         <button class="btn sm" data-a="editar">${ICON.edit} Editar</button>
         <button class="btn sm" data-a="duplicar">Duplicar</button>
@@ -622,6 +623,7 @@ const Coach = (() => {
         const reabrir = () => { close(); entrenoModal(id, refrescar); if (refrescar) refrescar(); };
         U.on(el, 'click', '[data-a]', async (ev, b) => {
           const a = b.dataset.a;
+          if (a === 'graficos') Graficos.entreno(e);
           if (a === 'botes') { close(); botesModal(id, refrescar); }
           if (a === 'editar') { close(); programarModal({ entreno: e, onOk: refrescar }); }
           if (a === 'duplicar') { close(); const { id: _i, actualizado, fecha, ...resto } = e; programarModal({ base: resto, fecha: U.addDias(fecha, 7), equipos: Logic.equiposEntreno(e), onOk: refrescar }); }

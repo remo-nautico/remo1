@@ -459,10 +459,12 @@ const Registro = (() => {
       titulo: r.titulo || 'Sesión', sub: [dep, U.fechaLarga(r.fecha), tipo, r.corrido && r.series && r.series.length > 1 ? 'de corrido' : ''].filter(Boolean).join(' · '), ancho: 560,
       html: `<div class="row gap wrap mb-s">${tagCategoria(r, true)}${r.incompleto ? '<span class="tag red">No terminado</span>' : ''}${DB.session.rol === 'entrenador' ? `<label class="row gap-s xs muted" style="margin-left:auto;max-width:100%;min-width:0">Zona <select class="input sm" data-cat-rapida style="width:auto;max-width:100%;min-width:0;flex:1;padding:4px 8px">${selectCategoria(r.catEntrenador ? Logic.normZona(r.categoria) : '', Logic.categoriaDe({ ...r, categoria: null, catEntrenador: false }), 'Como el entreno / automática')}</select></label>` : ''}</div>${r.tipo === 'agua' ? boteDetalle(r) : ''}<div class="grid3 mb">${kpi('Metros', r.metros ?? '—')}${kpi('Tiempo', U.fmtTiempo(r.tiempo))}${kpi(Logic.porKm(r.tipo) ? 'Ritmo /km' : '/500', U.fmtTiempo(r.parcial), 'green')}${kpi('Vatios', r.vatios ?? '—')}${kpi('Spm', r.spm ?? '—')}${kpi('Pulso', r.ppm ?? '—')}</div>
         ${r.series && r.series.length ? tablaSeries(r) : ''}
+        ${Graficos.hay(r) ? `<button class="btn block mt" data-graficos>${ICON.chart} Ver gráficos y más datos</button>` : ''}
         <div class="small muted mt">${[r.energia ? `Energía ${r.energia}/5` : '', r.coste ? `Coste ${r.coste}/10` : ''].filter(Boolean).join(' · ')}${r.comentario ? `<br>“${e(r.comentario)}”` : ''}</div>
         <div class="xs dim mt-s">${ICON.user} ${e(Logic.quienAnoto(r))}${r.creado ? ' · ' + e(U.cuando(r.creado.slice(0, 10))) + ' ' + e(new Date(r.creado).toTimeString().slice(0, 5)) : ''}</div>
         <div class="row gap end mt wrap"><button class="btn ${r.incompleto ? '' : 'ghost'}" data-incompleto>${r.incompleto ? `${ICON.check} Marcar como terminado` : `${ICON.x} No terminado`}</button><span class="grow"></span><button class="btn" data-edit>${ICON.edit} Editar</button><button class="btn primary" data-close>Cerrar</button></div>`,
       onMount: (el, close) => {
+        const g = el.querySelector('[data-graficos]'); if (g) g.onclick = () => Graficos.abrir(r);
         el.querySelector('[data-incompleto]').onclick = () => {
           const nuevo = DB.put('resultados', { ...r, incompleto: !r.incompleto });
           close(); U.toast(nuevo.incompleto ? 'Marcado como no terminado' : 'Marcado como terminado', 'ok');
