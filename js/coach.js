@@ -261,7 +261,7 @@ const Coach = (() => {
           ${prox ? `<div class="card hl click" data-go="#/eventos">
             <div class="eyebrow">Próximo</div>
             <h3 class="mt-s">${esc(prox.nombre)}</h3>
-            <div class="small muted">${prox.tipo === 'competicion' ? 'Competición' : 'Evento del club'} · ${prox.equipos && prox.equipos.length ? prox.equipos.map((id) => Logic.equipo(id)?.nombre).join(', ') : 'todo el club'}</div>
+            <div class="small muted">${prox.tipo === 'competicion' ? 'Competición' : 'Evento del club'} · ${prox.equipos && prox.equipos.length ? esc(prox.equipos.map((id) => Logic.equipo(id)?.nombre).filter(Boolean).join(', ')) : 'todo el club'}</div>
             <div class="mt" style="border-top:1px solid var(--line);padding-top:12px"><span class="mono green" style="font-size:20px;font-weight:700">${U.cuando(prox.fecha)}</span> <span class="muted small">${U.fechaCorta(prox.fecha)}</span></div>
           </div>` : ''}
           <div class="card">
@@ -362,7 +362,7 @@ const Coach = (() => {
     const pl = opts.plantillaId ? DB.get('plantillas', opts.plantillaId) : null;
     const base = e || opts.base || (pl ? { ...pl, titulo: pl.nombre, plantillaId: pl.id } : { tipo: 'ergo', bloques: [{ reps: 1, tipo: 'dist', valor: 2000, descanso: 0 }], anota: ['m', 't', '/500', 'spm', 'ppm'] });
     const eqs = Logic.equipos();
-    const eqSel = e ? Logic.equiposEntreno(e) : opts.equipoId ? [opts.equipoId] : [];
+    const eqSel = e ? Logic.equiposEntreno(e) : opts.equipos || (opts.equipoId ? [opts.equipoId] : []);
     const todosSel = !eqSel.length || eqSel.length === eqs.length;
     const html = `<form>
       ${`<div class="field"><label>Equipo <span class="muted">(solo categoría: puede ir cualquiera del club)</span></label><div class="row gap-l wrap">${eqs.length > 1 ? `<label class="check"><input type="checkbox" data-todos-eq ${todosSel ? 'checked' : ''}><b>Todos</b></label>` : ''}${eqs.map((q) => `<label class="check"><input type="checkbox" name="equipos" data-multi value="${q.id}" ${todosSel || eqSel.includes(q.id) ? 'checked' : ''}><span class="dot round" style="background:${q.color}"></span>${esc(q.nombre)}</label>`).join('')}</div></div>`}
@@ -477,7 +477,7 @@ const Coach = (() => {
           let k = botes.findIndex((bt) => bt.barcoId && bt.barcoId === t.barcoId && bt.clase === t.clase);
           if (k < 0) k = botes.findIndex((bt) => bt.clase === t.clase && vacio(bt) && !ocupados[bt.barcoId]);
           if (k < 0) k = botes.findIndex((bt) => bt.clase === t.clase && vacio(bt));
-          if (k < 0) { U.toast(`No hay un ${t.clase} libre para cargar ${t.nombre}`, 'err'); return; }
+          if (k < 0) { U.toast(`No hay un ${t.clase} libre para cargar ${t.nombre}`, 'error'); return; }
           const gente = (t.asientos || []).slice(0, botes[k].asientos.length);
           gente.filter(Boolean).forEach((d) => { const pos = dondeVa(d); if (pos) botes[pos.k].asientos[pos.i] = null; });
           botes[k].asientos = botes[k].asientos.map((_, i) => gente[i] || null);
@@ -524,7 +524,7 @@ const Coach = (() => {
           if (d.persona) {
             const pos = dondeVa(d.persona);
             if (pos) botes[pos.k].asientos[pos.i] = null;
-            if (t.value !== '') { const bt = botes[Number(t.value)]; const libre = bt.asientos.indexOf(null); if (libre >= 0) bt.asientos[libre] = d.persona; }
+            if (t.value !== '') { const bt = botes[Number(t.value)]; const libre = bt.asientos.findIndex((x) => !x); if (libre >= 0) bt.asientos[libre] = d.persona; }
           } else if (d.pos) {
             const pos = dondeVa(d.pos); if (!pos) return;
             const bt = botes[pos.k]; const j = Number(t.value);
@@ -619,7 +619,7 @@ const Coach = (() => {
           const a = b.dataset.a;
           if (a === 'botes') { close(); botesModal(id, refrescar); }
           if (a === 'editar') { close(); programarModal({ entreno: e, onOk: refrescar }); }
-          if (a === 'duplicar') { close(); const { id: _i, actualizado, fecha, ...resto } = e; programarModal({ base: resto, fecha: U.addDias(fecha, 7), equipoId: e.equipoId, onOk: refrescar }); }
+          if (a === 'duplicar') { close(); const { id: _i, actualizado, fecha, ...resto } = e; programarModal({ base: resto, fecha: U.addDias(fecha, 7), equipos: Logic.equiposEntreno(e), onOk: refrescar }); }
           if (a === 'borrar') {
             if (!(await U.confirmar('¿Borrar este entreno? Los resultados ya anotados se conservan como sesiones libres.', { ok: 'Borrar', peligro: true }))) return;
             DB.del('entrenos', id);

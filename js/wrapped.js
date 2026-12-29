@@ -88,7 +88,7 @@ const Wrapped = (() => {
   }
 
   const km = (m) => (m >= 100000 ? nf(m / 1000) : nf(m / 1000, 1));
-  const horasTxt = (s) => { const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); return h ? `${nf(h)} h ${m} min` : `${m} min`; };
+  const horasTxt = (s) => { const t = Math.round(s / 60), h = Math.floor(t / 60), m = t % 60; return h ? `${nf(h)} h ${m} min` : `${m} min`; };
 
   /* ---------- Las historias ---------- */
   function slides(d) {

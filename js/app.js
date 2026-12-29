@@ -81,7 +81,7 @@ const App = (() => {
           </form>` : '<div class="card small muted">Las cuentas reales no están configuradas (falta Supabase en <span class="mono">js/config.js</span>). </div>'}`;
       } else {
         box.innerHTML = `
-          <h2>Crear cuenta</h2><div class="small muted mt-s mb">Tu cuenta se suma al club. Un entrenador la aprueba y ya podés entrar.</div>
+          <h2>Crear cuenta</h2><div class="small muted mt-s mb">Si sos deportista, entrás enseguida. Si sos entrenador/a, te tiene que aprobar otro entrenador del club.</div>
           <form data-reg>
             <div class="field"><label>Nombre y apellido</label><input name="nombre" required></div>
             <div class="field"><label>Usuario o email</label><input name="usuario" required autocomplete="username"><div class="hint">Si ponés un usuario sin @ no hace falta confirmar email.</div></div>
@@ -98,7 +98,6 @@ const App = (() => {
           catch (err) { U.toast(err.message, 'error'); btn.disabled = false; btn.textContent = 'Crear cuenta'; }
         };
       }
-      U.on(box, 'click', '[data-m]', (e, b) => pintar(b.dataset.m));
       const lf = $('[data-login]', box);
       if (lf) lf.onsubmit = async (e) => {
         e.preventDefault();
@@ -109,6 +108,7 @@ const App = (() => {
       };
     };
 
+    U.on(box, 'click', '[data-m]', (e, b) => pintar(b.dataset.m)); // una sola vez: adentro de pintar se iban sumando
     pintar(modo);
   }
 
@@ -124,11 +124,13 @@ const App = (() => {
 
   // Versión de la app: tiene que coincidir con version.json y con los ?v= de index.html.
   // Si en el servidor hay una más nueva, se recarga con la URL cambiada para saltear el caché.
-  const VERSION = '81';
+  const VERSION = '82';
   function buscarVersionNueva() {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((v) => {
       if (!v || !v.v || v.v === VERSION || sessionStorage.getItem('remo-v') === v.v) return;
-      if (document.querySelector('.modal-bg')) return; // no cortar algo que está cargando
+      // No cortar algo que está cargando: se actualiza la próxima vez
+      const a = document.activeElement;
+      if (document.querySelector('.modal-bg') || Athlete.ocupado() || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return;
       sessionStorage.setItem('remo-v', v.v);
       location.replace(location.pathname + '?v=' + encodeURIComponent(v.v) + location.hash);
     }).catch(() => {});
@@ -188,12 +190,13 @@ const App = (() => {
 document.addEventListener('DOMContentLoaded', App.iniciar);
 
 // Sin zoom en el celular: Safari ignora user-scalable=no, así que se bloquean
-// el gesto de pellizcar y el doble toque.
+// el gesto de pellizcar y el doble toque. Los botones no: tocar rápido + o − en Pesas perdía toques
+// (en ellos ya evita el zoom el touch-action del CSS).
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 document.addEventListener('touchmove', (e) => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
 let ultimoToque = 0;
 document.addEventListener('touchend', (e) => {
   const ahora = Date.now();
-  if (ahora - ultimoToque < 300 && !e.target.closest('input, textarea, select')) e.preventDefault();
+  if (ahora - ultimoToque < 300 && !e.target.closest('input, textarea, select, button, a')) e.preventDefault();
   ultimoToque = ahora;
 }, { passive: false });

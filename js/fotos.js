@@ -297,7 +297,7 @@ Reglas:
     const puedeCompartir = !!(navigator.canShare && navigator.canShare({ files: archivos }));
     const prompt = promptIA(f);
     U.modal({
-      titulo: 'Leer con otra IA', sub: esc(Logic.nombreDep(f.deportistaId)), ancho: 620,
+      titulo: 'Leer con otra IA', sub: Logic.nombreDep(f.deportistaId), ancho: 620,
       html: `<ol class="small pasos-ia" style="padding-left:18px;margin-top:0">
           <li><b>Copiá las instrucciones</b> y las fotos.<div class="row gap wrap mt-s"><button class="btn sm primary" data-copiar-prompt>Copiar instrucciones</button>${puedeCompartir ? `<button class="btn sm" data-compartir>${ICON.camera} Compartir fotos</button>` : ''}<button class="btn sm" data-bajar>${ICON.download} Descargar ${archivos.length > 1 ? 'fotos' : 'foto'}</button></div></li>
           <li class="mt">Abrí una IA, pegá las instrucciones y adjuntá las fotos.<div class="row gap wrap mt-s"><a class="btn sm ghost" href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a class="btn sm ghost" href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a><a class="btn sm ghost" href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a></div></li>
