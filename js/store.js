@@ -49,7 +49,9 @@ const DB = (() => {
   // Lo mismo con el contador de uso de la IA ("usoia"): va con id "fot_uso_…" para que los celulares
   // con una versión anterior de la app lo tomen como una foto vacía (la ignoran) y no como un resultado.
   const colRemota = (col) => (col === 'fotos' || col === 'usoia' ? 'resultados' : col);
-  const colLocal = (coleccion, id) => (String(id).startsWith('fot_uso_') ? 'usoia' : coleccion === 'resultados' && String(id).startsWith('fot_') ? 'fotos' : coleccion);
+  // "fot_log_…" es el registro de la IA (js/proceso-ia.js): lo pide aparte el administrador, no se baja a los celulares
+  const SIN_LOG = ['id', 'like', 'fot_log_%'];
+  const colLocal = (coleccion, id) => (String(id).startsWith('fot_log_') ? 'procesos' : String(id).startsWith('fot_uso_') ? 'usoia' : coleccion === 'resultados' && String(id).startsWith('fot_') ? 'fotos' : coleccion);
 
   let sb = null;
   let session = null;   // { modo, userId, nombre, rol, clubId }
@@ -204,7 +206,7 @@ const DB = (() => {
 
       let cambios = 0;
       if (completo || !marca) {
-        const filas = await paginar(() => c.from('registros').select('coleccion,id,data,updated_at').eq('club_id', mem.club_id).order('coleccion').order('id'));
+        const filas = await paginar(() => c.from('registros').select('coleccion,id,data,updated_at').eq('club_id', mem.club_id).not(...SIN_LOG).order('coleccion').order('id'));
         armarCache(filas, miembros);
         cola.forEach((x) => { if (!cache[x.col]) return; if (x.op === 'put') cache[x.col].set(x.id, { ...x.data, id: x.id }); else cache[x.col].delete(x.id); });
         marca = masNueva(filas, null);
@@ -212,7 +214,7 @@ const DB = (() => {
       } else {
         // Solo lo nuevo o cambiado desde la última vez
         const desde = new Date(new Date(marca).getTime() - MARGEN_MS).toISOString();
-        const nuevas = await paginar(() => c.from('registros').select('coleccion,id,data,updated_at').eq('club_id', mem.club_id).gte('updated_at', desde).order('updated_at').order('id'));
+        const nuevas = await paginar(() => c.from('registros').select('coleccion,id,data,updated_at').eq('club_id', mem.club_id).not(...SIN_LOG).gte('updated_at', desde).order('updated_at').order('id'));
         nuevas.forEach((r) => {
           const col = colLocal(r.coleccion, r.id);
           if (!cache[col] || cola.has(col + '\u0001' + r.id)) return;
@@ -224,12 +226,12 @@ const DB = (() => {
         });
         marca = masNueva(nuevas, marca);
         // ¿Borraron algo? Si la cantidad no coincide, se comparan los ids
-        const { count, error: e4 } = await c.from('registros').select('id', { count: 'exact', head: true }).eq('club_id', mem.club_id).in('coleccion', COLS_REMOTAS);
+        const { count, error: e4 } = await c.from('registros').select('id', { count: 'exact', head: true }).eq('club_id', mem.club_id).in('coleccion', COLS_REMOTAS).not(...SIN_LOG);
         if (e4) throw traducirError(e4);
         if (vencida) throw new Error(VENCIDA); // sin sesión no se ve nada: no es que lo hayan borrado
         const locales = filasDeCache();
         if (count !== locales.length) {
-          const ids = await paginar(() => c.from('registros').select('coleccion,id').eq('club_id', mem.club_id).in('coleccion', COLS_REMOTAS).order('coleccion').order('id'));
+          const ids = await paginar(() => c.from('registros').select('coleccion,id').eq('club_id', mem.club_id).in('coleccion', COLS_REMOTAS).not(...SIN_LOG).order('coleccion').order('id'));
           if (vencida) throw new Error(VENCIDA);
           const hay = new Set(ids.map((r) => colLocal(r.coleccion, r.id) + '\u0001' + r.id));
           locales.forEach((r) => { const k = r.coleccion + '\u0001' + r.id; if (!hay.has(k) && !cola.has(k)) { cache[r.coleccion].delete(r.id); cambios++; } });

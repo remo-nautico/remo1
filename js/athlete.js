@@ -402,7 +402,7 @@ const Athlete = (() => {
       main.innerHTML = cabFlow('', 'Foto enviada') + `
         <div class="photo-zone mt-l"><div class="ic green">${ICON.check}</div>
           <h3 class="mt-s">Foto enviada</h3>
-          <div class="small muted mt-s">La IA lee las fotos de a 3. Como mucho en 15 minutos vas a poder revisarla en <b>Anotar</b>.</div>
+          <div class="small muted mt-s">La IA lee las fotos de a 3. Sale en 15 minutos o antes; cuando termine, la revisás en <b>Anotar</b>.</div>
           <div class="xs muted mt-s">Al enviarla, el club guarda la foto y sus datos, sin tu nombre, para mejorar la lectura automática.</div>
           ${foto ? `<div class="thumbs mt" style="justify-content:center">${foto.fotos.map((u) => `<img src="${u}" alt="">`).join('')}</div>` : ''}
         </div>

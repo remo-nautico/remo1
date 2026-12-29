@@ -1185,3 +1185,15 @@ select.input.adm-rol { width: 150px; flex: none; padding-right: 32px; background
 .adm-hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
 [data-permisos] [hidden], .field[hidden] { display: none; }
 a.pill { text-decoration: none; }
+
+/* Administración → IA: cada lectura con sus pasos */
+.ia-log { border-top: 1px solid var(--line); }
+.ia-log:first-child { border-top: 0; }
+.ia-log > summary { display: flex; padding: 12px 16px; cursor: pointer; list-style: none; overflow-wrap: anywhere; }
+.ia-log > summary::-webkit-details-marker { display: none; }
+.ia-det { padding: 0 16px 14px; overflow-wrap: anywhere; }
+.ia-pasos { list-style: none; margin: 8px 0; padding: 0; font-size: 13px; }
+.ia-pasos li { display: flex; gap: 10px; padding: 3px 0; }
+.ia-pasos li > .mono { flex: none; font-size: 12px; line-height: 1.6; }
+.ia-pasos li > span:last-child { min-width: 0; }
+.ia-resp { max-height: 220px; overflow: auto; margin: 4px 0 0; padding: 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 11px; white-space: pre-wrap; overflow-wrap: anywhere; }

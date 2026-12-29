@@ -3,7 +3,7 @@
    ------------------------------------------------------------
    Usuarios, roles, permisos, suspensiones y contraseñas;
    historial de cambios y papelera; avisos para el club; cuotas y
-   apto médico; resumen del mes, y copia de seguridad.
+   apto médico; resumen del mes; lo que hace la IA, y copia.
 
    El historial, la última conexión y las cuotas viven en tablas
    aparte de Supabase (historial, accesos, fichas_privadas) que
@@ -36,7 +36,7 @@ const Admin = (() => {
   const otroMes = (m, n) => { const [a, k] = m.split('-').map(Number); const d = new Date(a, k - 1 + n, 1); return `${d.getFullYear()}-${U.pad(d.getMonth() + 1)}`; };
   const mesHTML = (m) => `<div class="row gap-s" style="align-items:center"><button class="icon-btn sm" data-mes="-1" aria-label="Mes anterior">${ICON.left}</button><b style="min-width:130px;text-align:center">${mesTxt(m)}</b><button class="icon-btn sm" data-mes="1" aria-label="Mes siguiente">${ICON.right}</button></div>`;
 
-  const TABS = [['', 'Usuarios'], ['historial', 'Historial'], ['papelera', 'Papelera'], ['avisos', 'Avisos'], ['cuotas', 'Cuotas y apto'], ['resumen', 'Resumen del mes'], ['copia', 'Copia']];
+  const TABS = [['', 'Usuarios'], ['historial', 'Historial'], ['papelera', 'Papelera'], ['avisos', 'Avisos'], ['cuotas', 'Cuotas y apto'], ['resumen', 'Resumen del mes'], ['ia', 'IA'], ['copia', 'Copia']];
   Coach.VIEWS.admin = (host, tab = '') => {
     const main = Coach.vista(host);
     const t = TABS.some(([k]) => k === tab) ? tab : '';
@@ -44,7 +44,7 @@ const Admin = (() => {
       <div class="chips-scroll mb"><div class="pills sueltas">${TABS.map(([k, n]) => `<a class="pill ${k === t ? 'on' : ''}" href="#/admin${k ? '/' + k : ''}">${n}</a>`).join('')}</div></div>
       <div data-cuerpo></div>`;
     const on = $('.pills .on', main); if (on) on.parentElement.scrollLeft = on.offsetLeft - 20;
-    ({ '': usuarios, historial, papelera, avisos, cuotas, resumen, copia })[t]($('[data-cuerpo]', main));
+    ({ '': usuarios, historial, papelera, avisos, cuotas, resumen, ia, copia })[t]($('[data-cuerpo]', main));
   };
 
   /* ============================================================
@@ -561,6 +561,57 @@ const Admin = (() => {
         },
       });
     };
+  }
+
+  /* ============================================================
+     IA: qué está haciendo ahora y todo lo que hizo, paso a paso
+     ============================================================ */
+  const IA_ESTADO = { leyendo: ['Leyendo…', 'cyan'], ok: ['Leída', 'green'], parcial: ['Leyó una parte', 'amber'], sigue: ['Sigue con otro modelo', 'cyan'], error: ['No pudo', 'red'], cortada: ['Se cortó', 'red'] };
+  const iaAbiertas = new Set(); // lecturas desplegadas
+  const segs = (ms) => (ms < 60e3 ? `${(ms / 1000).toFixed(1).replace('.', ',')} s` : `${Math.floor(ms / 60e3)} min ${Math.round((ms % 60e3) / 1000)} s`);
+  const horaSeg = (iso) => { const d = new Date(iso); return `${U.pad(d.getHours())}:${U.pad(d.getMinutes())}:${U.pad(d.getSeconds())}`; };
+  function lecturaHTML({ id, data: d }) {
+    const [txt, color] = IA_ESTADO[ProcesoIA.cortada(d) ? 'cortada' : d.estado] || IA_ESTADO.error;
+    const vive = !d.fin && !ProcesoIA.cortada(d), items = d.items || [], pasos = d.pasos || [];
+    const dura = Date.parse(d.fin || (vive ? new Date() : d.visto)) - Date.parse(d.inicio);
+    return `<details class="ia-log" data-log="${esc(id)}" ${iaAbiertas.has(id) ? 'open' : ''}><summary><div class="grow" style="min-width:0"><div class="row gap-s wrap"><b>${esc(items.map((x) => Logic.nombreDep(x.dep)).join(', '))}</b><span class="tag ${color}">${vive ? '<span class="spinner" style="width:10px;height:10px"></span> ' : ''}${txt}</span></div>
+        <div class="xs muted">${diaHora(d.inicio)} · ${segs(Math.max(0, dura))} · ${d.origen === 'servidor' ? 'automática (Supabase)' : `desde el dispositivo de ${esc(d.quien || 'alguien del club')}`}</div>${vive && pasos.length ? `<div class="xs cyan">${esc(pasos[pasos.length - 1].txt)}</div>` : ''}</div></summary>
+      <div class="ia-det">${items.map((x) => `<div class="small"><b>${esc(Logic.nombreDep(x.dep))}</b>${x.titulo ? ` · ${esc(x.titulo)}` : ''} · ${Number(x.n) || 0} foto${x.n === 1 ? '' : 's'}${x.res ? ` → ${esc(x.res)}` : ''}</div>`).join('')}
+        <ol class="ia-pasos">${pasos.map((p) => `<li class="${p.mal ? 'red' : ''}"><span class="mono muted">${horaSeg(p.t)}</span><span>${esc(p.txt)}${p.ms != null ? ` <b class="mono">(${segs(p.ms)})</b>` : ''}</span></li>`).join('')}</ol>
+        ${d.modelo || d.tokens ? `<div class="xs muted">${[d.modelo && `Modelo: ${esc(d.modelo)}`, d.tokens && `${Number(d.tokens).toLocaleString('es-AR')} tokens`].filter(Boolean).join(' · ')}</div>` : ''}
+        ${d.respuesta ? `<div class="xs muted mt-s">Lo que contestó la IA:</div><pre class="ia-resp">${esc(d.respuesta)}</pre>` : ''}</div></details>`;
+  }
+  function ia(caja) {
+    const uso = DB.get('usoia', 'fot_uso_servidor');
+    caja.innerHTML = `<div class="card mb"><div class="row between gap wrap mb-s"><div class="eyebrow">Ahora</div><a class="btn sm" href="#/fotos">Fotos para revisar</a></div>${Fotos.adminHTML()}</div>
+      ${UsoIA.servidorActivo() && !((uso || {}).version >= 86) ? '<div class="card mb"><b class="amber">Falta actualizar la función «gemini» en Supabase</b><div class="small muted mt-s">Hasta entonces acá no aparece lo que lee sola, y la lectura automática sigue con el límite de antes.</div></div>' : ''}
+      <div class="card mb"><div class="eyebrow mb-s">Uso de hoy</div>${UsoIA.html()}</div>
+      <div class="row between gap wrap mb-s"><div class="eyebrow">Todo lo que hizo</div><div class="pills sueltas">${[['', 'Todo'], ['mal', 'Con problemas']].map(([k, t]) => `<button class="pill ${(st.iaVer || '') === k ? 'on solid' : ''}" data-ia-ver="${k}">${t}</button>`).join('')}</div></div>
+      <div data-l></div><div class="xs muted mt-s">Se actualiza solo. Tocá una lectura para ver cada paso. Se guarda ${ProcesoIA.DIAS} días.</div>`;
+    const out = $('[data-l]', caja);
+    let l = [], n = POR_PAGINA, visto = '', pidiendo = false;
+    const pintar = () => {
+      const ver = st.iaVer === 'mal' ? l.filter((x) => ProcesoIA.cortada(x.data) || ['error', 'parcial'].includes(x.data.estado) || (x.data.pasos || []).some((p) => p.mal)) : l;
+      const html = (ver.length ? `<div class="card flush">${ver.map(lecturaHTML).join('')}</div>` : `<div class="empty">${l.length ? 'Ninguna lectura tuvo problemas. 👌' : 'Todavía no hay lecturas para mostrar.'}</div>`) + (l.length >= n ? '<button class="btn block mt" data-mas>Ver más</button>' : '');
+      if (html === visto) return;
+      // Repintar no puede mover lo que se está leyendo
+      const tops = new Map([...out.querySelectorAll('.ia-log')].map((x) => [x.dataset.log, x.querySelector('.ia-resp')?.scrollTop || 0]));
+      visto = html; out.innerHTML = html;
+      out.querySelectorAll('.ia-log').forEach((x) => { const r = x.querySelector('.ia-resp'); if (r) r.scrollTop = tops.get(x.dataset.log) || 0; });
+    };
+    const traer = async () => { const r = await pedir(ProcesoIA.consulta(n)); if (!caja.isConnected) return; l = r; pintar(); };
+    cargar(out, traer);
+    ProcesoIA.limpiar(DB.session.clubId);
+    // En vivo: cada 4 segundos mientras la pantalla está a la vista
+    const t = setInterval(async () => {
+      if (!caja.isConnected) return clearInterval(t);
+      if (pidiendo || document.visibilityState === 'hidden' || !navigator.onLine || (window.getSelection && String(getSelection()))) return;
+      pidiendo = true;
+      try { await traer(); } catch (e) { console.warn('Registro de la IA', e); } finally { pidiendo = false; }
+    }, 4000);
+    out.addEventListener('toggle', (e) => { const id = e.target.dataset && e.target.dataset.log; if (id && e.target.isConnected) iaAbiertas[e.target.open ? 'add' : 'delete'](id); }, true);
+    U.on(caja, 'click', '[data-ia-ver]', (e, b) => { st.iaVer = b.dataset.iaVer; caja.querySelectorAll('[data-ia-ver]').forEach((x) => { x.className = `pill ${x === b ? 'on solid' : ''}`; }); pintar(); });
+    U.on(caja, 'click', '[data-mas]', (e, b) => { b.disabled = true; n += POR_PAGINA; traer().catch((err) => { b.disabled = false; U.toast(err.message, 'error'); }); });
   }
 
   // Al juntar dos cuentas, la cuota y el apto pasan a la nueva
