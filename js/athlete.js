@@ -89,6 +89,7 @@ const Athlete = (() => {
         <div class="grow center"><b>Semana ${U.numSemana(sem[0])}</b> <span class="small muted">${U.parse(sem[0]).getDate()} ${U.MESES_CORTO[U.parse(sem[0]).getMonth()]} – ${U.parse(sem[6]).getDate()} ${U.MESES_CORTO[U.parse(sem[6]).getMonth()]}</span>${esEstaSemana && st.dia === hoy ? '' : '<div><button class="link xs cyan" data-sem="0">Volver a hoy</button></div>'}</div>
         <button class="icon-btn" data-sem="1" aria-label="Semana siguiente">${ICON.right}</button></div>
       ${(() => { const h = Metas.avisosHTML(me.id); return h ? `<div class="mt">${h}</div>` : ''; })()}
+      ${Fotos.avisoDepHTML(me.id)}
       <div class="days7 mt-s">${sem.map((d) => {
         const m = marcasDia(d, eqF);
         return `<div class="d ${d === st.dia ? 'on' : ''} ${m.comp ? 'comp' : ''}" data-dia="${d}"><div class="w">${U.DIAS_CORTO[U.diaSemana(d)]}</div><div class="n">${U.parse(d).getDate()}</div><div class="mk">${m.es.map((x) => `<i class="${x.esTest ? 't' : ''}"></i>`).join('')}${m.comp ? '<i class="c"></i>' : ''}</div></div>`;
@@ -363,6 +364,7 @@ const Athlete = (() => {
       const f = Fotos.guardar({ id: flow.fotoId, deportistaId: me.id, entrenoId: flow.entrenoId, fecha: flow.fecha, tipo: flow.tipo, titulo: flow.titulo, fotos: chicas, cola: true });
       flow.fotoId = f.id;
       flow.paso = 'foto-guardada';
+      if (files.length > Fotos.MAX_GUARDAR) U.toast(`Van ${Fotos.MAX_GUARDAR} fotos por trabajo: se mandaron las primeras ${Fotos.MAX_GUARDAR} de ${files.length}`, 'error');
       Fotos.procesarFila().catch(() => {}); // si ya hay 3 esperando, sale ahora
     }
     pintarFlow(host);
@@ -408,6 +410,7 @@ const Athlete = (() => {
         <div class="field mt-l"><label>Comentario (opcional)</label><textarea data-com placeholder="Sensaciones, molestias, técnica…">${esc(f.comentario || '')}</textarea></div>
         <div class="sticky-foot"><button class="btn primary block lg upper" data-listo>Listo</button></div>`;
       bindCab(main, host);
+      $('[data-com]', main).oninput = (e) => { f.comentario = e.target.value; }; // no se pierde si la pantalla se vuelve a pintar
       const guardarSens = () => {
         f.comentario = $('[data-com]', main).value;
         const ft = f.fotoId ? DB.get('fotos', f.fotoId) : null;

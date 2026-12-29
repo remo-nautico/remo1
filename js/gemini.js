@@ -269,9 +269,10 @@ Si no podés leer un trabajo, poné "sesiones": [] para ese código.`;
     if (!data) { const e = new Error(ultimo + (registro.length ? ` [${[...new Set(registro)].join(' · ')}]` : '')); e.sinCuota = n429 > 0 && !nOtros; throw e; }
     const texto = (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
     const i0 = texto.indexOf('{'), i1 = texto.lastIndexOf('}');
-    if (i0 === -1 || i1 <= i0) throw new Error('la IA no devolvió datos legibles, probá con otra foto.');
+    const ilegible = (m) => Object.assign(new Error(m), { ilegible: true }); // contestó, pero no sirve: puede ser la foto
+    if (i0 === -1 || i1 <= i0) throw ilegible('la IA no devolvió datos legibles, probá con otra foto.');
     let obj;
-    try { obj = JSON.parse(texto.slice(i0, i1 + 1)); } catch (e) { throw new Error('la IA no devolvió un JSON válido.'); }
+    try { obj = JSON.parse(texto.slice(i0, i1 + 1)); } catch (e) { throw ilegible('la IA no devolvió datos completos.'); }
     if (lote) {
       const porCod = {};
       (Array.isArray(obj.fotos) ? obj.fotos : []).forEach((x) => {
