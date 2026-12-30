@@ -78,7 +78,7 @@ const Athlete = (() => {
   }
   function tarjetaEnt(e, me, etiqueta) {
     const desc = U.descBloques(e.bloques), pausa = (e.bloques || []).length === 1 && e.bloques[0].reps > 1 && e.bloques[0].descanso;
-    return `<div class="card work-card" data-abrir="${e.id}">
+    return `<div class="card work-card ${etiqueta === 'Hoy' ? 'mar' : ''}" data-abrir="${e.id}">
         <div class="row between"><span>${etiqueta}${e.hora ? `, ${esc(e.hora)}` : ''}</span><span class="row gap-s">${e.esTest ? '<span class="tag amber">Test</span>' : ''}${zonaTag(e)}</span></div>
         <div class="titulo-xl mt-s">${esc(e.titulo || tipoTxt(e))}</div>
         <div class="muted mt-s">${esc(tipoTxt(e))}${pausa ? `, ${esc(U.fmtDuracion(pausa).replace("'", ' min'))} de pausa` : desc && desc !== e.titulo ? `, ${esc(desc)}` : ''}</div>
@@ -270,7 +270,7 @@ const Athlete = (() => {
       <div class="card">
         <div class="row between top gap"><div>${st.ses.medio === 'ergo' ? `<div class="muted">Mejor 2000</div><div class="titulo-xl">${m.mejor2000 ? U.fmtTiempo(m.mejor2000) : '—'}</div><div class="small muted">${m.mejor2000Res ? U.fechaMedia(m.mejor2000Res.fecha) : 'Todavía no hiciste un 2000'}</div>`
           : `<div class="muted">Mejor ${Logic.porKm((delCat[0] || {}).tipo) ? 'por km' : 'por 500 m'}${mejorAgua && Logic.claseDe(mejorAgua) ? `, ${Logic.claseDe(mejorAgua)}` : ''}</div><div class="titulo-xl">${mejorAgua ? U.fmtTiempo(mejorAgua.parcial) : '—'}</div><div class="small muted">${mejorAgua ? U.fechaMedia(mejorAgua.fecha) : 'Sin datos todavía'}</div>`}</div>
-          <div class="cifras" style="flex-direction:column;gap:10px;text-align:right">${st.ses.medio === 'ergo' ? cifra(m.mejorParcial ? U.fmtTiempo(m.mejorParcial) : '—', 'mejor 500 m') : cifra(delMedio.length, delMedio.length === 1 ? 'trabajo' : 'trabajos')}${cifra(U.fmtKm(metrosMes).replace(' k', ' km'), 'este mes')}</div></div>
+          <div class="cifras" style="flex-direction:column;gap:10px;text-align:right">${st.ses.medio === 'ergo' ? cifra(m.mejorParcial ? U.fmtTiempo(m.mejorParcial) : '—', 'mejor 500 m') : cifra(delMedio.length, delMedio.length === 1 ? 'trabajo' : 'trabajos')}${cifra(U.fmtKm(metrosMes), 'este mes')}</div></div>
         <div class="corte"></div>
         <div class="row between gap wrap"><select class="input sel-met" data-met-sel aria-label="Qué ver en el gráfico">${metricas.map(([k, t]) => `<option value="${k}" ${st.metrica === k ? 'selected' : ''}>${t}</option>`).join('')}</select>${ult ? `<div class="small" style="text-align:right"><b>${met.fmt(met.de(ult))}</b> <span class="muted">el ${U.fechaCorta(ult.fecha)}</span>${difTxt ? `<div class="${peor ? 'muted' : 'green'}">${difTxt}</div>` : ''}</div>` : ''}</div>
         <div class="mt">${Charts.linea(Registro.seriesCategoria(rs, met.de, (r) => r.titulo), { invertir: met.menorEsMejor, fmt: met.fmt, area: true, mejor: true, puntos: true, alto: 230, ancho: 380, meta })}</div>
@@ -1022,7 +1022,7 @@ const Athlete = (() => {
       <div class="cab"><h1>Perfil</h1><button class="icon-btn" data-editar aria-label="Editar mis datos">${ICON.edit}</button></div>
       <div class="en-dos pila"><div class="pila">
         <div class="card"><div class="row gap-l"><span class="avatar lg">${U.iniciales(me.nombre)}</span><div class="grow" style="min-width:0"><h2>${esc(me.nombre)}</h2><div class="muted">${esc(Logic.nombresEquipos(me) || 'Sin equipo')}, ${esc(DB.club.nombre)}</div></div></div>
-          <div class="corte"></div><div class="cifras"><div><b>${m.mejor2000 ? U.fmtTiempo(m.mejor2000) : '—'}</b><span>mejor 2000</span></div><div><b>${rs.length}</b><span>trabajos</span></div><div><b>${U.fmtKm(total).replace(' k', ' km')}</b><span>en total</span></div></div>
+          <div class="corte"></div><div class="cifras"><div><b>${m.mejor2000 ? U.fmtTiempo(m.mejor2000) : '—'}</b><span>mejor 2000</span></div><div><b>${rs.length}</b><span>trabajos</span></div><div><b>${U.fmtKm(total)}</b><span>en total</span></div></div>
           ${me.sexo && me.nacimiento && me.peso ? '' : '<button class="btn block mt" data-editar>Completar mis datos</button>'}</div>
         ${Wrapped.bannerHTML(me.id)}
         <div class="card"><div class="row between"><h3>Objetivos</h3><button type="button" class="btn sm" data-obj-nuevo>${ICON.plus} Nuevo</button></div>${objs.length ? objs.map(({ o, x }) => `<div class="mt">${Metas.objetivoHTML(o, x, 'fijo')}</div>`).join('') : '<div class="muted mt-s">Poné una meta, por ejemplo bajar tu 2000, y seguí cuánto te falta.</div>'}</div>

@@ -1270,7 +1270,7 @@
     main.innerHTML = `
       <div class="page-head"><div><div class="eyebrow">${esc(DB.club.nombre)}</div><h1>Rankings</h1><div class="sub">Chicas y chicos por separado. Los que armes acá los ven solo los entrenadores.</div></div>
         <div class="row gap wrap"><button class="btn primary upper" data-nuevo>${ICON.plus} Nuevo ranking</button></div></div>
-      <div class="card tight mb"><label class="row gap" style="cursor:pointer"><input type="checkbox" data-comparar ${cfg.compararEntrenos ? 'checked' : ''}><div class="grow"><b class="small">Tabla del último entreno</b><div class="xs muted">Los deportistas ven el ranking de parciales /500 del último entreno de su equipo, chicas y chicos por separado.</div></div></label></div>
+      <div class="card tight mb"><label class="row gap sw" style="cursor:pointer"><input type="checkbox" data-comparar ${cfg.compararEntrenos ? 'checked' : ''}><div class="grow"><b class="small">Tabla del último entreno</b><div class="xs muted">Los deportistas ven el ranking de parciales /500 del último entreno de su equipo, chicas y chicos por separado.</div></div></label></div>
       ${faltan ? `<button type="button" class="card tight mb row gap" data-sexo style="width:100%;text-align:left"><span class="amber">${ICON.alert}</span><span class="grow small"><b>${faltan} sin dato de sexo.</b> <span class="muted">Aparecen en un grupo aparte: completalo para que entren en su tabla.</span></span><span class="small cyan">Completar ›</span></button>` : ''}
       ${tablaEntrenoHTML()}
       ${rks.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px">${rks.map(tarjeta).join('')}</div>`

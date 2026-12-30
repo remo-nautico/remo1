@@ -6,40 +6,40 @@
    accion = lo principal de cada pantalla, alertas y tests; ok = mejoras. */
 :root {
   --barra2: #6fbdd3;
-  --bg: #062430; --text: #eef7fa; --muted: #a9c4cd; --dim: #8daab5;
+  --bg: #071a24; --text: #eef6f9; --muted: #9db6c0; --dim: #829ca7;
   --acc: #8fd3e6; --acc-2: #a9e0ef; --on-acc: #04222e;
   --accion: #ff7a45; --accion-2: #ff9468; --on-accion: #1f0c03;
   --ok: #5fd6a4; --red: #ff8a5c; --amber: #ffb27a; --dorado: #e0a93a;
   --barra: #2f7f9d; --azul: #4fa8c8;
   --z1: #2f7f9d; --z2: #4fa8c8; --z3: #8fd3e6; --z4: #d9f3fa; --z5: #ff7a45; --z6: #ffc2a3; --z0: #7d98a3;
-  --line: rgba(170, 215, 230, .17); --line2: rgba(170, 215, 230, .3);
-  --panel: rgba(150, 205, 225, .08); --panel2: rgba(150, 205, 225, .16); --bg2: rgba(150, 205, 225, .06);
-  --carta: linear-gradient(155deg, rgba(8, 45, 62, .9), rgba(4, 34, 48, .92));
-  --vidrio: linear-gradient(170deg, rgba(27, 82, 104, .96), rgba(11, 50, 68, .97));
-  --hoja: linear-gradient(160deg, #0b3547, #05222f);
+  --line: rgba(170, 215, 230, .1); --line2: rgba(170, 215, 230, .18);
+  --panel: rgba(150, 205, 225, .055); --panel2: rgba(150, 205, 225, .11); --bg2: rgba(150, 205, 225, .05);
+  --carta: #0d2733;
+  --vidrio: #123240;
+  --hoja: #0f2a37;
   --campo: rgba(160, 210, 228, .1);
-  --borde: rgba(170, 222, 238, .42); --brillo: inset 0 1px 0 rgba(210, 240, 250, .28);
-  --sombra: 0 8px 22px rgba(0, 12, 20, .35);
+  --borde: rgba(170, 222, 238, .12); --brillo: inset 0 1px 0 rgba(210, 240, 250, .05);
+  --sombra: 0 1px 2px rgba(0, 8, 14, .4), 0 10px 24px rgba(0, 8, 14, .22);
   --velo: rgba(0, 14, 22, .62);
   --fondo: url('../img/fondo-oscuro.webp'); --fondo-cel: url('../img/fondo-oscuro-cel.webp');
   color-scheme: dark;
 }
 :root[data-tema="claro"] {
   --barra2: #116688;
-  --bg: #86bccb; --text: #04222e; --muted: #2f4d59; --dim: #456470;
+  --bg: #eaf1f4; --text: #0a2530; --muted: #4c6672; --dim: #526b76;
   --acc: #0b4f6c; --acc-2: #0d5f82; --on-acc: #ffffff;
   --accion: #c73e0a; --accion-2: #d8511c; --on-accion: #ffffff;
   --ok: #0a6b4b; --red: #b33405; --amber: #944200; --dorado: #c9921e;
   --barra: #7cc4d8; --azul: #3a97b8;
   --z1: #7cc4d8; --z2: #3a97b8; --z3: #116688; --z4: #0a3f57; --z5: #c73e0a; --z6: #7d1f05; --z0: #6b8590;
-  --line: rgba(8, 56, 76, .16); --line2: rgba(8, 56, 76, .24);
-  --panel: rgba(255, 255, 255, .5); --panel2: rgba(255, 255, 255, .78); --bg2: rgba(255, 255, 255, .4);
-  --carta: linear-gradient(155deg, rgba(238, 247, 251, .92), rgba(214, 235, 243, .9));
-  --vidrio: linear-gradient(170deg, rgba(203, 234, 244, .96), rgba(165, 217, 233, .96));
-  --hoja: linear-gradient(160deg, #eef7fb, #d6ebf3);
-  --campo: rgba(255, 255, 255, .72);
-  --borde: rgba(255, 255, 255, .92); --brillo: inset 0 1px 0 #fff;
-  --sombra: 0 6px 18px rgba(8, 60, 84, .17), 0 0 0 .5px rgba(8, 60, 84, .22);
+  --line: rgba(8, 56, 76, .09); --line2: rgba(8, 56, 76, .16);
+  --panel: #f3f8fa; --panel2: #e9f1f5; --bg2: #f3f8fa;
+  --carta: #ffffff;
+  --vidrio: #ffffff;
+  --hoja: #ffffff;
+  --campo: #f3f8fa;
+  --borde: rgba(8, 56, 76, .09); --brillo: inset 0 1px 0 #fff;
+  --sombra: 0 1px 2px rgba(8, 50, 70, .06), 0 10px 26px rgba(8, 50, 70, .07);
   --velo: rgba(10, 58, 78, .42);
   --fondo: url('../img/fondo-claro.webp'); --fondo-cel: url('../img/fondo-claro-cel.webp');
   color-scheme: light;
@@ -50,7 +50,7 @@
   --green-bg: color-mix(in srgb, var(--acc) 13%, transparent); --cyan-bg: var(--green-bg);
   --red-bg: color-mix(in srgb, var(--red) 13%, transparent); --amber-bg: color-mix(in srgb, var(--amber) 13%, transparent);
   --glass: var(--panel); --glass-2: var(--panel2); --glass-line: var(--line2); --glass-line-2: var(--borde); --glass-hi: var(--brillo);
-  --r: 28px; --r-s: 16px; /* Sin desenfoque (backdrop-filter): duplicaba el costo de desplazarse */
+  --r: 22px; --r-s: 14px; /* Sin desenfoque (backdrop-filter): duplicaba el costo de desplazarse */
   --font: 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif; --mono: var(--font);
 }
 * { box-sizing: border-box; }
