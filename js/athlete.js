@@ -467,14 +467,10 @@ const Athlete = (() => {
     <div class="card"><h3>¿Con cuánta energía llegaste?</h3><div class="seg seg-medio mt" style="width:100%">${[[1, 'Baja'], [3, 'Normal'], [5, 'Alta']].map(([n, t]) => `<button type="button" class="${f.energia && (f.energia <= 2 ? 1 : f.energia === 3 ? 3 : 5) === n ? 'on' : ''}" data-en="${n}">${t}</button>`).join('')}</div></div>
     <div class="card"><h3>Comentario</h3><div class="small muted">${pide ? 'Lo pide tu entrenador' : 'Opcional, lo lee tu entrenador'}</div><textarea class="input mt-s" style="width:100%" rows="3" data-com placeholder="Sensaciones, molestias, técnica…">${esc(f.comentario || '')}</textarea></div>`;
 
-  const ORDEN = ['modo', 'leyendo', 'mano', 'vivo', 'bote', 'bienestar', 'final', 'foto-guardada'];
   function pintarFlow(host) {
     const main = vista(host);
     document.body.classList.add('anotando');
     const f = flow;
-    // Al cambiar de paso se desliza (la primera vez entra como cualquier pantalla)
-    if (f.pasoVisto && f.pasoVisto !== f.paso) { const dir = ORDEN.indexOf(f.paso) < ORDEN.indexOf(f.pasoVisto) ? -1 : 1; queueMicrotask(() => Animar.paso(main, dir)); }
-    f.pasoVisto = f.paso;
     const pide = (k) => !f.anota || !f.anota.length || f.anota.includes(k);
 
     if (f.paso === 'leyendo') {

@@ -107,7 +107,6 @@ img/                  fondos claro y oscuro, para celular y compu
 fuentes/              tipografía Archivo (guardada acá, no se pide a Google)
 js/config.js          Supabase + modelos de Gemini
 js/vendor/            librería de Supabase (copia fija)
-js/animar.js          transiciones (pantallas, pasos, pestañas, ventanas)
 js/util.js            fechas, tiempos de remo, modales, íconos
 js/logic.js           cálculos (parcial, vatios, asistencia, mejores marcas)
 js/store.js           datos y sesión (Supabase)

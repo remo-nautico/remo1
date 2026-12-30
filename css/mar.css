@@ -481,24 +481,3 @@ select, .field select, select.input { appearance: none; -webkit-appearance: none
 @media (max-width: 860px) { .grilla-panel .ancha > .row > .row { width: 100%; } .grilla-panel [data-pn-eq], .grilla-panel [data-copiar] { flex: 1 1 100%; } .grilla-panel [data-sem="-1"] { margin-right: auto; } .card.tight.row.wrap > .grow.small { flex: 1 1 100%; } }
 .enviado-ok, .enviado-ok h1, .enviado-ok h2 { text-align: center; }
 .wr .cyan, .wr .purple { color: #8fd3e6; } .wr .green { color: #5fd6a4; } .wr .amber { color: #ffb27a; }
-
-/* ---------------- Movimiento ----------------
-   Lo que cambia de pantalla o de pestaña lo mueve js/animar.js; acá va lo que responde al dedo */
-.pill, .seg button, .toggle2 button, .icon-btn, .buscar-btn, .list-item, .tabbar a, .side a, .nav-item, .chip, summary { transition: background-color .18s, color .18s, border-color .18s, box-shadow .18s, transform .14s, opacity .18s; }
-.pill:active, .seg button:active, .icon-btn:active, .buscar-btn:active, .tabbar a:active { transform: scale(.95); }
-.btn { transition: filter .15s, transform .14s, background-color .18s, border-color .18s, color .18s, opacity .18s, box-shadow .18s; }
-.btn:disabled { transform: none; }
-.card.click, a.card { transition: transform .16s, border-color .18s, box-shadow .18s; }
-.card.click:active, a.card:active { transform: scale(.985); }
-input, select, textarea { transition: border-color .18s, box-shadow .18s, background-color .18s; }
-@media (hover: hover) { .btn:not(:disabled):not(:active):hover, .card.click:not(:active):hover { transform: translateY(-1px); } }
-.seg, .pills { position: relative; }
-.marca { position: absolute; z-index: 0; pointer-events: none; transform-origin: 0 0; }
-.desliza > :not(.marca) { position: relative; z-index: 1; } .desliza .on:not(.center) { background: transparent !important; box-shadow: none !important; border-color: transparent !important; }
-.modal-sale { position: fixed; inset: 0; z-index: 100; padding: 6vh 16px 24px; display: flex; align-items: flex-start; justify-content: center; overflow: hidden; background: var(--velo); pointer-events: none; } .modal-sale .modal { animation: none !important; }
-@media (max-width: 860px) { .modal-sale { align-items: flex-end; padding: 0; } }
-.enviado-ok { animation: listo .45s cubic-bezier(.3, 1.5, .5, 1) backwards; }
-@keyframes listo { from { transform: scale(.4); opacity: 0; } }
-.entra .progress > *, .entra .carga-bar > * { animation: crece-x .6s cubic-bezier(.22, .8, .3, 1) backwards; transform-origin: 0 50%; } @keyframes crece-x { from { transform: scaleX(0); } }
-.entra .bars .bar { animation: wrUp .55s cubic-bezier(.22, .8, .3, 1) backwards; transform-origin: bottom; }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-delay: 0s !important; } .spinner { animation-duration: 1.6s !important; } .btn:hover, .btn:active, .pill:active, .icon-btn:active, .card.click:active, .card.click:hover { transform: none !important; } }
