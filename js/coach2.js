@@ -27,22 +27,9 @@
     const abiertas = DB.where('incidencias', (i) => !i.resuelta).length;
     let cuerpo = '';
     if (t === 'barcos') {
-      cuerpo = [['movil', 'Botes shell']].map(([mk, mn]) => {
-        const bs = barcos;
-        const orden = (c) => { const i = Logic.CLASES.indexOf(c); return i < 0 ? 99 : i; };
-        const clases = [...new Set(bs.map((b) => b.clase))].sort((a, b) => orden(a) - orden(b));
-        const open = st.hangarAbiertos.has(mk);
-        const cols = ['#4c8dff', '#ff6b5e', '#5fd37a', '#b48cff', '#ffb547', '#3dd6d0'];
-        return `<div class="acc ${open ? 'open' : ''}">
-          <div class="h" data-acc="${mk}"><span class="t green">${mn}</span><span class="small muted">${bs.length} embarcaciones</span><span class="grow"></span><span class="muted">${open ? '−' : '+'}</span></div>
-          <div class="b">${clases.map((c, i) => {
-            const k = mk + ':' + c; const o = st.hangarAbiertos.has(k);
-            const bc = bs.filter((b) => b.clase === c);
-            return `<div class="acc sub ${o ? 'open' : ''}" style="--c:${cols[i % cols.length]}">
-              <div class="h" data-acc="${esc(k)}"><span class="t" style="color:${cols[i % cols.length]}">${esc(c)}</span><span class="small muted">${bc.length} ${bc.length > 1 ? 'embarcaciones' : 'embarcación'}</span><span class="grow"></span><span class="muted">${o ? '−' : '+'}</span></div>
-              <div class="b">${bc.map(filaBarco).join('')}</div></div>`;
-          }).join('') || '<div class="small muted" style="padding:6px">Sin embarcaciones.</div>'}</div></div>`;
-      }).join('') + `<button class="link muted small mt-s" data-retirados>${st.hangarRetirados ? 'Ocultar los retirados' : 'Ver también los retirados'}</button>`;
+      const orden = (c) => { const i = Logic.CLASES.indexOf(c); return i < 0 ? 99 : i; };
+      const clases = [...new Set(barcos.map((b) => b.clase))].sort((a, b) => orden(a) - orden(b));
+      cuerpo = (clases.length ? `<div class="hangar-grid">${clases.map((c) => { const bc = barcos.filter((b) => b.clase === c); return `<div class="card"><div class="row between"><h3>${esc(c)}, ${esc((Logic.NOMBRE_CLASE[c] || '').toLowerCase())}</h3><span class="muted">${bc.length}</span></div>${Charts.casco(c, [])}<div class="filas">${bc.map(filaBarco).join('')}</div></div>`; }).join('')}</div>` : `<div class="empty">${ICON.boat}<b>Todavía no hay botes</b>Cargalos para poder armar las tripulaciones.</div>`) + `<div class="mt"><button class="btn sm" data-retirados>${st.hangarRetirados ? 'Ocultar los retirados' : 'Ver también los retirados'}</button></div>`;
     } else if (t === 'remos') {
       const remos = DB.all('remos');
       cuerpo = remos.length ? `<div class="table-wrap"><table class="t"><thead><tr><th>Juego</th><th>Tipo</th><th class="r">Unidades</th><th>Estado</th><th></th></tr></thead><tbody>
@@ -57,15 +44,11 @@
           <div class="mt-s">${esc(i.texto)}</div><div class="xs muted mt-s">${U.fechaMedia(i.fecha)} · ${esc(i.autorNombre || '')}</div></div>
           <button class="btn sm" data-resolver="${i.id}">${i.resuelta ? 'Reabrir' : `${ICON.check} Resolver`}</button>
           <button class="icon-btn sm" data-del-inc="${i.id}">${ICON.trash}</button></div></div>`;
-      }).join('')}</div>` : '<div class="empty">No hay incidencias. 🛶</div>';
+      }).join('')}</div>` : `<div class="empty">${ICON.check}<b>Sin incidencias</b>No hay nada roto ni para arreglar.</div>`;
     }
     main.innerHTML = `
-      <div class="page-head">
-        <div><div class="eyebrow">Hangar</div>
-          <div class="tabs-big mt-s">${[['barcos', 'Barcos'], ['remos', 'Remos'], ['incidencias', `Incidencias${abiertas ? ` <span class="badge red" style="vertical-align:middle">${abiertas}</span>` : ''}`]].map(([k, n]) => `<button class="${t === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('')}</div>
-          <div class="sub">${DB.all('barcos').filter((b) => Logic.esShell(b) && !b.retirado).length} embarcaciones</div></div>
-        <div class="row gap"><button class="btn danger upper" data-reportar>${ICON.alert} Reportar incidencia</button><button class="btn primary upper" data-alta>${ICON.plus} Dar de alta</button></div>
-      </div>${cuerpo}`;
+      <div class="page-head"><h1>Botes y hangar</h1><div class="row gap wrap"><button class="btn" data-reportar>${ICON.alert} Reportar un problema</button><button class="btn primary" data-alta>${ICON.plus} ${t === 'remos' ? 'Agregar remos' : 'Agregar bote'}</button></div></div>
+      <div class="pills mb">${[['barcos', 'Botes'], ['remos', 'Remos'], ['incidencias', `Incidencias${abiertas ? ` <span class="badge">${abiertas}</span>` : ''}`]].map(([k, n]) => `<button class="pill ${t === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('')}</div>${cuerpo}`;
 
     const re = () => V.hangar(host);
     U.on(main, 'click', '[data-tab]', (e, b) => { st.hangarTab = b.dataset.tab; location.hash = '#/hangar/' + b.dataset.tab; });
@@ -163,33 +146,26 @@
     const futuros = delAnio.filter((e) => (e.fechaFin || e.fecha) >= hoy);
     const pasados = delAnio.filter((e) => (e.fechaFin || e.fecha) < hoy).reverse();
     const equiposTxt = (e) => (e.equipos && e.equipos.length ? e.equipos.map((id) => Logic.equipo(id)?.nombre).filter(Boolean).join(', ') : 'Todo el club');
+    const elegido = delAnio.find((e) => e.id === st.evSel) || futuros[0] || pasados[0] || null;
+    const cuandoEv = (e) => `${e.fechaFin && e.fechaFin !== e.fecha ? `${U.fechaCorta(e.fecha)} al ${U.fechaCorta(e.fechaFin)}` : U.fechaCorta(e.fecha)}${e.hora ? `, ${esc(e.hora)}` : ''}`;
+    const filaEv = (e) => `<button class="fila ev-fila ${elegido && e.id === elegido.id ? 'on' : ''}" data-ev="${e.id}"><span class="ev-dia"><b>${U.parse(e.fecha).getDate()}</b>${U.MESES_CORTO[U.parse(e.fecha).getMonth()]}</span><span class="grow" style="min-width:0"><b class="ellipsis" style="display:block">${esc(e.nombre)}</b><span class="sub">${e.tipo === 'competicion' ? `Competición${(e.convocados || []).length ? `, ${e.convocados.length} convocados` : ', falta la convocatoria'}` : 'Evento del club'}</span></span>${ICON.right}</button>`;
+    const detalle = (e) => {
+      const comp = e.tipo === 'competicion', c = Logic.confirmaciones(e);
+      const deps = (e.convocados || []).map((id) => DB.get('deportistas', id)).filter(Boolean).sort((a, b) => a.nombre.localeCompare(b.nombre));
+      return `<div class="row between top gap"><div><span class="tag ${comp ? 'amber' : ''}">${comp ? 'Competición' : 'Evento del club'}</span><h2 class="mt-s" style="font-size:28px">${esc(e.nombre)}</h2></div><div class="row gap-s"><button class="btn sm" data-edit="${e.id}">${ICON.edit} Editar</button><button class="icon-btn sm" data-del="${e.id}" aria-label="Borrar">${ICON.trash}</button></div></div>
+        <div class="mt-s">${cuandoEv(e)}. ${esc(e.lugar || 'Sin lugar')}. ${esc(equiposTxt(e))}.</div>${e.notas ? `<div class="muted mt-s">${esc(e.notas)}</div>` : ''}
+        ${comp || deps.length ? `<div class="corte"></div>${c.total ? `<div class="cifras"><div><b>${c.total}</b><span>convocados</span></div><div><b>${c.van}</b><span>confirmaron</span></div><div><b>${c.no}</b><span>no pueden</span></div><div><b>${c.total - c.van - c.no}</b><span>sin responder</span></div></div>` : `<div class="empty">${ICON.users}<b>Falta la convocatoria</b>Elegí quiénes van. Cada uno confirma desde su app.</div>`}
+          <div class="convoc mt">${deps.map((d) => { const x = Logic.confirmacionDe(e.id, d.id); return `<span class="tag ${x ? (x.va ? 'green' : 'red') : ''}">${x ? (x.va ? ICON.check : ICON.x) : ''}${esc(d.nombre)}</span>`; }).join('')}</div>
+          <div class="row gap-s wrap mt"><button class="btn navy" data-conv="${e.id}">${ICON.users} ${deps.length ? 'Cambiar la convocatoria' : 'Armar la convocatoria'}</button>${deps.length ? `<button class="btn" data-print-conv="${e.id}">${ICON.download} Convocatoria en PDF</button><button class="btn" data-just="${e.id}">${ICON.file} Justificantes</button>` : ''}</div>` : ''}`;
+    };
     main.innerHTML = `
-      <div class="page-head">
-        <div><div class="eyebrow">${esc(DB.club.nombre)} · Eventos</div><h1>Eventos y convocatorias</h1><div class="sub">${delAnio.length} eventos en ${st.evTemporada} · ${futuros.length} por delante</div></div>
-        <button class="btn primary upper" data-nuevo>${ICON.plus} Nuevo evento</button>
-      </div>
-      <div class="row gap mb"><span class="lbl">Temporada</span><div class="pills">${anios.map((a) => `<button class="pill ${a === st.evTemporada ? 'on' : ''}" data-anio="${a}">${a}</button>`).join('')}</div></div>
-      <div class="lbl mt mb-s">Por delante · ${futuros.length}</div>
-      <div class="col gap">${futuros.map((e) => {
-        const comp = e.tipo === 'competicion';
-        const n = (e.convocados || []).length;
-        return `<div class="card" style="border-left:3px solid ${comp ? 'var(--red)' : 'var(--purple)'}">
-          <div class="row between"><span class="eyebrow ${comp ? 'red' : ''}" style="${comp ? '' : 'color:var(--purple)'}">${comp ? 'Competición' : 'Evento del club'}</span><span class="tag green round">${U.cuando(e.fecha)}</span></div>
-          <h2 class="mt-s">${esc(e.nombre)}</h2>
-          <div class="small muted mt-s">${U.fechaMedia(e.fecha)}${e.fechaFin && e.fechaFin !== e.fecha ? ' – ' + U.fechaMedia(e.fechaFin) : ''}${e.hora ? ' · ' + esc(e.hora) : ''} · ${esc(e.lugar || 'Sin lugar')} · ${esc(equiposTxt(e))}</div>
-          ${e.notas ? `<div class="small mt-s">${esc(e.notas)}</div>` : ''}
-          <div class="row gap-s mt">${comp ? (n ? `<span class="tag green">${ICON.check} Convocatoria · ${n}</span>` : '<span class="tag red">✕ Convocatoria · falta</span>') : ''}</div>
-          <div class="row gap mt"><button class="btn primary upper" data-edit="${e.id}">Ver y editar</button>${comp ? `<button class="btn" data-conv="${e.id}">${ICON.users} Convocatoria</button>` : ''}<span class="grow"></span>
-            ${comp ? `<button class="icon-btn" data-print-conv="${e.id}" title="Descargar convocatoria (PDF)">${ICON.download}</button><button class="icon-btn" data-just="${e.id}" title="Justificantes para el colegio o el trabajo (PDF)">${ICON.file}</button>` : ''}
-            <button class="icon-btn" data-del="${e.id}" title="Borrar">${ICON.trash}</button></div>
-        </div>`;
-      }).join('') || '<div class="empty">No hay eventos por delante.</div>'}</div>
-      <div class="lbl mt-l mb-s">Ya pasados · ${pasados.length}</div>
-      ${pasados.length ? `<div class="table-wrap"><table class="t"><thead><tr><th>Fecha</th><th>Evento</th><th>Lugar</th><th>Convocatoria</th><th></th></tr></thead><tbody>
-        ${pasados.map((e) => `<tr><td class="mono small">${U.fechaMedia(e.fecha)}</td><td><b>${esc(e.nombre)}</b><div class="xs" style="color:${e.tipo === 'competicion' ? 'var(--red)' : 'var(--purple)'}">● ${e.tipo === 'competicion' ? 'Competición' : 'Evento del club'}</div></td><td>${esc(e.lugar || '')}</td><td class="mono">${(e.convocados || []).length || '—'}</td>
-          <td class="r"><div class="row gap-s end">${e.tipo === 'competicion' ? `<button class="icon-btn sm" data-print-conv="${e.id}">${ICON.download}</button><button class="icon-btn sm" data-just="${e.id}">${ICON.file}</button>` : ''}<button class="icon-btn sm" data-edit="${e.id}">${ICON.edit}</button></div></td></tr>`).join('')}
-      </tbody></table></div>` : '<div class="empty small">Nada todavía.</div>'}`;
+      <div class="page-head"><h1>Eventos</h1><button class="btn primary" data-nuevo>${ICON.plus} Nuevo evento</button></div>
+      <div class="pills mb">${anios.map((a) => `<button class="pill ${a === st.evTemporada ? 'on' : ''}" data-anio="${a}">${a}</button>`).join('')}</div>
+      ${delAnio.length ? `<div class="ev-cols"><div class="pila"><div class="card"><h3>Por delante</h3><div class="filas mt-s">${futuros.map(filaEv).join('') || '<div class="muted">No hay eventos por delante.</div>'}</div></div>
+        ${pasados.length ? `<div class="card"><h3>Ya pasaron</h3><div class="filas mt-s">${pasados.map(filaEv).join('')}</div></div>` : ''}</div><div class="card" data-ev-det>${detalle(elegido)}</div></div>`
+        : `<div class="empty">${ICON.flag}<b>No hay eventos en ${st.evTemporada}</b>Cargá la próxima regata y convocá a tu equipo.</div>`}`;
     const re = () => V.eventos(host);
+    U.on(main, 'click', '[data-ev]', (e, b) => { st.evSel = b.dataset.ev; re(); if (matchMedia('(max-width: 860px)').matches) $('[data-ev-det]', host).scrollIntoView(); });
     U.on(main, 'click', '[data-anio]', (e, b) => { st.evTemporada = b.dataset.anio; re(); });
     U.on(main, 'click', '[data-nuevo]', () => eventoModal(null, re));
     U.on(main, 'click', '[data-edit]', (e, b) => eventoModal(DB.get('eventos', b.dataset.edit), re));
@@ -359,7 +335,7 @@
       V.club(host);
     });
     const eqs = Logic.equipos();
-    main.innerHTML = `<div class="page-head"><div><div class="eyebrow">Ajustes</div><h1>Club</h1></div></div>
+    main.innerHTML = `<div class="page-head"><div><div class="eyebrow">Ajustes</div><h1>Ajustes del club</h1></div></div>
       <div class="grid2">
         <div class="card"><div class="eyebrow mb">Datos del club</div>
           <div class="field"><label>Nombre</label><b>${esc(DB.club.nombre || '')}</b></div>
@@ -377,7 +353,7 @@
         <p class="small muted" style="margin-top:0">La zona de cada trabajo (Z1 a Z6) la elegís vos <b>al programar el entreno</b> o en la plantilla. Si un trabajo no tiene zona elegida (por ejemplo, una sesión libre), la app la detecta sola con estos rangos de paladas (spm), el título ("a 20", "UT1", "Z3") o la distancia. Cambiar los rangos no toca las zonas que elegiste a mano.</p>
         <form data-f="zonas"><div class="zonas-grid">${Logic.ZONAS.map((k) => { const c = Logic.CATEGORIAS[k], z = Logic.zonasConfig()[k]; return `<div class="zona-fila"><span class="cat-tag" style="--c:${c.color}">${c.nombre}</span><span class="small muted grow">${c.desc}</span>
           <input class="input mono" type="number" inputmode="numeric" min="10" max="60" name="${k}_min" value="${z.min}" aria-label="${c.nombre} desde"><span class="muted">a</span><input class="input mono" type="number" inputmode="numeric" min="10" max="60" name="${k}_max" value="${z.max}" aria-label="${c.nombre} hasta"><span class="xs muted">spm</span></div>`; }).join('')}</div>
-        <div class="row gap mt"><button class="btn primary">Guardar zonas</button><button type="button" class="btn ghost" data-zonas-def>Volver a los valores de fábrica</button></div></form>
+        <div class="row gap wrap mt"><button class="btn primary">Guardar zonas</button><button type="button" class="btn ghost" data-zonas-def>Volver a los valores de fábrica</button></div></form>
         <div class="xs muted mt-s" data-zonas-estado></div></div>
       ${Prono.tablaHTML()}
       <div class="card flush list mt">${App.temaHTML()}${Metas.instalarHTML()}</div>
@@ -526,14 +502,14 @@
      ============================================================ */
   function calculadoraHTML() {
     return `<div class="grid2">
-      <div class="card"><div class="eyebrow mb">Parcial → vatios</div>
+      <div class="card"><div class="eyebrow mb">De parcial a vatios</div>
         <div class="field"><label>Parcial /500 m</label><input class="input mono" data-c="parcial" placeholder="1:50.0" inputmode="decimal"></div>
         <div class="grid3"><div class="kpi g"><div class="lbl">Vatios</div><div class="v" data-o="w1">—</div></div><div class="kpi"><div class="lbl">2000 m</div><div class="v" data-o="t2k">—</div></div><div class="kpi"><div class="lbl">Ritmo /km</div><div class="v" data-o="km">—</div></div></div></div>
-      <div class="card"><div class="eyebrow mb">Vatios → parcial</div>
+      <div class="card"><div class="eyebrow mb">De vatios a parcial</div>
         <div class="field"><label>Vatios</label><input class="input mono" data-c="vatios" placeholder="250" inputmode="numeric"></div>
         <div class="grid3"><div class="kpi c"><div class="lbl">Parcial</div><div class="v" data-o="p2">—</div></div><div class="kpi"><div class="lbl">2000 m</div><div class="v" data-o="t2k2">—</div></div><div class="kpi"><div class="lbl">W/kg</div><div class="v" data-o="wkg">—</div></div></div>
         <div class="field mt"><label>Peso (kg, opcional)</label><input class="input mono" data-c="peso" placeholder="70" inputmode="decimal"></div></div>
-      <div class="card"><div class="eyebrow mb">Distancia + tiempo → parcial</div>
+      <div class="card"><div class="eyebrow mb">Con distancia y tiempo</div>
         <div class="form-grid"><div class="field"><label>Metros</label><input class="input mono" data-c="dm" placeholder="2000" inputmode="numeric"></div><div class="field"><label>Tiempo</label><input class="input mono" data-c="dt" placeholder="7:30.0" inputmode="decimal"></div></div>
         <div class="grid3"><div class="kpi p"><div class="lbl">Parcial</div><div class="v" data-o="p3">—</div></div><div class="kpi"><div class="lbl">Vatios</div><div class="v" data-o="w3">—</div></div><div class="kpi"><div class="lbl">Km/h</div><div class="v" data-o="kmh">—</div></div></div></div>
       <div class="card"><div class="eyebrow mb">Objetivo de tiempo</div>
@@ -561,7 +537,7 @@
   Coach.bindCalculadora = bindCalculadora;
   V.calculadora = (host) => {
     const main = vista(host);
-    main.innerHTML = `<div class="page-head"><div><div class="eyebrow">Herramientas</div><h1>Calculadora de parcial y vatios</h1><div class="sub">Fórmula de Concept2: vatios = 2,80 / (segundos por metro)³</div></div></div>${calculadoraHTML()}`;
+    main.innerHTML = `<div class="page-head"><div><div class="eyebrow">Herramientas</div><h1>Calculadora</h1></div></div>${calculadoraHTML()}`;
     bindCalculadora(main);
   };
 
@@ -977,7 +953,7 @@
         <span class="avatar lg">${U.iniciales(d.nombre)}</span>
         <div><a href="${eq.id && !d.retirado ? `#/equipo/${eq.id}/deportistas` : '#/remeros'}" class="eyebrow" style="color:${d.retirado ? 'var(--amber)' : eq.color}" ${d.retirado ? 'data-ir-antiguos' : ''}>‹ ${esc(d.retirado ? 'Antiguos remeros' : eq.id ? eq.nombre : 'Remeros del club')}</a><h1>${esc(d.nombre)}</h1>${cuentaHTML(d.id, 'small muted mb-s')}<div class="sub">${[Logic.equiposDe(d).length > 1 ? esc(Logic.nombresEquipos(d)) : '', edad(d.nacimiento) ? edad(d.nacimiento) + ' años' : '', d.peso ? d.peso + ' kg' : '', d.altura ? d.altura + ' cm' : ''].filter(Boolean).join(' · ') || '—'}</div></div></div>
         <div class="row gap wrap">${Wrapped.anioPorDefecto(id) ? `<button class="btn" data-wrapped="${Wrapped.anioPorDefecto(id)}" data-dep="${id}">${ICON.sparkle} Temporada ${Wrapped.anioPorDefecto(id)}</button>` : ''}<button class="btn" data-edit>${ICON.edit} Editar</button><button class="btn ghost" data-vincular title="Pasar sus datos a otra cuenta">${ICON.users} Vincular cuenta</button>${d.retirado ? '' : `<button class="btn ghost" data-retiro>${ICON.logout} Dejó el remo</button><button class="btn primary upper" data-anotar>${ICON.plus} Anotar sesión</button>`}</div></div>
-      ${d.retirado ? `<div class="card tight mb row gap wrap" style="border-color:rgba(255,213,74,.45);background:rgba(255,213,74,.07)"><span class="amber">${ICON.logout}</span><div class="grow"><b>Antiguo remero</b><div class="small muted">${esc(txtRetiro(d))}${d.retiroNota ? ' · ' + esc(d.retiroNota) : ''}</div></div><button class="btn sm" data-retiro>Volver a activo</button></div>` : ''}
+      ${d.retirado ? `<div class="card tight mb row gap wrap" style="border-color:color-mix(in srgb,var(--amber) 45%,transparent);background:color-mix(in srgb,var(--amber) 7%,transparent)"><span class="amber">${ICON.logout}</span><div class="grow"><b>Antiguo remero</b><div class="small muted">${esc(txtRetiro(d))}${d.retiroNota ? ' · ' + esc(d.retiroNota) : ''}</div></div><button class="btn sm" data-retiro>Volver a activo</button></div>` : ''}
       <div class="grid3" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
         <div class="kpi g"><div class="lbl">Mejor 2000 m</div><div class="v">${m.mejor2000 ? U.fmtTiempo(m.mejor2000) : '—'}</div><div class="s">${m.mejor2000Res ? U.fechaMedia(m.mejor2000Res.fecha) : ''}</div></div>
         <div class="kpi c"><div class="lbl">Mejor /500 ergo</div><div class="v">${m.mejorParcial ? U.fmtTiempo(m.mejorParcial) : '—'}</div><div class="s">${m.mejorParcialRes ? 'sesión ' + U.fechaCorta(m.mejorParcialRes.fecha) : ''}</div></div>
@@ -1012,22 +988,6 @@
   /* ============================================================
      Equipo · Tripulaciones
      ============================================================ */
-  function casco(clase, asientos) {
-    const plazas = Logic.PLAZAS[clase] || asientos.length || 1;
-    const timonel = ['4+', '8+'].includes(clase);
-    const remeros = timonel ? plazas - 1 : plazas;
-    const W = 400, H = 110, cy = 55;
-    const x0 = 40, x1 = 360;
-    let s = `<svg viewBox="0 0 ${W} ${H}" class="hull"><ellipse cx="200" cy="${cy}" rx="170" ry="9" fill="#2a3441" stroke="#3a4655"/>
-      <text x="${x1 + 10}" y="26" class="ch-lbl" text-anchor="end">PROA</text><text x="${x0 - 8}" y="${H - 14}" class="ch-lbl">POPA</text>`;
-    for (let i = 0; i < remeros; i++) {
-      const x = remeros === 1 ? 200 : x1 - 30 - (i * (x1 - x0 - 60)) / (remeros - 1);
-      s += `<line x1="${x}" y1="${cy - 38}" x2="${x}" y2="${cy + 38}" stroke="#3a4655" stroke-width="2"/>`;
-      s += `<circle cx="${x}" cy="${cy}" r="11" fill="${asientos[i] ? '#10151c' : '#1a222c'}" stroke="${asientos[i] ? '#e9eef4' : '#3a4655'}" stroke-width="1.5"/><text x="${x}" y="${cy + 4}" text-anchor="middle" style="fill:${asientos[i] ? '#e9eef4' : '#5d6876'};font:700 11px var(--mono)">${i + 1}</text>`;
-    }
-    if (timonel) s += `<circle cx="${x0 + 6}" cy="${cy}" r="9" fill="#10151c" stroke="#6af28f" stroke-width="1.5"/><text x="${x0 + 6}" y="${cy + 4}" text-anchor="middle" style="fill:#6af28f;font:700 10px var(--mono)">T</text>`;
-    return s + '</svg>';
-  }
   V.equipo_tripulaciones = (host, eq) => {
     const main = vista(host);
     let trs = DB.where('tripulaciones', (t) => t.equipoId === eq.id && !t.archivada);
@@ -1047,7 +1007,7 @@
         return `<div class="card">
           <div class="row between"><div class="row gap-s"><h3>${esc(t.nombre)}</h3><span class="tag green">${esc(t.clase)}</span></div><span class="tag ${t.titular ? 'green' : ''} round">${t.titular ? 'Titular' : 'Improvisada'}</span></div>
           <div class="xs muted mt-s">Casco <b style="color:var(--text)">${esc(b ? b.nombre : 'sin asignar')}</b>${b && b.estado === 'fuera' ? ' · <span class="red">fuera de servicio</span>' : ''}</div>
-          ${casco(t.clase, t.asientos)}
+          ${Charts.casco(t.clase, t.asientos.map((x) => (x ? Logic.nombreDep(x) : null)))}
           <div class="list">${Array.from({ length: plazas }, (_, i) => `<div class="row gap" style="padding:6px 0"><span class="mono small ${timonel && i === plazas - 1 ? 'green' : 'dim'}" style="width:18px">${timonel && i === plazas - 1 ? 'T' : i + 1}</span><span class="${t.asientos[i] ? '' : 'dim'}">${t.asientos[i] ? esc(Logic.nombreDep(t.asientos[i])) : 'vacío'}</span></div>`).join('')}</div>
           <div class="row between mt"><span class="xs muted">${(t.tiempos || []).length} tiempos${ult ? ' · último ' + U.fechaCorta(ult.fecha) : ''}</span>${mejor ? `<span><b class="mono" style="font-size:18px">${U.fmtTiempo(mejor.tiempo)}</b> <span class="xs muted">mejor ${mejor.distancia} m</span></span>` : ''}</div>
           <div class="row gap-s mt"><button class="btn primary upper grow" data-alin="${t.id}">Editar alineación</button><button class="btn" data-tiempo="${t.id}" title="Anotar un tiempo">${ICON.clock}</button><button class="icon-btn" data-mas="${t.id}">${ICON.dots}</button></div>
@@ -1233,7 +1193,7 @@
   /* ============================================================
      Rankings: el entrenador los crea y decide cuáles ven los deportistas
      ============================================================ */
-  const medalla = (i) => ['🥇', '🥈', '🥉'][i] || String(i + 1);
+  const medalla = (i) => String(i + 1);
   // Chicas y chicos lado a lado (en el celular, uno abajo del otro), cada grupo con sus puestos
   const gruposHTML = (l, fila) => `<div class="rk-grupos">${Logic.porSexo(l).map((g) => `<div><div class="row between mb-s"><span class="eyebrow">${g.t}</span><span class="xs muted">${g.l.length}</span></div><div class="rk-lista">${g.l.map(fila).join('')}</div></div>`).join('')}</div>`;
   const sinSexo = () => Logic.activos().filter((d) => !Logic.sexoDe(d) && Logic.puede('put', 'deportistas', d)).sort((a, b) => a.nombre.localeCompare(b.nombre));
@@ -1308,7 +1268,7 @@
       </div>`;
     };
     main.innerHTML = `
-      <div class="page-head"><div><div class="eyebrow">${esc(DB.club.nombre)}</div><h1>Rankings</h1><div class="sub">Chicas y chicos van siempre por separado. Los rankings de acá son para vos. Los deportistas, en su pestaña Tabla, ven solo los parciales del último entreno.</div></div>
+      <div class="page-head"><div><div class="eyebrow">${esc(DB.club.nombre)}</div><h1>Rankings</h1><div class="sub">Chicas y chicos por separado. Los que armes acá los ven solo los entrenadores.</div></div>
         <div class="row gap wrap"><button class="btn primary upper" data-nuevo>${ICON.plus} Nuevo ranking</button></div></div>
       <div class="card tight mb"><label class="row gap" style="cursor:pointer"><input type="checkbox" data-comparar ${cfg.compararEntrenos ? 'checked' : ''}><div class="grow"><b class="small">Tabla del último entreno</b><div class="xs muted">Los deportistas ven el ranking de parciales /500 del último entreno de su equipo, chicas y chicos por separado.</div></div></label></div>
       ${faltan ? `<button type="button" class="card tight mb row gap" data-sexo style="width:100%;text-align:left"><span class="amber">${ICON.alert}</span><span class="grow small"><b>${faltan} sin dato de sexo.</b> <span class="muted">Aparecen en un grupo aparte: completalo para que entren en su tabla.</span></span><span class="small cyan">Completar ›</span></button>` : ''}

@@ -161,7 +161,7 @@ const WrappedCoach = (() => {
       <div class="wr-podio">${podio}</div>
       <p class="wr-p xs muted">${T.length} clubes con medalla · ${tot.o + tot.p + tot.b} medallas en juego (${tot.o} de oro).</p>
       ${c ? `<div class="wr-sep"></div><div class="wr-k">Tu club</div>
-        <div class="row gap" style="align-items:center"><div class="wr-big amber">${c.pos}.º</div><div class="wr-p" style="line-height:1.15"><b>${esc(c.nombre)}</b></div></div>
+        <div class="row gap" style="align-items:center"><div class="wr-big">${c.pos}.º</div><div class="wr-p" style="line-height:1.15"><b>${esc(c.nombre)}</b></div></div>
         <div class="wr-podio-m big">${medalla(c.o, 'o')}${medalla(c.p, 'p')}${medalla(c.b, 'b')}</div>
         <p class="wr-p">${c.total ? `<b>${plural(c.total, 'medalla')}</b>${c.o ? `, ${c.o === 1 ? 'un oro' : `${c.o} oros`}` : ''}. ${c.pos <= 3 ? '¡En el podio de clubes!' : c.pos <= 10 ? 'Entre los diez mejores clubes del país.' : 'Cada medalla cuenta.'}` : ''}</p>
         ${destacados(c).map((t) => `<p class="wr-p">${t}</p>`).join('')}`
@@ -173,7 +173,7 @@ const WrappedCoach = (() => {
   function slides(d) {
     const S = [];
     S.push({
-      bg: 'linear-gradient(160deg,#0f3d2a 0%,#080b10 55%,#3a2a0e 100%)',
+      bg: Wrapped.FONDO,
       html: `<div class="wr-top eyebrow">${esc(d.club)}</div>
         <div class="wr-mid"><div class="wr-k">Tu temporada como entrenador</div><div class="wr-huge">${d.anio}</div>
         ${d.nombre ? `<div class="wr-name">${esc(d.nombre)}</div>` : ''}<p class="wr-p">Lo que armaste este año, y lo que tus remeros hicieron con eso.</p></div>
@@ -183,9 +183,9 @@ const WrappedCoach = (() => {
       const orden = Object.keys(d.tipos).sort((a, b) => d.tipos[b] - d.tipos[a]);
       const col = (t) => (Logic.TIPOS[t] || Logic.TIPOS.otro).color;
       S.push({
-        bg: 'linear-gradient(170deg,#101c33 0%,#080b10 60%)',
+        bg: Wrapped.FONDO,
         html: `<div class="wr-mid"><div class="wr-k">Programaste</div>
-          <div class="wr-huge green"><span data-n="${d.entrenos}">0</span><small> entrenos</small></div>
+          <div class="wr-huge"><span data-n="${d.entrenos}">0</span><small> entrenos</small></div>
           <p class="wr-p">en <b>${plural(d.diasEnt, 'día')}</b> distintos${d.competencias ? `, y llevaste al club a <b>${plural(d.competencias, 'competencia')}</b>` : ''}.</p>
           <div class="wr-split">${orden.map((t) => `<div style="flex:${d.tipos[t]};background:${col(t)}"></div>`).join('')}</div>
           <div class="wr-zonas">${orden.map((t) => `<div><i style="background:${col(t)}"></i><span>${esc((Logic.TIPOS[t] || Logic.TIPOS.otro).nombre)}</span><b>${d.tipos[t]}</b></div>`).join('')}</div></div>`,
@@ -193,9 +193,9 @@ const WrappedCoach = (() => {
     }
     if (d.trabajos) {
       S.push({
-        bg: 'linear-gradient(170deg,#0b2730 0%,#080b10 60%)',
+        bg: Wrapped.FONDO,
         html: `<div class="wr-mid"><div class="wr-k">Tus remeros remaron</div>
-          <div class="wr-huge cyan"><span data-n="${d.metros / 1000}" data-dec="${d.metros >= 100000 ? 0 : 1}">0</span><small> km</small></div>
+          <div class="wr-huge"><span data-n="${d.metros / 1000}" data-dec="${d.metros >= 100000 ? 0 : 1}">0</span><small> km</small></div>
           <p class="wr-p"><b>${plural(d.deportistas, 'deportista')}</b> anotaron <b>${plural(d.trabajos, 'trabajo')}</b>${d.seg ? `: <b>${horasTxt(d.seg)}</b> remando` : ''}.</p>
           ${d.metros >= 40075000 / 100 ? `<p class="wr-p">Eso es el <b>${nf((d.metros / 40075000) * 100, 1)} %</b> de la vuelta al mundo.</p>` : `<p class="wr-p">Como <b>${plural(Math.floor(d.metros / 2000), 'regata')} de 2000 m</b>.</p>`}
           ${d.metrosAgua && d.metrosErgo ? `<div class="wr-split"><div style="flex:${d.metrosAgua}" class="a"></div><div style="flex:${d.metrosErgo}" class="e"></div></div>
@@ -205,9 +205,9 @@ const WrappedCoach = (() => {
     const maxMes = Math.max(...d.meses);
     if (maxMes > 0) {
       S.push({
-        bg: 'linear-gradient(170deg,#3a2a0e 0%,#080b10 60%)',
+        bg: Wrapped.FONDO,
         html: `<div class="wr-mid"><div class="wr-k">El mes más fuerte del club</div>
-          <div class="wr-big amber">${U.MESES[d.mesTop][0].toUpperCase() + U.MESES[d.mesTop].slice(1)}</div>
+          <div class="wr-big">${U.MESES[d.mesTop][0].toUpperCase() + U.MESES[d.mesTop].slice(1)}</div>
           <p class="wr-p"><b>${km(d.meses[d.mesTop])} km</b> entre todos.</p>
           <div class="wr-bars12">${d.meses.map((m, i) => `<div><i style="height:${Math.max(2, (m / maxMes) * 100)}%" class="${i === d.mesTop ? 'on' : ''}"></i><span>${U.MESES_CORTO[i][0].toUpperCase()}</span></div>`).join('')}</div></div>`,
       });
@@ -215,9 +215,9 @@ const WrappedCoach = (() => {
     if (d.esperados || d.diaFav != null) {
       const pct = d.esperados ? Math.round((d.anot / d.esperados) * 100) : null;
       S.push({
-        bg: 'linear-gradient(170deg,#2a1d3f 0%,#080b10 60%)',
+        bg: Wrapped.FONDO,
         html: `<div class="wr-mid">${pct != null ? `<div class="wr-k">Del plan a la planilla</div>
-          <div class="wr-huge purple"><span data-n="${pct}">0</span><small> %</small></div>
+          <div class="wr-huge"><span data-n="${pct}">0</span><small> %</small></div>
           <p class="wr-p">de lo que programaste quedó anotado: <b>${nf(d.anot)}</b> de ${nf(d.esperados)} trabajos esperados.</p><div class="wr-sep"></div>` : ''}
           ${d.diaFav != null ? `<p class="wr-p">Tu día con más entrenos: <b>los ${DIAS[d.diaFav]}</b>.</p>` : ''}
           ${d.favorito ? `<div class="wr-k mt">Tu entreno de cabecera</div><div class="wr-mid2">${esc(d.favorito.titulo)}</div><p class="wr-p">Lo programaste <b>${d.favorito.n} veces</b>.</p>` : ''}</div>`,
@@ -225,7 +225,7 @@ const WrappedCoach = (() => {
     }
     if (d.constantes.length) {
       S.push({
-        bg: 'linear-gradient(170deg,#0f3d2a 0%,#080b10 60%)',
+        bg: Wrapped.FONDO,
         html: `<div class="wr-mid"><div class="wr-k">Los que nunca faltaron</div>
           ${lista(d.constantes, (x) => `${x.dias.size} d`)}
           <div class="wr-k" style="margin-top:18px">Los que más remaron</div>
@@ -234,25 +234,25 @@ const WrappedCoach = (() => {
     }
     if (d.mejor2000) {
       S.push({
-        bg: 'linear-gradient(170deg,#3d0f26 0%,#080b10 60%)',
+        bg: Wrapped.FONDO,
         html: `<div class="wr-mid"><div class="wr-k">El mejor 2000 del club</div>
-          <div class="wr-huge mono" style="color:${Logic.CATEGORIAS.z5.color}">${U.fmtTiempo(d.mejor2000.t)}</div>
+          <div class="wr-huge mono">${U.fmtTiempo(d.mejor2000.t)}</div>
           <p class="wr-p"><b>${nomDep(d.mejor2000.id)}</b>, el ${U.fechaCorta(d.mejor2000.r.fecha)}.</p>
           ${d.mejora ? `<div class="wr-sep"></div><div class="wr-k">La mayor mejora</div>
-          <div class="wr-big green">−${nf(d.mejora.dif, 1)} s</div>
+          <div class="wr-big">−${nf(d.mejora.dif, 1)} s</div>
           <p class="wr-p"><b>${nomDep(d.mejora.id)}</b> pasó de ${U.fmtTiempo(d.mejora.desde)} a <b>${U.fmtTiempo(d.mejora.hasta)}</b> en el año.</p>` : ''}</div>`,
       });
     }
     if (d.equipos.length > 1) {
       const max = d.equipos[0].m;
       S.push({
-        bg: 'linear-gradient(170deg,#101c33 0%,#080b10 60%)',
+        bg: Wrapped.FONDO,
         html: `<div class="wr-mid"><div class="wr-k">Equipo por equipo</div>
           ${d.equipos.map((x) => `<div class="wr-eq"><div class="row between"><b>${esc(x.eq.nombre)}</b><span class="mono">${km(x.m)} km</span></div><div class="wr-eq-b"><i style="width:${(x.m / max) * 100}%;background:${x.eq.color}"></i></div><small>${plural(x.n, 'deportista')}</small></div>`).join('')}</div>`,
       });
     }
-    S.push({ torneo: true, quieto: true, bg: 'linear-gradient(170deg,#3a2a0e 0%,#080b10 55%,#0f3d2a 100%)', html: torneoHTML() });
-    S.push({ final: true, bg: 'linear-gradient(160deg,#0f3d2a 0%,#080b10 50%,#3a2a0e 100%)', html: resumenHTML(d) });
+    S.push({ torneo: true, quieto: true, bg: Wrapped.FONDO, html: torneoHTML() });
+    S.push({ final: true, bg: Wrapped.FONDO, html: resumenHTML(d) });
     return S;
   }
 
@@ -271,7 +271,7 @@ const WrappedCoach = (() => {
           ${c ? fila('Torneo', `${c.pos}.º · ${c.total} med.`) : ''}
         </div>
       </div>
-      <div class="wr-acc"><button class="btn primary" data-wr-compartir>${ICON.sparkle} Compartir</button><button class="btn" data-wr-otra>Ver de nuevo</button><button class="btn ghost" data-wr-cerrar>Cerrar</button></div></div>`;
+      <div class="wr-acc"><button class="btn primary" data-wr-compartir>${ICON.compartir} Compartir mi temporada</button><button class="btn" data-wr-otra>Ver de nuevo</button><button class="btn ghost" data-wr-cerrar>Cerrar</button></div></div>`;
   }
 
   /* ---------- Imagen para compartir (1080 × 1920) ---------- */
@@ -280,36 +280,34 @@ const WrappedCoach = (() => {
     const W = 1080, H = 1920, cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
     const g = cv.getContext('2d');
-    const fondo = g.createLinearGradient(0, 0, W, H);
-    fondo.addColorStop(0, '#0f3d2a'); fondo.addColorStop(0.5, '#080b10'); fondo.addColorStop(1, '#3a2a0e');
-    g.fillStyle = fondo; g.fillRect(0, 0, W, H);
-    const F = "'Space Grotesk', system-ui, sans-serif", M = "'JetBrains Mono', ui-monospace, monospace";
+    await Wrapped.fondoImagen(g, W, H);
+    const F = 'Archivo, system-ui, sans-serif', M = F;
     const txt = (t, x, y, font, color, align = 'left') => { g.font = font; g.fillStyle = color; g.textAlign = align; g.fillText(t, x, y); };
     const ajustar = (t, max, font) => { g.font = font; let s = t; while (g.measureText(s).width > max && s.length > 3) s = s.slice(0, -2); return s === t ? s : s + '…'; };
-    txt('REMO', 90, 150, `700 44px ${M}`, '#6af28f');
-    txt(ajustar((d.club || '').toUpperCase(), 600, `500 30px ${M}`), W - 90, 150, `500 30px ${M}`, '#8d98a6', 'right');
-    txt('Mi temporada como entrenador', 90, 330, `500 56px ${F}`, '#e9eef4');
-    txt(d.anio, 90, 560, `700 250px ${F}`, '#ffb547');
-    if (d.nombre) txt(ajustar(d.nombre, W - 180, `600 72px ${F}`), 90, 680, `600 72px ${F}`, '#e9eef4');
+    txt('REMO', 90, 150, `700 44px ${M}`, '#ffffff');
+    txt(ajustar(d.club || '', 600, `500 30px ${M}`), W - 90, 150, `500 30px ${M}`, '#b9d3dd', 'right');
+    txt('Mi temporada como entrenador', 90, 330, `500 56px ${F}`, '#eef9fd');
+    txt(d.anio, 90, 560, `700 250px ${F}`, '#ff7a45');
+    if (d.nombre) txt(ajustar(d.nombre, W - 180, `600 72px ${F}`), 90, 680, `600 72px ${F}`, '#eef9fd');
     const yo = miClub(), c = yo >= 0 ? TORNEO.tabla[yo] : null;
     const stats = [['Entrenos', nf(d.entrenos)], ['Kilómetros', km(d.metros)], ['Deportistas', nf(d.deportistas)], ['Trabajos', nf(d.trabajos)]];
     if (d.mejor2000) stats.push(['Mejor 2000 m', U.fmtTiempo(d.mejor2000.t)]);
     if (c) stats.push(['Torneo del año', `${c.pos}.º puesto`]);
     stats.forEach(([k, v], i) => {
       const col = i % 2, fil = Math.floor(i / 2), x = 90 + col * 470, y = 860 + fil * 250;
-      g.fillStyle = 'rgba(255,255,255,0.05)'; g.strokeStyle = 'rgba(255,255,255,0.10)'; g.lineWidth = 2;
+      g.fillStyle = 'rgba(8,48,66,0.72)'; g.strokeStyle = 'rgba(190,230,242,0.28)'; g.lineWidth = 2;
       g.beginPath(); (g.roundRect ? g.roundRect(x, y, 430, 210, 28) : g.rect(x, y, 430, 210)); g.fill(); g.stroke();
-      txt(k.toUpperCase(), x + 36, y + 66, `500 28px ${M}`, '#8d98a6');
+      txt(k, x + 36, y + 66, `500 28px ${M}`, '#b9d3dd');
       g.font = `700 76px ${M}`; let s = 76; while (g.measureText(v).width > 360 && s > 40) { s -= 4; g.font = `700 ${s}px ${M}`; }
-      txt(v, x + 36, y + 160, `700 ${s}px ${M}`, '#e9eef4');
+      txt(v, x + 36, y + 160, `700 ${s}px ${M}`, '#eef9fd');
     });
     if (c && c.total) {
       const y = 860 + Math.ceil(stats.length / 2) * 250 + 60;
-      txt('MEDALLAS EN EL TORNEO', 90, y, `500 28px ${M}`, '#8d98a6');
+      txt('Medallas en el torneo', 90, y, `500 28px ${M}`, '#b9d3dd');
       [['#f5c542', c.o], ['#c9d1da', c.p], ['#d08a45', c.b]].forEach(([color, n], k) => {
         const x = 150 + k * 200;
         g.fillStyle = color; g.beginPath(); g.arc(x, y + 100, 56, 0, Math.PI * 2); g.fill();
-        txt(String(n), x, y + 124, `700 64px ${M}`, '#080b10', 'center');
+        txt(String(n), x, y + 124, `700 64px ${M}`, '#062430', 'center');
       });
     }
     return new Promise((res) => cv.toBlob(res, 'image/png'));

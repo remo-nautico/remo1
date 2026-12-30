@@ -6,7 +6,6 @@
    pasan por acá: los guarda la app en IndexedDB (js/store.js).
    ============================================================ */
 const CACHE = 'remo-app-v1';
-const FUENTES = ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
@@ -15,9 +14,8 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  const propio = url.origin === self.location.origin;
-  if (!propio && !FUENTES.includes(url.origin)) return; // Supabase y Gemini van directo
-  if (propio && url.pathname.endsWith('/version.json')) return;
+  if (url.origin !== self.location.origin) return; // Supabase y Gemini van directo
+  if (url.pathname.endsWith('/version.json')) return;
 
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);

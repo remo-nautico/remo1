@@ -14,11 +14,11 @@ const App = (() => {
     if (s.rol === 'entrenador') {
       document.body.classList.remove('ath');
       if (Logic.soyAdmin() && (!path || path === '#/')) history.replaceState(null, '', '#/admin');
-      else if ((/^#\/admin/.test(path) && !Logic.soyAdmin()) || !/^#\/(admin|panel|calendario|plantillas|hangar|eventos|tecnico|solicitudes|club|calculadora|rankings|equipo|deportista|remeros|entrenamientos|agua|seguimiento|asistencia|comparar|fotos|pesas)/.test(path)) { history.replaceState(null, '', '#/panel'); }
+      else if ((/^#\/admin/.test(path) && !Logic.soyAdmin()) || !/^#\/(admin|mas|panel|calendario|plantillas|hangar|eventos|tecnico|solicitudes|club|calculadora|rankings|equipo|deportista|remeros|entrenamientos|agua|seguimiento|asistencia|comparar|fotos|pesas)/.test(path)) { history.replaceState(null, '', '#/panel'); }
       Coach.render(root(), location.hash);
     } else {
       document.body.classList.add('ath');
-      if (!/^#\/(semana|datos|ergo|tabla|pesas|perfil)/.test(path)) history.replaceState(null, '', '#/semana');
+      if (!/^#\/(semana|entreno|calendario|datos|ergo|tabla|logros|pesas|perfil)/.test(path)) history.replaceState(null, '', '#/semana');
       Athlete.render(root(), location.hash);
       Metas.notificar();
     }
@@ -55,89 +55,69 @@ const App = (() => {
   function pantallaAcceso(modo = 'entrar') {
     document.body.classList.remove('ath');
     const real = DB.supabaseDisponible();
-    root().innerHTML = `
-      <div class="login-wrap">
-        <section class="login-hero">
-          <div class="logo">${ICON.oar} REMO</div>
-          <div>
-            <div class="eyebrow mb">Gestión de clubes de remo</div>
-            <h1>El club entero,<br>en una sola app.</h1>
-            <p class="muted" style="max-width:480px;font-size:16px;line-height:1.5">Planificá entrenos, pasá lista, armá tripulaciones y seguí la evolución de cada deportista. Ellos anotan su sesión sacándole una foto a la pantalla del ergo.</p>
-            <div class="feat"><span>Planificación de entrenos</span><span>Estadísticas de rendimiento</span><span>Seguimiento de cada remero</span><span>Tripulaciones y hangar</span><span>Eventos y regatas</span><span>Lectura de pantallas con IA</span><span>Carga y bienestar</span><span>Calculadora de parcial y vatios</span></div>
-          </div>
-          <div class="xs dim">Funciona en el navegador del celular y de la compu.</div>
-        </section>
-        <section class="login-box"><div class="inner" data-box></div></section>
-      </div>`;
+    root().innerHTML = `<div class="acceso"><div class="logo gigante">REMO</div><p class="acceso-t">Los entrenos de tu club, en el celular.</p><section class="card acceso-c" data-box></section></div>`;
     const box = $('[data-box]', root());
+    const ocupar = (btn, si, txt) => { btn.disabled = si; btn.innerHTML = si ? '<span class="spinner"></span>' : txt; };
 
     const pintar = (m) => {
+      const seg = `<div class="seg mb">${[['entrar', 'Iniciar sesión'], ['registro', 'Crear cuenta']].map(([k, t]) => `<button type="button" class="${m === k ? 'on' : ''}" data-m="${k}">${t}</button>`).join('')}</div>`;
       if (m === 'entrar') {
-        box.innerHTML = `
-          <h2>Entrar</h2><div class="small muted mt-s mb">Con el usuario y la contraseña que creaste al registrarte.</div>
-          ${real ? `<form data-login>
+        box.innerHTML = seg + (real ? `<form data-login>
             <div class="field"><label>Usuario o email</label><input name="u" autocomplete="username" required></div>
             <div class="field"><label>Contraseña</label><input name="p" type="password" autocomplete="current-password" required></div>
-            <button class="btn primary block lg upper">Entrar</button>
-            <div class="small muted mt">¿No tenés cuenta? <button type="button" class="link" data-m="registro">Registrate</button></div>
-          </form>` : '<div class="card small muted">Las cuentas reales no están configuradas (falta Supabase en <span class="mono">js/config.js</span>). </div>'}`;
+            <button class="btn primary block lg">Entrar</button>
+            <button type="button" class="btn ghost block mt-s" data-olvide>Olvidé mi contraseña</button>
+            <p class="muted small hidden" data-olvide-t style="margin:6px 0 0">Pedile al administrador del club que te ponga una nueva. Después la podés cambiar.</p>
+          </form>` : '<p class="muted">Las cuentas todavía no están configuradas (falta Supabase en js/config.js).</p>');
       } else {
-        box.innerHTML = `
-          <h2>Crear cuenta</h2><div class="small muted mt-s mb">Si sos deportista, entrás enseguida. Si sos entrenador/a, te tiene que aprobar otro entrenador del club.</div>
-          <form data-reg>
+        box.innerHTML = seg + `<form data-reg>
             <div class="field"><label>Nombre y apellido</label><input name="nombre" required></div>
-            <div class="field"><label>Usuario o email</label><input name="usuario" required autocomplete="username"><div class="hint">Si ponés un usuario sin @ no hace falta confirmar email.</div></div>
+            <div class="field"><label>Usuario o email</label><input name="usuario" required autocomplete="username"><div class="hint">Con un usuario sin @ no hace falta confirmar el email.</div></div>
             <div class="field"><label>Contraseña</label><input name="pass" type="password" minlength="6" required autocomplete="new-password"></div>
-            <div class="field"><label>Soy</label><select name="rolPedido"><option value="deportista">Deportista</option><option value="entrenador">Entrenador/a</option></select></div>
-            <button class="btn primary block lg upper">Crear cuenta</button>
-            <div class="small muted mt">¿Ya tenés cuenta? <button type="button" class="link" data-m="entrar">Entrá</button></div>
+            <div class="field"><label>Soy</label><select name="rolPedido"><option value="deportista">Deportista</option><option value="entrenador">Entrenador/a</option></select><div class="hint">Los deportistas entran enseguida. A los entrenadores los aprueba otro entrenador del club.</div></div>
+            <button class="btn primary block lg">Crear cuenta</button>
           </form>`;
         $('[data-reg]', box).onsubmit = async (e) => {
           e.preventDefault();
-          const f = U.formData(e.target);
-          const btn = e.target.querySelector('button.primary'); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
+          const f = U.formData(e.target), btn = e.target.querySelector('button.primary'); ocupar(btn, true);
           try { await DB.registrar(f); location.hash = ''; route(); }
-          catch (err) { U.toast(err.message, 'error'); btn.disabled = false; btn.textContent = 'Crear cuenta'; }
+          catch (err) { U.toast(err.message, 'error'); ocupar(btn, false, 'Crear cuenta'); }
         };
       }
       const lf = $('[data-login]', box);
-      if (lf) lf.onsubmit = async (e) => {
-        e.preventDefault();
-        const f = U.formData(e.target);
-        const btn = e.target.querySelector('button.primary'); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
-        try { await DB.login(f.u, f.p); location.hash = ''; route(); }
-        catch (err) { U.toast(err.message, 'error'); btn.disabled = false; btn.textContent = 'Entrar'; }
-      };
+      if (lf) {
+        $('[data-olvide]', lf).onclick = () => $('[data-olvide-t]', lf).classList.toggle('hidden');
+        lf.onsubmit = async (e) => {
+          e.preventDefault();
+          const f = U.formData(e.target), btn = e.target.querySelector('button.primary'); ocupar(btn, true);
+          try { await DB.login(f.u, f.p); location.hash = ''; route(); }
+          catch (err) { U.toast(err.message, 'error'); ocupar(btn, false, 'Entrar'); }
+        };
+      }
     };
 
     U.on(box, 'click', '[data-m]', (e, b) => pintar(b.dataset.m)); // una sola vez: adentro de pintar se iban sumando
     pintar(modo);
   }
 
-  function pantallaSuspendido() {
-    const h = DB.session.suspendidoHasta || '';
+  // Cuenta suspendida o en espera: una tarjeta con lo que pasa y qué hacer
+  function pantallaEspera(ico, titulo, texto, recargar) {
     document.body.classList.remove('ath');
-    root().innerHTML = `<div class="login-box" style="min-height:100vh"><div class="inner" style="text-align:center">
-      <div class="logo mb">${ICON.oar} REMO</div><h2>Tu cuenta está suspendida</h2>
-      <p class="muted">${h > '2090' ? 'El administrador del club la tiene que habilitar.' : `Vas a poder entrar de nuevo después del ${U.fechaMedia(h)}.`} Tus datos siguen guardados.</p>
-      <div class="row gap mt" style="justify-content:center"><button class="btn primary" data-re>Volver a comprobar</button><button class="btn" data-out>Cerrar sesión</button></div></div></div>`;
-    $('[data-re]', root()).onclick = async () => { try { await DB.recargar(true); route(); } catch (e) { U.toast(e.message, 'error'); } };
+    root().innerHTML = `<div class="acceso"><div class="logo gigante">REMO</div><section class="card acceso-c centro"><span class="circulo">${ico}</span><h2>${titulo}</h2><p>${texto}</p><button class="btn navy block" data-re>Volver a comprobar</button><button class="btn ghost block mt-s" data-out>Cerrar sesión</button></section></div>`;
+    $('[data-re]', root()).onclick = async () => { try { await recargar(); route(); } catch (e) { U.toast(e.message, 'error'); } };
     $('[data-out]', root()).onclick = logout;
   }
-
+  function pantallaSuspendido() {
+    const h = DB.session.suspendidoHasta || '';
+    pantallaEspera(ICON.llave, 'Tu cuenta está suspendida', `${h > '2090' ? 'El administrador del club la tiene que habilitar.' : `Vas a poder entrar de nuevo después del ${U.fechaMedia(h)}.`} Tus datos siguen guardados.`, () => DB.recargar(true));
+  }
   function pantallaPendiente() {
-    root().innerHTML = `<div class="login-box" style="min-height:100vh"><div class="inner" style="text-align:center">
-      <div class="logo mb">${ICON.oar} REMO</div>
-      <h2>¡Ya casi, ${esc((DB.session.nombre || '').split(' ')[0])}!</h2>
-      <p class="muted">${DB.session.rolPedido === 'entrenador' ? 'Tu solicitud como entrenador/a llegó al club. Cuando otro entrenador la apruebe vas a poder entrar.' : 'Tu cuenta ya está creada. En unos minutos vas a poder entrar: tocá Volver a comprobar.'}</p>
-      <div class="row gap mt" style="justify-content:center"><button class="btn primary" data-re>Volver a comprobar</button><button class="btn" data-out>Cerrar sesión</button></div></div></div>`;
-    $('[data-re]', root()).onclick = async () => { try { await DB.recargar(); route(); } catch (e) { U.toast(e.message, 'error'); } };
-    $('[data-out]', root()).onclick = logout;
+    pantallaEspera(ICON.clock, `Ya casi, ${esc((DB.session.nombre || '').split(' ')[0])}`, DB.session.rolPedido === 'entrenador' ? 'Tu solicitud como entrenador/a llegó al club. Cuando otro entrenador la apruebe vas a poder entrar.' : 'Tu cuenta ya está creada. En unos minutos vas a poder entrar.', () => DB.recargar());
   }
 
   // Versión de la app: tiene que coincidir con version.json y con los ?v= de index.html.
   // Si en el servidor hay una más nueva, se recarga con la URL cambiada para saltear el caché.
-  const VERSION = '89';
+  const VERSION = '90';
   function buscarVersionNueva() {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((v) => {
       if (!v || !v.v || v.v === VERSION || sessionStorage.getItem('remo-v') === v.v) return;
@@ -151,17 +131,17 @@ const App = (() => {
 
   // Tema: 'auto' (según el celular), 'claro' u 'oscuro'
   const LS_TEMA = 'remo-tema';
-  const temaGuardado = () => localStorage.getItem(LS_TEMA) || 'oscuro';
+  const temaGuardado = () => localStorage.getItem(LS_TEMA) || 'auto';
   function aplicarTema() {
     const t = temaGuardado();
     const claro = t === 'claro' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches);
     document.documentElement.dataset.tema = claro ? 'claro' : 'oscuro';
     const m = document.querySelector('meta[name=theme-color]');
-    if (m) m.content = claro ? '#f4f6f8' : '#080b10';
+    if (m) m.content = claro ? '#86bccb' : '#062430';
   }
   function setTema(t) { localStorage.setItem(LS_TEMA, t); aplicarTema(); }
-  const temaHTML = () => `<div class="list-item"><span>${ICON.sun || ICON.sparkle}</span><div class="grow">Apariencia<div class="xs muted">El modo claro se lee mejor al sol.</div></div>
-    <select class="input" data-tema-sel style="max-width:130px">${[['oscuro', 'Oscuro'], ['claro', 'Claro'], ['auto', 'Automático']].map(([k, n]) => `<option value="${k}" ${temaGuardado() === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`;
+  const temaHTML = () => `<div class="list-item"><span>${ICON.luna}</span><div class="grow"><b>Modo oscuro</b><div class="xs muted">El claro se lee mejor al sol.</div></div>
+    <select class="input" data-tema-sel style="max-width:165px">${[['auto', 'Como el celular'], ['oscuro', 'Siempre'], ['claro', 'Nunca']].map(([k, n]) => `<option value="${k}" ${temaGuardado() === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`;
   document.addEventListener('change', (e) => { const s = e.target.closest("[data-tema-sel]"); if (s) setTema(s.value); });
   if (window.matchMedia) matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', aplicarTema);
   aplicarTema();

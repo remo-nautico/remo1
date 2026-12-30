@@ -150,13 +150,15 @@ const U = (() => {
   }
 
   let toastTimer = null;
-  function toast(msg, tipo = '') {
+  // accion: { txt, fn } agrega un botón al aviso (por ejemplo Deshacer)
+  function toast(msg, tipo = '', accion = null) {
     let el = $('#toast');
     if (!el) { el = document.createElement('div'); el.id = 'toast'; document.body.appendChild(el); }
     el.className = 'toast show ' + tipo;
-    el.textContent = msg;
+    el.innerHTML = `${tipo === 'error' ? ICON.alert : tipo === 'ok' ? ICON.check : ''}<span>${esc(msg)}</span>${accion ? `<button type="button">${esc(accion.txt)}</button>` : ''}`;
+    if (accion) $('button', el).onclick = () => { el.className = 'toast ' + tipo; accion.fn(); };
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { el.className = 'toast ' + tipo; }, 3200);
+    toastTimer = setTimeout(() => { el.className = 'toast ' + tipo; }, accion ? 7000 : 3200);
   }
 
   // Modal genérico. Devuelve { el, close }. onMount(el, close) para enganchar eventos.
@@ -272,6 +274,19 @@ const U = (() => {
 const ICON = (() => {
   const s = (d, extra = '') => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
   return {
+    bt: s('<path d="M7 8l10 8-5 4.5V3.5L17 8 7 16"/>'),
+    ojo: s('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>'),
+    copa: s('<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 4.5 3.5 4.500M17 6h3c0 3-1 4.5-3.5 4.500M12 14v4M8.5 20h7"/>'),
+    llave: s('<circle cx="8" cy="8" r="4.5"/><path d="M11.3 11.300L20 20M16 16l2.5-2.5"/>'),
+    filtros: s('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'),
+    lista: s('<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>'),
+    compartir: s('<path d="M12 15V4M8 7.500L12 3.500l4 4M5 12.500V20h14v-7.5"/>'),
+    campana: s('<path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.5 2h-15zM10 21h4"/>'),
+    luna: s('<path d="M19.5 14.500A8 8 0 0 1 9.5 4.500a8 8 0 1 0 10 10z"/>'),
+    calc: s('<rect x="5" y="3.5" width="14" height="17" rx="3"/><path d="M8.5 8h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01"/>'),
+    pasos: s('<path d="M6 15c-2-4-1.5-9 1-9s2.5 5 1.5 9zM6.5 18h2M16 18c2-4 1.5-9-1-9s-2.5 5-1.5 9zM14.5 21h2"/>'),
+    puntos: s('<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="2.8"/>'),
+    corona: s('<path d="M4 18V8l4.5 4L12 5.500l3.5 6.500L20 8v10z"/>'),
     x: s('<path d="M6 6l12 12M18 6L6 18"/>'),
     search: s('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>'),
     cal: s('<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'),

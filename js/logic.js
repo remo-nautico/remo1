@@ -3,11 +3,11 @@
    ============================================================ */
 const Logic = (() => {
   const TIPOS = {
-    ergo: { nombre: 'Ergómetro', corto: 'ERGO', color: '#6af28f' },
-    agua: { nombre: 'Agua', corto: 'AGUA', color: '#3dd6d0' },
-    gimnasio: { nombre: 'Gimnasio', corto: 'GYM', color: '#b48cff' },
-    carrera: { nombre: 'Trote', corto: 'TROTE', color: '#ffb547' }, // la clave sigue siendo 'carrera' para no tocar lo guardado
-    otro: { nombre: 'Otro', corto: 'OTRO', color: '#9aa4b2' },
+    ergo: { nombre: 'Ergómetro', corto: 'ERGO', color: 'var(--z3)' },
+    agua: { nombre: 'Agua', corto: 'AGUA', color: 'var(--z2)' },
+    gimnasio: { nombre: 'Gimnasio', corto: 'GYM', color: 'var(--z5)' },
+    carrera: { nombre: 'Trote', corto: 'TROTE', color: 'var(--z4)' }, // la clave sigue siendo 'carrera' para no tocar lo guardado
+    otro: { nombre: 'Otro', corto: 'OTRO', color: 'var(--z0)' },
   };
   const ANOTA = { m: 'metros', t: 'tiempo', '/500': 'parcial', spm: 'paladas', ppm: 'pulso' };
   // El club solo usa botes shell (banco móvil)
@@ -179,9 +179,9 @@ const Logic = (() => {
   const entrenoDeEquipo = (e, q) => { const l = equiposEntreno(e); return !q || !l.length || (Array.isArray(q) ? q.some((x) => l.includes(x)) : l.includes(q)); };
   const eqDeEntreno = (e) => {
     const l = equiposEntreno(e);
-    if (!l.length) return { id: '', nombre: 'Todo el club', color: '#9aa4b2' };
-    if (l.length === 1) return equipo(l[0]) || { id: '', nombre: '', color: '#9aa4b2' };
-    return { id: l[0], nombre: l.map((id) => equipo(id)?.nombre).filter(Boolean).join(', '), color: equipo(l[0])?.color || '#9aa4b2' };
+    if (!l.length) return { id: '', nombre: 'Todo el club', color: 'var(--z0)' };
+    if (l.length === 1) return equipo(l[0]) || { id: '', nombre: '', color: 'var(--z0)' };
+    return { id: l[0], nombre: l.map((id) => equipo(id)?.nombre).filter(Boolean).join(', '), color: equipo(l[0])?.color || 'var(--z0)' };
   };
   // Los que dejaron el remo pasan a "Antiguos remeros": no aparecen en equipos, entrenos ni rankings,
   // pero se conservan su ficha y todos sus resultados
@@ -231,6 +231,39 @@ const Logic = (() => {
     if (!entrenoId || !depId) return null;
     return DB.get('asistencia', idAusencia(entrenoId, depId)) || null;
   }
+  /* ---------- ¿Voy a la competición? ----------
+     También en "asistencia" (tipo "evento"), que es lo que el deportista ya puede escribir. */
+  const confirmacionDe = (evId, depId) => DB.get('asistencia', `ev_${evId}_${depId}`) || null;
+  function confirmarEvento(ev, depId, va) {
+    DB.put('asistencia', { ...(confirmacionDe(ev.id, depId) || {}), id: `ev_${ev.id}_${depId}`, tipo: 'evento', eventoId: ev.id, deportistaId: depId, fecha: ev.fecha, va, creado: new Date().toISOString() });
+  }
+  function confirmaciones(ev) {
+    const l = (ev.convocados || []).map((id) => confirmacionDe(ev.id, id));
+    return { van: l.filter((x) => x && x.va).length, no: l.filter((x) => x && !x.va).length, total: l.length };
+  }
+
+  /* ---------- Las cifras de un entreno ----------
+     Ritmo objetivo (si el entrenador lo puso; si no, lo último que hizo en esa zona), paladas de la zona
+     y cuánto dura. e.ritmo = { de, a } en segundos por 500 m (por km en el trote) */
+  const ritmoTxt = (r) => (r && r.de ? (r.a && r.a !== r.de ? `${U.fmtTiempo(r.de, 0)} a ${U.fmtTiempo(r.a, 0)}` : U.fmtTiempo(r.de, r.de % 1 ? 1 : 0)) : '');
+  function duracionEntreno(e) {
+    const bl = (e && e.bloques) || [];
+    let seg = 0, exacto = true;
+    bl.forEach((b, i) => { const n = Math.max(1, Number(b.reps) || 1); if (b.tipo !== 'tiempo') exacto = false; seg += n * (b.tipo === 'tiempo' ? Number(b.valor) || 0 : ((Number(b.valor) || 0) / (porKm(e.tipo) ? 1000 : 500)) * (porKm(e.tipo) ? 300 : 120)) + (i === bl.length - 1 ? n - 1 : n) * (Number(b.descanso) || 0); });
+    return seg ? { min: Math.round(seg / 60), exacto } : null;
+  }
+  function cifrasEntreno(e, depId) {
+    const z = normZona(e.categoria), l = [], rema = e.tipo === 'ergo' || e.tipo === 'agua', por = porKm(e.tipo) ? 'por km' : 'por 500 m';
+    if (e.ritmo && e.ritmo.de) l.push({ v: ritmoTxt(e.ritmo), t: `ritmo ${por}` });
+    else if (depId && z && rema) {
+      const u = resultadosDep(depId).filter((r) => r.tipo === e.tipo && r.parcial && !r.incompleto && r.entrenoId !== e.id && r.fecha <= e.fecha && categoriaDe(r) === z).pop();
+      if (u) l.push({ v: U.fmtTiempo(u.parcial), t: `tu último ${CATEGORIAS[z].nombre}, ${por}` });
+    }
+    if (z && rema) { const c = zonasConfig()[z]; l.push({ v: `${c.min} a ${c.max}`, t: 'paladas por min' }); }
+    const d = duracionEntreno(e);
+    if (d && d.min) l.push({ v: `${d.exacto ? '' : '~'}${d.min} min`, t: 'en total' });
+    return l;
+  }
   // Días para anotar un entreno (igual que la lista "Anotar" del deportista: hoy y 4 días atrás)
   const PLAZO_ANOTAR = 4;
   const pideDatos = (e) => !!(e && e.anota && e.anota.length && e.tipo !== 'gimnasio');
@@ -261,18 +294,18 @@ const Logic = (() => {
      la app la detecta sola (título, paladas, distancia). */
   const ZONAS = ['z1', 'z2', 'z3', 'z4', 'z5', 'z6'];
   const CATEGORIAS = {
-    z1: { nombre: 'Z1', desc: 'Regenerativo', color: '#5b9dff' },
-    z2: { nombre: 'Z2', desc: 'Aeróbico base', color: '#3dd6d0' },
-    z3: { nombre: 'Z3', desc: 'Aeróbico intenso', color: '#6af28f' },
-    z4: { nombre: 'Z4', desc: 'Umbral', color: '#ffd54a' },
-    z5: { nombre: 'Z5', desc: 'Ritmo de regata', color: '#ff9f43' },
-    z6: { nombre: 'Z6', desc: 'Sprint / anaeróbico', color: '#ff6b9d' },
+    z1: { nombre: 'Z1', desc: 'Regenerativo', color: 'var(--z1)' },
+    z2: { nombre: 'Z2', desc: 'Aeróbico base', color: 'var(--z2)' },
+    z3: { nombre: 'Z3', desc: 'Aeróbico intenso', color: 'var(--z3)' },
+    z4: { nombre: 'Z4', desc: 'Umbral', color: 'var(--z4)' },
+    z5: { nombre: 'Z5', desc: 'Ritmo de regata', color: 'var(--z5)' },
+    z6: { nombre: 'Z6', desc: 'Sprint / anaeróbico', color: 'var(--z6)' },
   };
-  const SIN_CAT = { nombre: 'Sin zona', desc: '', color: '#8a96a6' };
+  const SIN_CAT = { nombre: 'Sin zona', desc: '', color: 'var(--z0)' };
   // Las categorías viejas (Sprints, Pruebas) se leen como su zona nueva
   const LEGADO = { sprint: 'z6', prueba: 'z5' };
   const normZona = (c) => (c ? LEGADO[c] || c : null);
-  // Rangos de paladas por minuto de cada zona (el entrenador los cambia en Club)
+  // Rangos de paladas por minuto de cada zona (el entrenador los cambia en Ajustes del club)
   const ZONAS_DEF = { z1: { min: 14, max: 18 }, z2: { min: 19, max: 21 }, z3: { min: 22, max: 24 }, z4: { min: 25, max: 28 }, z5: { min: 29, max: 34 }, z6: { min: 35, max: 60 } };
   function zonasConfig() {
     const c = DB.get('ajustes', 'zonas');
@@ -421,6 +454,7 @@ const Logic = (() => {
 
   const METRICAS = {
     parcial: { nombre: 'Parcial /500m', corto: 'Parcial', fmt: (v) => U.fmtTiempo(v), menorEsMejor: true, de: (r) => r.parcial },
+    t2000: { nombre: '2000 m', corto: '2000 m', fmt: (v) => U.fmtTiempo(v), menorEsMejor: true, de: (r) => tiempo2000(r) },
     vatios: { nombre: 'Vatios', corto: 'Vatios', fmt: (v) => `${Math.round(v)} W`, de: (r) => r.vatios },
     vatiosKg: { nombre: 'Vatios / kg', corto: 'Vatios/kg', fmt: (v) => v.toFixed(2), de: (r) => { const d = DB.get('deportistas', r.deportistaId); return r.vatios && d && d.peso ? r.vatios / d.peso : null; } },
     metros: { nombre: 'Metros', corto: 'Metros', fmt: (v) => U.fmtMetros(v), de: (r) => r.metros },
@@ -549,6 +583,6 @@ const Logic = (() => {
   return { desacumular, intervalos, idResultado, esJefe, ponerJefe, esAdmin, soyAdmin, manejaRoles, puede, equiposMios, puedeConfig,
     TIPOS, porKm, ritmoTipo, etqRitmo, etqLista, nombreRitmo, conFoto, ANOTA, MODALIDADES, CLASES, PLAZAS, NOMBRE_CLASE, VIENTOS, AGUAS, boteDe, claseDe, companerosDe, boteTxt, ultimoBote, anotadoPorTripulacion, conTimonel, esShell, METRICAS,
     armarResultado, recalcularTodos, conCategoriaManual, equipo, equipos, equiposDe, enEquipo, nombresEquipos, conEquipos, equiposEntreno, entrenoDeEquipo, eqDeEntreno, deportistasDe, entrenosDia, entrenosRango, resultadoDe, resultadosDep,
-    eventosOrden, eventosDe, topEntreno, porSexo, sexoDe, anotaronEntreno, activo, activos, antiguos, MOTIVOS_AUS, idAusencia, ausenciaDe, txtAusencia, PLAZO_ANOTAR, pideDatos, estadoAsistencia, firma, quienAnoto, RANK_METRICAS, RANK_PERIODOS, tablaRanking, FUNCIONES, funcion, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, nombreBote, mejores, metrosMes, colorEquipo, nombreDep, CATEGORIAS, categoriaDe, categoriaAuto, esPieza2000, infoCategoria, es2000, tiempo2000, ZONAS_DEF, ZONAS, normZona, zonasConfig, zonaPorRitmo, rangoTxt,
+    confirmacionDe, confirmarEvento, confirmaciones, ritmoTxt, duracionEntreno, cifrasEntreno, eventosOrden, eventosDe, topEntreno, porSexo, sexoDe, anotaronEntreno, activo, activos, antiguos, MOTIVOS_AUS, idAusencia, ausenciaDe, txtAusencia, PLAZO_ANOTAR, pideDatos, estadoAsistencia, firma, quienAnoto, RANK_METRICAS, RANK_PERIODOS, tablaRanking, FUNCIONES, funcion, rankingsConfig, rankingsLista, descRanking, botesDe, botesTxt, nombreAsiento, botesArmados, miBote, nombreBote, mejores, metrosMes, colorEquipo, nombreDep, CATEGORIAS, categoriaDe, categoriaAuto, esPieza2000, infoCategoria, es2000, tiempo2000, ZONAS_DEF, ZONAS, normZona, zonasConfig, zonaPorRitmo, rangoTxt,
   };
 })();
