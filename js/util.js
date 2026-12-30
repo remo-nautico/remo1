@@ -181,7 +181,7 @@ const U = (() => {
     // Escape cierra solo la ventana de más arriba (y no las que cuidan lo escrito)
     const keyH = (e) => { if (e.key === 'Escape' && !e.defaultPrevented && !cuidar && $$('.modal-bg').pop() === wrap) { e.preventDefault(); close(); } };
     const close = () => {
-      wrap.remove(); document.removeEventListener('keydown', keyH);
+      Animar.salida(wrap); wrap.remove(); document.removeEventListener('keydown', keyH);
       if (!$('.modal-bg')) document.body.classList.remove('no-scroll');
       if (onClose) onClose();
     };

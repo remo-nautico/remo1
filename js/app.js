@@ -16,10 +16,12 @@ const App = (() => {
       if (Logic.soyAdmin() && (!path || path === '#/')) history.replaceState(null, '', '#/admin');
       else if ((/^#\/admin/.test(path) && !Logic.soyAdmin()) || !/^#\/(admin|mas|panel|calendario|plantillas|hangar|eventos|tecnico|solicitudes|club|calculadora|rankings|equipo|deportista|remeros|entrenamientos|agua|seguimiento|asistencia|comparar|fotos|pesas)/.test(path)) { history.replaceState(null, '', '#/panel'); }
       Coach.render(root(), location.hash);
+      Animar.pantalla(location.hash, document.querySelector('.view'));
     } else {
       document.body.classList.add('ath');
       if (!/^#\/(semana|entreno|calendario|datos|ergo|tabla|logros|pesas|perfil)/.test(path)) history.replaceState(null, '', '#/semana');
       Athlete.render(root(), location.hash);
+      Animar.pantalla(location.hash, document.querySelector('.ath-main'));
       Metas.notificar();
     }
   }
@@ -117,7 +119,7 @@ const App = (() => {
 
   // Versión de la app: tiene que coincidir con version.json y con los ?v= de index.html.
   // Si en el servidor hay una más nueva, se recarga con la URL cambiada para saltear el caché.
-  const VERSION = '90';
+  const VERSION = '91';
   function buscarVersionNueva() {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((v) => {
       if (!v || !v.v || v.v === VERSION || sessionStorage.getItem('remo-v') === v.v) return;
