@@ -509,7 +509,7 @@ Reglas:
     const tok = main._fotosTok = {};
     const on = (sel, fn) => U.on(main, 'click', sel, (ev, b) => { if (main._fotosTok === tok) fn(ev, b); });
     main.innerHTML = `<div class="page-head"><div><div class="eyebrow">Foto + IA</div><h1>Fotos para revisar</h1></div></div>
-      <p class="small muted" style="margin-top:0">Las fotos de los deportistas esperan en la fila y la IA las lee de a 3 (o a los 15 minutos, si no se juntan 3). Si no puede, quedan acá. También podés <b>Pasar todas a una IA</b>: baja un solo archivo con todas las fotos para adjuntar en Gemini, ChatGPT o Claude; pegás la respuesta y revisás cada una. Al guardar, el trabajo queda anotado y la foto sale de esta lista (se guarda para entrenar tu propia IA, ver Club).</p>
+      <details class="plegable card tight mb"><summary><span class="grow">La IA lee las fotos de a 3, o a los 15 minutos</span><span class="muted">Cómo funciona</span></summary><p class="small" style="margin:10px 0 0">Si no puede leer una, queda acá para que la cargues. Con <b>Pasar todas a una IA</b> baja un solo archivo con las fotos para usar en Gemini, ChatGPT o Claude; pegás la respuesta y revisás cada una. Al guardar, el trabajo queda anotado y la foto sale de esta lista (se guarda para entrenar tu propia IA, en Ajustes del club).</p></details>
       ${l.length ? `<div class="card tight mb"><div class="eyebrow mb-s">Cómo va la IA</div><div data-panel-ia>${panelHTML(l, gs)}</div></div>` : '<div data-panel-ia hidden></div>'}
       ${l.length ? `<div class="card tight row gap wrap mb" style="align-items:center"><div class="grow small"><b>${l.length} foto${l.length > 1 ? 's' : ''} pendiente${l.length > 1 ? 's' : ''}</b>${leidas.length ? ` · <span class="green">${leidas.length} ya leída${leidas.length > 1 ? 's' : ''} por la IA</span>` : ''}</div>
           ${leidas.length ? `<button class="btn sm primary" data-revisar-todas>${ICON.check} Revisar y guardar (${leidas.length})</button>` : ''}
@@ -529,7 +529,7 @@ Reglas:
           <div class="row gap wrap mt"><button class="btn sm ${f.lectura ? '' : 'primary'}" data-ia ${ocupada(f) ? 'disabled' : ''}>${ICON.sparkle} ${f.lectura ? 'Volver a leer' : 'Leer con IA'}</button><button class="btn sm" data-otra-ia title="Copiar instrucciones y fotos para ChatGPT, Gemini o Claude">${ICON.sparkle} Otra IA</button><button class="btn sm" data-mano>${ICON.edit} Cargar a mano</button><span class="grow"></span><button class="icon-btn sm" data-borrar title="Borrar foto">${ICON.trash}</button></div>
           <div class="xs" data-estado></div>
         </div>`;
-      }).join('')}</div>` : '<div class="empty">No hay fotos pendientes. 👌</div>'}`;
+      }).join('')}</div>` : '<div class="empty">No hay fotos para revisar.</div>'}`;
     const de = (b) => DB.get('fotos', b.closest('[data-foto-id]').dataset.fotoId);
     on('[data-ver-foto]', (ev, img) => verGrande(img.src));
     on('[data-borrar]', async (ev, b) => {
@@ -631,19 +631,18 @@ Reglas:
   // En Semana: queda a la vista hasta que la revise (el cartelito que avisa dura unos segundos)
   function avisoDepHTML(depId) {
     const n = deDep(depId).filter((f) => f.lectura).length;
-    return n ? `<a class="card aviso-fotos mt" href="#/ergo"><span class="amber">${ICON.camera}</span><div class="grow"><b>La IA ya leyó ${n === 1 ? 'tu foto' : `${n} fotos tuyas`}</b><div class="xs muted">Revisá los datos y envial${n === 1 ? 'a' : 'as'} para que cuente${n === 1 ? '' : 'n'}.</div></div><span class="dim">${ICON.right}</span></a>` : '';
+    return n ? `<a class="card aviso-fotos" href="#/ergo"><span class="amber">${ICON.camera}</span><div class="grow"><b>La IA ya leyó ${n === 1 ? 'tu foto' : `${n} fotos tuyas`}</b><div class="xs muted">Revisá los datos y envial${n === 1 ? 'a' : 'as'} para que cuente${n === 1 ? '' : 'n'}.</div></div><span class="dim">${ICON.right}</span></a>` : '';
   }
   // Lista de sus fotos guardadas (en Anotar)
   function listaDepHTML(depId) {
     const l = deDep(depId);
     if (!l.length) return '';
-    return `<div class="eyebrow mt-l mb-s">Tus fotos</div>
-      <div class="card flush list">${l.map((f) => {
+    return `<div class="card"><h3>Tus fotos</h3><div class="list">${l.map((f) => {
         const e = f.entrenoId ? DB.get('entrenos', f.entrenoId) : null;
         const estado = f.lectura ? '<span class="green">la IA ya la leyó</span>' : ocupada(f) ? 'la IA la está leyendo' : f.cola && enEspera(f) ? `la IA no pudo: prueba de nuevo a las ${horaDe(f.esperaIA)}` : f.cola ? 'en la fila de la IA (sale en 15 min o antes)' : 'el entrenador la puede cargar';
         return `<div class="list-item" data-foto-id="${f.id}"><img class="li-foto" src="${f.fotos[0]}" alt="" data-ver-foto="0"><div class="grow" style="min-width:0"><b class="ellipsis" style="display:block">${esc(e ? e.titulo : f.titulo || 'Trabajo')}</b><div class="xs muted ellipsis">${esc(U.cuando(f.fecha))} · ${estado}</div></div>
           ${f.lectura ? '<button class="btn sm primary" data-revisar-foto>Revisar</button>' : f.cola || ocupada(f) ? '' : '<button class="btn sm" data-reintentar>Reintentar</button>'}<button class="icon-btn sm" data-borrar-foto title="Borrar">${ICON.trash}</button></div>`;
-      }).join('')}</div>`;
+      }).join('')}</div></div>`;
   }
 
   /* ---------------- Administrador: cómo está la fila ahora ---------------- */

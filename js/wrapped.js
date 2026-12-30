@@ -90,11 +90,25 @@ const Wrapped = (() => {
   const km = (m) => (m >= 100000 ? nf(m / 1000) : nf(m / 1000, 1));
   const horasTxt = (s) => { const t = Math.round(s / 60), h = Math.floor(t / 60), m = t % 60; return h ? `${nf(h)} h ${m} min` : `${m} min`; };
 
+  // El fondo: el mar de noche, oscuro abajo para que se lea
+  const FONDO = 'linear-gradient(180deg, rgba(4,26,38,.45) 0%, rgba(4,26,38,.1) 22%, rgba(4,26,38,.94) 74%), url(img/fondo-oscuro-cel.webp) center / cover #041a26';
+  const COL_ZONA = { z1: '#2f7f9d', z2: '#4fa8c8', z3: '#8fd3e6', z4: '#d9f3fa', z5: '#ff7a45', z6: '#ffc2a3' }; // el lienzo no entiende var()
+  async function fondoImagen(g, W, H) {
+    g.fillStyle = '#041a26'; g.fillRect(0, 0, W, H);
+    try {
+      const im = new Image(); im.src = 'img/fondo-oscuro-cel.webp'; await im.decode();
+      const k = Math.max(W / im.width, H / im.height); g.drawImage(im, (W - im.width * k) / 2, (H - im.height * k) / 2, im.width * k, im.height * k);
+    } catch (e) { /* sin la foto queda el color */ }
+    const v = g.createLinearGradient(0, 0, 0, H);
+    v.addColorStop(0, 'rgba(4,26,38,.6)'); v.addColorStop(0.25, 'rgba(4,26,38,.3)'); v.addColorStop(0.5, 'rgba(4,26,38,.85)'); v.addColorStop(1, 'rgba(4,26,38,.95)');
+    g.fillStyle = v; g.fillRect(0, 0, W, H);
+  }
+
   /* ---------- Las historias ---------- */
   function slides(d) {
     const S = [];
     S.push({
-      bg: 'linear-gradient(160deg,#0f3d2a 0%,#080b10 55%,#0b2730 100%)',
+      bg: FONDO,
       html: `<div class="wr-top eyebrow">${esc(d.club)}</div>
         <div class="wr-mid"><div class="wr-k">Tu temporada</div><div class="wr-huge">${d.anio}</div>
         <div class="wr-name">${esc(d.nombre)}</div><p class="wr-p">Repasemos tu año de remo, número por número.</p></div>
@@ -102,34 +116,34 @@ const Wrapped = (() => {
     });
     const regatas = Math.floor(d.metros / 2000);
     S.push({
-      bg: 'linear-gradient(170deg,#0b2730 0%,#080b10 60%)',
+      bg: FONDO,
       html: `<div class="wr-mid"><div class="wr-k">Este año remaste</div>
-        <div class="wr-huge cyan"><span data-n="${d.metros / 1000}" data-dec="${d.metros >= 100000 ? 0 : 1}">0</span><small> km</small></div>
+        <div class="wr-huge"><span data-n="${d.metros / 1000}" data-dec="${d.metros >= 100000 ? 0 : 1}">0</span><small> km</small></div>
         <p class="wr-p">Eso es como correr <b>${plural(regatas, 'regata')} de 2000 m</b>${d.metros >= 42195 ? `, o <b>${nf(d.metros / 42195, 1)} maratones</b>` : ''}.</p>
         ${d.metrosAgua && d.metrosErgo ? `<div class="wr-split"><div style="flex:${d.metrosAgua}" class="a"></div><div style="flex:${d.metrosErgo}" class="e"></div></div>
         <div class="wr-leg"><span><i class="a"></i>Agua ${km(d.metrosAgua)} km</span><span><i class="e"></i>Ergo ${km(d.metrosErgo)} km</span></div>` : ''}</div>`,
     });
     S.push({
-      bg: 'linear-gradient(170deg,#2a1d3f 0%,#080b10 60%)',
+      bg: FONDO,
       html: `<div class="wr-mid"><div class="wr-k">Entrenaste</div>
-        <div class="wr-huge purple"><span data-n="${d.sesiones}">0</span><small> sesiones</small></div>
+        <div class="wr-huge"><span data-n="${d.sesiones}">0</span><small> sesiones</small></div>
         <p class="wr-p">en <b>${plural(d.dias, 'día')}</b> distintos${d.seg ? `, durante <b>${horasTxt(d.seg)}</b>` : ''}.</p>
         ${d.paladas > 1000 ? `<p class="wr-p">Más o menos <b>${nf(d.paladas)} paladas</b>. Una por una.</p>` : ''}</div>`,
     });
     const maxMes = Math.max(...d.meses);
     if (maxMes > 0) {
       S.push({
-        bg: 'linear-gradient(170deg,#3a2a0e 0%,#080b10 60%)',
+        bg: FONDO,
         html: `<div class="wr-mid"><div class="wr-k">Tu mes más fuerte</div>
-          <div class="wr-big amber">${U.MESES[d.mesTop][0].toUpperCase() + U.MESES[d.mesTop].slice(1)}</div>
+          <div class="wr-big">${U.MESES[d.mesTop][0].toUpperCase() + U.MESES[d.mesTop].slice(1)}</div>
           <p class="wr-p"><b>${km(d.meses[d.mesTop])} km</b> en un solo mes.</p>
           <div class="wr-bars12">${d.meses.map((m, i) => `<div><i style="height:${Math.max(2, (m / maxMes) * 100)}%" class="${i === d.mesTop ? 'on' : ''}"></i><span>${U.MESES_CORTO[i][0].toUpperCase()}</span></div>`).join('')}</div></div>`,
       });
     }
     S.push({
-      bg: 'linear-gradient(170deg,#0f3d2a 0%,#080b10 60%)',
+      bg: FONDO,
       html: `<div class="wr-mid"><div class="wr-k">Tu racha más larga</div>
-        <div class="wr-huge green"><span data-n="${d.rachaMax}">0</span><small> ${d.rachaMax === 1 ? 'día' : 'días'} seguidos</small></div>
+        <div class="wr-huge"><span data-n="${d.rachaMax}">0</span><small> ${d.rachaMax === 1 ? 'día' : 'días'} seguidos</small></div>
         ${d.rachaMax > 1 ? `<p class="wr-p">Terminó el ${U.fechaCorta(d.rachaFin)}.</p>` : ''}
         <p class="wr-p">Tu día favorito para entrenar: <b>los ${DIAS[d.diaFav]}</b>.</p></div>`,
     });
@@ -137,9 +151,9 @@ const Wrapped = (() => {
     if (pf) {
       const orden = Logic.ZONAS.filter((k) => d.zonas[k]);
       S.push({
-        bg: 'linear-gradient(170deg,#101c33 0%,#080b10 60%)',
+        bg: FONDO,
         html: `<div class="wr-mid"><div class="wr-k">Tu perfil</div>
-          <div class="wr-big" style="color:${pf.c}">${pf.nombre}</div><p class="wr-p">${pf.txt}</p>
+          <div class="wr-big" >${pf.nombre}</div><p class="wr-p">${pf.txt}</p>
           <div class="wr-split">${orden.map((k) => `<div style="flex:${d.zonas[k]};background:${Logic.CATEGORIAS[k].color}"></div>`).join('')}</div>
           <div class="wr-zonas">${orden.map((k) => `<div><i style="background:${Logic.CATEGORIAS[k].color}"></i><span>${Logic.CATEGORIAS[k].nombre}</span><b>${Math.round((d.zonas[k] / d.totZ) * 100)}%</b><small>${d.zonas[k]}</small></div>`).join('')}</div></div>`,
       });
@@ -148,9 +162,9 @@ const Wrapped = (() => {
       const mejora = d.primero2000 && d.primero2000.r !== d.mejor2000.r ? d.primero2000.t - d.mejor2000.t : 0;
       const vsAnt = d.ant2000 ? d.ant2000 - d.mejor2000.t : null;
       S.push({
-        bg: 'linear-gradient(170deg,#3d0f26 0%,#080b10 60%)',
+        bg: FONDO,
         html: `<div class="wr-mid"><div class="wr-k">Tu mejor 2000 m del año</div>
-          <div class="wr-huge mono" style="color:${Logic.CATEGORIAS.z5.color}">${U.fmtTiempo(d.mejor2000.t)}</div>
+          <div class="wr-huge mono">${U.fmtTiempo(d.mejor2000.t)}</div>
           <p class="wr-p">El ${U.fechaCorta(d.mejor2000.r.fecha)}, a ${U.fmtTiempo(d.mejor2000.t / 4)} el /500.</p>
           ${mejora > 0.05 ? `<p class="wr-p">Desde tu primer 2000 del año (${U.fmtTiempo(d.primero2000.t)}) bajaste <b class="green">${nf(mejora, 1)} s</b>.</p>` : ''}
           ${vsAnt != null ? `<p class="wr-p">${vsAnt > 0.05 ? `<b class="green">${nf(vsAnt, 1)} s</b> más rápido que tu mejor de ${Number(d.anio) - 1}.` : `Tu mejor de ${Number(d.anio) - 1} fue ${U.fmtTiempo(d.ant2000)}.`}</p>` : ''}
@@ -159,7 +173,7 @@ const Wrapped = (() => {
     }
     if (d.mejorParcial || d.mejorAgua) {
       S.push({
-        bg: 'linear-gradient(170deg,#0b2730 0%,#080b10 60%)',
+        bg: FONDO,
         html: `<div class="wr-mid"><div class="wr-k">Tus parciales más rápidos</div>
           ${d.mejorParcial ? `<div class="wr-row"><span>Ergómetro</span><b class="mono cyan">${U.fmtTiempo(d.mejorParcial)}</b><small>${esc(d.mejorParcialRes.titulo || '')} · ${U.fechaCorta(d.mejorParcialRes.fecha)}</small></div>` : ''}
           ${d.mejorAgua ? `<div class="wr-row"><span>Agua</span><b class="mono green">${U.fmtTiempo(d.mejorAgua.parcial)}</b><small>${esc(d.mejorAgua.titulo || '')} · ${U.fechaCorta(d.mejorAgua.fecha)}</small></div>` : ''}
@@ -168,14 +182,14 @@ const Wrapped = (() => {
     }
     if (d.masLarga && d.masLarga.metros) {
       S.push({
-        bg: 'linear-gradient(170deg,#1c2a12 0%,#080b10 60%)',
+        bg: FONDO,
         html: `<div class="wr-mid"><div class="wr-k">Tu sesión más larga</div>
-          <div class="wr-huge green"><span data-n="${d.masLarga.metros}">0</span><small> m</small></div>
+          <div class="wr-huge"><span data-n="${d.masLarga.metros}">0</span><small> m</small></div>
           <p class="wr-p"><b>${esc(d.masLarga.titulo || 'Sesión')}</b><br>${U.fechaMedia(d.masLarga.fecha)}${d.masLarga.tiempo ? ` · ${U.fmtTiempo(d.masLarga.tiempo)}` : ''}</p>
           ${d.favorito ? `<div class="wr-sep"></div><div class="wr-k">El trabajo que más repetiste</div><div class="wr-mid2">${esc(d.favorito.titulo)}</div><p class="wr-p"><b>${d.favorito.n} veces</b> este año.</p>` : ''}</div>`,
       });
     }
-    S.push({ final: true, bg: 'linear-gradient(160deg,#0f3d2a 0%,#080b10 50%,#2a1d3f 100%)', html: resumenHTML(d) });
+    S.push({ final: true, bg: FONDO, html: resumenHTML(d) });
     return S;
   }
 
@@ -195,7 +209,7 @@ const Wrapped = (() => {
         </div>
         ${pf ? `<div class="wr-perfil" style="--c:${pf.c}">${pf.nombre}</div>` : ''}
       </div>
-      <div class="wr-acc"><button class="btn primary" data-wr-compartir>${ICON.sparkle} Compartir</button><button class="btn" data-wr-otra>Ver de nuevo</button><button class="btn ghost" data-wr-cerrar>Cerrar</button></div></div>`;
+      <div class="wr-acc"><button class="btn primary" data-wr-compartir>${ICON.compartir} Compartir mi temporada</button><button class="btn" data-wr-otra>Ver de nuevo</button><button class="btn ghost" data-wr-cerrar>Cerrar</button></div></div>`;
   }
 
   /* ---------- Imagen para compartir (1080 × 1920) ---------- */
@@ -204,39 +218,37 @@ const Wrapped = (() => {
     const W = 1080, H = 1920, c = document.createElement('canvas');
     c.width = W; c.height = H;
     const g = c.getContext('2d');
-    const fondo = g.createLinearGradient(0, 0, W, H);
-    fondo.addColorStop(0, '#0f3d2a'); fondo.addColorStop(0.5, '#080b10'); fondo.addColorStop(1, '#2a1d3f');
-    g.fillStyle = fondo; g.fillRect(0, 0, W, H);
-    const F = "'Space Grotesk', system-ui, sans-serif", M = "'JetBrains Mono', ui-monospace, monospace";
+    await fondoImagen(g, W, H);
+    const F = 'Archivo, system-ui, sans-serif', M = F;
     const txt = (t, x, y, font, color, align = 'left') => { g.font = font; g.fillStyle = color; g.textAlign = align; g.fillText(t, x, y); };
-    txt('REMO', 90, 150, `700 44px ${M}`, '#6af28f');
-    txt(`${(d.club || '').toUpperCase()}`, W - 90, 150, `500 30px ${M}`, '#8d98a6', 'right');
-    txt('Tu temporada', 90, 330, `500 64px ${F}`, '#e9eef4');
-    txt(d.anio, 90, 560, `700 250px ${F}`, '#6af28f');
+    txt('REMO', 90, 150, `700 44px ${M}`, '#ffffff');
+    txt(`${d.club || ''}`, W - 90, 150, `500 30px ${M}`, '#b9d3dd', 'right');
+    txt('Tu temporada', 90, 330, `500 64px ${F}`, '#eef9fd');
+    txt(d.anio, 90, 560, `700 250px ${F}`, '#ffffff');
     let nombre = d.nombre; g.font = `600 72px ${F}`;
     while (g.measureText(nombre).width > W - 180 && nombre.length > 3) nombre = nombre.slice(0, -2);
-    txt(nombre === d.nombre ? nombre : nombre + '…', 90, 680, `600 72px ${F}`, '#e9eef4');
+    txt(nombre === d.nombre ? nombre : nombre + '…', 90, 680, `600 72px ${F}`, '#eef9fd');
     const stats = [['Kilómetros', km(d.metros)], ['Sesiones', nf(d.sesiones)], ['Horas', nf(Math.round(d.seg / 3600))], ['Racha', `${d.rachaMax} días`]];
     if (d.mejor2000) stats.push(['Mejor 2000 m', U.fmtTiempo(d.mejor2000.t)]);
     if (d.mejor2000) stats.push(['Días entrenados', nf(d.dias)]);
     stats.forEach(([k, v], i) => {
       const col = i % 2, fil = Math.floor(i / 2), x = 90 + col * 470, y = 860 + fil * 250;
-      g.fillStyle = 'rgba(255,255,255,0.05)'; g.strokeStyle = 'rgba(255,255,255,0.10)'; g.lineWidth = 2;
+      g.fillStyle = 'rgba(8,48,66,0.72)'; g.strokeStyle = 'rgba(190,230,242,0.28)'; g.lineWidth = 2;
       g.beginPath(); (g.roundRect ? g.roundRect(x, y, 430, 210, 28) : g.rect(x, y, 430, 210)); g.fill(); g.stroke();
-      txt(k.toUpperCase(), x + 36, y + 66, `500 28px ${M}`, '#8d98a6');
+      txt(k, x + 36, y + 66, `500 28px ${M}`, '#b9d3dd');
       g.font = `700 76px ${M}`; let s = 76; while (g.measureText(v).width > 360 && s > 40) { s -= 4; g.font = `700 ${s}px ${M}`; }
-      txt(v, x + 36, y + 160, `700 ${s}px ${M}`, '#e9eef4');
+      txt(v, x + 36, y + 160, `700 ${s}px ${M}`, '#eef9fd');
     });
     const pf = perfil(d);
     if (pf) {
       const y = 860 + Math.ceil(stats.length / 2) * 250 + 40;
-      txt('TU PERFIL', 90, y, `500 28px ${M}`, '#8d98a6');
-      txt(pf.nombre, 90, y + 90, `700 80px ${F}`, pf.c.startsWith('var') ? '#6af28f' : pf.c);
+      txt('Tu perfil', 90, y, `500 28px ${M}`, '#b9d3dd');
+      txt(pf.nombre, 90, y + 90, `700 80px ${F}`, '#ff7a45');
     }
     // Barra de zonas al pie
     const orden = Logic.ZONAS.filter((k) => d.zonas[k]);
     let x = 90;
-    orden.forEach((k) => { const w = ((W - 180) * d.zonas[k]) / (d.totZ || 1); g.fillStyle = Logic.CATEGORIAS[k].color; g.fillRect(x, H - 96, w, 18); x += w; });
+    orden.forEach((k) => { const w = ((W - 180) * d.zonas[k]) / (d.totZ || 1); g.fillStyle = COL_ZONA[k] || '#7d98a3'; g.fillRect(x, H - 96, w, 18); x += w; });
     return new Promise((res) => c.toBlob(res, 'image/png'));
   }
 
@@ -370,5 +382,5 @@ const Wrapped = (() => {
     if (b && b.dataset.dep) abrir(b.dataset.dep, b.dataset.wrapped);
   });
 
-  return { abrir, datos, aniosDe, anioPorDefecto, bannerHTML, imagen, reproducir, compartirImagen, slug, nf, plural, km, horasTxt, DIAS };
+  return { FONDO, fondoImagen, abrir, datos, aniosDe, anioPorDefecto, bannerHTML, imagen, reproducir, compartirImagen, slug, nf, plural, km, horasTxt, DIAS };
 })();

@@ -11,7 +11,7 @@
    ============================================================ */
 const Pesas = (() => {
   const { esc, $ } = U;
-  const CATS = { gym: { nombre: 'Gym de fuerza', corto: 'Gym', color: '#b48cff' }, frances: { nombre: 'Plan francés', corto: 'Francés', color: '#ffb547' } };
+  const CATS = { gym: { nombre: 'Gym de fuerza', corto: 'Gym', color: 'var(--acc)' }, frances: { nombre: 'Plan francés', corto: 'Francés', color: 'var(--accion)' } };
   const st = { cat: 'gym', catCoach: 'gym', eq: '' };
 
   const kg = (n) => (n == null ? '—' : `${String(+Number(n).toFixed(2)).replace('.', ',')} kg`);
@@ -118,9 +118,9 @@ const Pesas = (() => {
   function vistaDeportista(main, me, refrescar) {
     const ms = maquinas(st.cat);
     const dep = () => DB.get('deportistas', me.id) || me;
-    main.innerHTML = `<div class="eyebrow">Pesas</div><h1>¿Cuánto levantaste?</h1>
-      <div class="small muted mb">Tocá <b>+</b> o <b>−</b>, o tocá el número para escribir el peso. Se guarda solo.</div>
-      <div class="pesas-top mb">${pills(st.cat, 'data-pcat').replace('pills mb', 'pills')}<button class="icon-btn prog-btn ${progresoOn() ? '' : 'off'}" data-progreso-ver aria-label="Ver mi progreso" title="Mi progreso">${ICON.linea}</button></div>
+    main.innerHTML = `<div class="cab"><h1>Pesas</h1><button class="btn prog-btn ${progresoOn() ? '' : 'off'}" data-progreso-ver>${ICON.linea} Progreso</button></div>
+      <div class="mb">${pills(st.cat, 'data-pcat').replace('pills mb', 'pills')}</div>
+      <div class="card tight mb">Tocá + o −, o el número para escribirlo. Se guarda solo.</div>
       ${ms.length ? `<div class="col gap">${ms.map((m) => {
         const paso = m.paso || 2.5;
         return `<div class="card pesa" data-maq="${m.id}">
@@ -131,7 +131,7 @@ const Pesas = (() => {
               <button class="pesa-kg" data-escribir="${m.id}" aria-label="Escribir el peso de ${esc(m.nombre)}"><span data-kg>${kg(actual(dep(), m))}</span></button>
               <div class="xs muted" data-cambio>${textoCambio(cambio(dep(), m)) || `de a ${kg(paso)}`}</div>
             </div>
-            <button class="btn primary pesa-btn" data-mas="${m.id}" aria-label="Sumar ${paso} kg">+</button>
+            <button class="btn navy pesa-btn" data-mas="${m.id}" aria-label="Sumar ${paso} kg">+</button>
           </div></div>`;
       }).join('')}</div>` : `<div class="empty">Tu entrenador todavía no cargó máquinas de ${CATS[st.cat].nombre.toLowerCase()}.</div>`}`;
     const pintar = (id, valor) => {

@@ -592,7 +592,7 @@ const Admin = (() => {
     let l = [], n = POR_PAGINA, visto = '', pidiendo = false;
     const pintar = () => {
       const ver = st.iaVer === 'mal' ? l.filter((x) => ProcesoIA.cortada(x.data) || ['error', 'parcial'].includes(x.data.estado) || (x.data.pasos || []).some((p) => p.mal)) : l;
-      const html = (ver.length ? `<div class="card flush">${ver.map(lecturaHTML).join('')}</div>` : `<div class="empty">${l.length ? 'Ninguna lectura tuvo problemas. 👌' : 'Todavía no hay lecturas para mostrar.'}</div>`) + (l.length >= n ? '<button class="btn block mt" data-mas>Ver más</button>' : '');
+      const html = (ver.length ? `<div class="card flush">${ver.map(lecturaHTML).join('')}</div>` : `<div class="empty">${l.length ? 'Ninguna lectura tuvo problemas.' : 'Todavía no hay lecturas para mostrar.'}</div>`) + (l.length >= n ? '<button class="btn block mt" data-mas>Ver más</button>' : '');
       if (html === visto) return;
       // Repintar no puede mover lo que se está leyendo
       const tops = new Map([...out.querySelectorAll('.ia-log')].map((x) => [x.dataset.log, x.querySelector('.ia-resp')?.scrollTop || 0]));

@@ -85,8 +85,8 @@ const Metas = (() => {
   }
   function notifHTML() {
     const on = activas();
-    return `<div class="list-item"><span>${ICON.clock}</span><div class="grow"><div>Avisarme el entreno del día</div><div class="xs muted">Con el bote y el asiento. Aparece al abrir la app.</div></div>
-      <label class="check"><input type="checkbox" data-notif ${on ? 'checked' : ''}></label></div>`;
+    return `<div class="list-item"><span>${ICON.campana}</span><div class="grow"><div><b>Notificaciones</b></div><div class="xs muted">El entreno del día, con tu bote. Aparece al abrir la app.</div></div>
+      <label class="check sw"><input type="checkbox" data-notif aria-label="Notificaciones" ${on ? 'checked' : ''}></label></div>`;
   }
   document.addEventListener('change', async (e) => {
     const c = e.target.closest('[data-notif]');
@@ -120,14 +120,18 @@ const Metas = (() => {
     }
     return { t, actual, p, logrado: p >= 1 };
   }
+  // Un objetivo con su barra. compacto: sin el botón de borrar
+  function objetivoHTML(o, x, compacto) {
+    const falta = x.actual == null || x.logrado ? '' : x.t.unidad === 'tiempo' ? `Te faltan ${(x.actual - o.meta).toFixed(1).replace('.', ',')} s` : x.t.unidad === 'metros' ? `Te faltan ${U.fmtKm(o.meta - x.actual)}m` : `Te faltan ${o.meta - x.actual}`;
+    return `<div class="${compacto ? '' : 'mt'}"><div class="row gap"><b class="grow">${compacto === true ? 'Objetivo: ' : ''}${esc(compacto === true ? x.t.nombre.toLowerCase() : x.t.nombre)}</b>${x.logrado ? '<span class="tag green">Logrado</span>' : ''}${compacto ? '' : `<button type="button" class="icon-btn sm" data-obj-del="${esc(o.id)}" aria-label="Borrar objetivo">${ICON.trash}</button>`}</div>
+      <div class="row between small mt-s"><span>Hoy <b>${fmt(x.t, x.actual)}</b></span><span>Meta <b>${fmt(x.t, o.meta)}</b></span></div>
+      <div class="progress mt-s"><i style="width:${Math.round(x.p * 100)}%"></i></div>
+      <div class="small muted mt-s">${[falta, o.hasta ? (o.hasta < U.hoy() && !x.logrado ? `la fecha era el ${U.fechaCorta(o.hasta)}` : `hasta el ${U.fechaCorta(o.hasta)}`) : ''].filter(Boolean).map(esc).join(', ')}</div></div>`;
+  }
   function objetivosHTML(me) {
-    const l = me.objetivos || [];
-    return `<div class="row between mt-l mb-s"><span class="eyebrow">Mis objetivos</span><button type="button" class="btn sm" data-obj-nuevo>${ICON.plus} Nuevo</button></div>
-      ${l.map((o) => { const x = progreso(o, me.id); if (!x) return ''; return `<div class="card tight mb-s">
-        <div class="row gap"><b class="grow">${esc(x.t.nombre)}</b>${x.logrado ? '<span class="tag green">¡Logrado!</span>' : ''}<button type="button" class="icon-btn sm" data-obj-del="${esc(o.id)}" title="Borrar">${ICON.trash}</button></div>
-        <div class="row gap small mt-s"><span class="muted">Ahora</span><b class="mono">${fmt(x.t, x.actual)}</b><span class="grow"></span><span class="muted">Meta</span><b class="mono">${fmt(x.t, o.meta)}</b></div>
-        <div class="progress mt-s"><i style="width:${Math.round(x.p * 100)}%;${x.logrado ? 'background:var(--green)' : ''}"></i></div>
-        ${o.hasta ? `<div class="xs muted mt-s">Hasta el ${esc(U.fechaCorta(o.hasta))}${o.hasta < U.hoy() && !x.logrado ? ' · ya pasó la fecha' : ''}</div>` : ''}</div>`; }).join('') || '<div class="small muted">Poné una meta, por ejemplo bajar tu 2000 m o sumar metros en el mes, y seguí cuánto te falta.</div>'}`;
+    const l = (me.objetivos || []).map((o) => ({ o, x: progreso(o, me.id) })).filter((y) => y.x);
+    return `<div class="row between"><h3>Objetivos</h3><button type="button" class="btn sm" data-obj-nuevo>${ICON.plus} Nuevo</button></div>
+      ${l.map((y) => objetivoHTML(y.o, y.x)).join('') || '<div class="muted mt-s">Poné una meta, por ejemplo bajar tu 2000 o sumar metros en el mes, y seguí cuánto te falta.</div>'}`;
   }
   function nuevoObjetivo(me, alGuardar) {
     U.modal({
@@ -190,19 +194,12 @@ const Metas = (() => {
     [[480, '2000 bajo 8:00'], [450, '2000 bajo 7:30'], [420, '2000 bajo 7:00'], [390, '2000 bajo 6:30']].forEach(([t, n]) => out.push({ id: 't' + t, nombre: n, desc: 'Marca en un 2000 m de ergómetro', hecho: !!m2k && m2k < t, avance: m2k ? Math.min(1, t / m2k) : 0 }));
     return out;
   }
+  const logroHTML = (x) => `<div class="logro ${x.hecho ? 'on' : ''}" title="${esc(x.desc)}"><span style="--p:${Math.round(x.avance * 100)}%">${{ n: ICON.check, m: ICON.boat, r: ICON.flame, t: ICON.copa }[x.id[0]] || ICON.flag}</span><b>${esc(x.nombre)}</b><small>${x.hecho ? 'Conseguido' : `${Math.round(x.avance * 100)} %`}</small></div>`;
   function logrosHTML(depId) {
-    const l = logros(depId);
-    const hechos = l.filter((x) => x.hecho);
-    const tile = (x) => `<div class="logro ${x.hecho ? 'on' : ''}" title="${esc(x.desc)}"><span>${x.hecho ? ICON.check : ICON.flag}</span><b>${esc(x.nombre)}</b><small>${esc(x.desc)}</small>${x.hecho ? '' : `<i style="--p:${Math.round(x.avance * 100)}%"></i>`}</div>`;
-    // A la vista: los 2 más cerca de cumplirse y los 2 últimos conseguidos (el resto, plegado)
-    const proximos = l.filter((x) => !x.hecho).sort((a, b) => b.avance - a.avance).slice(0, 2);
-    const vista = [...proximos, ...hechos.slice(-2).reverse()];
-    const resto = l.filter((x) => !vista.includes(x));
-    return `<div class="row between mt-l mb-s"><span class="eyebrow">Logros</span><span class="xs muted">${hechos.length} de ${l.length}</span></div>
-      <div class="progress mb-s"><i style="width:${Math.round((hechos.length / (l.length || 1)) * 100)}%;background:var(--green)"></i></div>
-      ${proximos.length ? '<div class="xs muted mb-s">Lo próximo que podés conseguir y lo último que lograste:</div>' : ''}
-      <div class="logros">${vista.map(tile).join('')}</div>
-      ${resto.length ? `<details class="plegable mt-s"><summary>Ver los ${l.length} logros</summary><div class="logros mt-s">${resto.map(tile).join('')}</div></details>` : ''}`;
+    const l = logros(depId), hechos = l.filter((x) => x.hecho), faltan = l.filter((x) => !x.hecho).sort((a, b) => b.avance - a.avance);
+    return `<div class="row between"><h3>Logros</h3><span class="muted">${hechos.length} de ${l.length}</span></div>
+      <div class="logros mt">${hechos.slice().reverse().map(logroHTML).join('') || '<div class="muted" style="grid-column:1/-1">Todavía no conseguiste ninguno. Abajo están los que tenés más cerca.</div>'}</div>
+      ${faltan.length ? `<div class="corte"></div><h3 class="mb">Los que siguen</h3><div class="logros">${faltan.map(logroHTML).join('')}</div>` : ''}`;
   }
   // Avisa una vez cada logro nuevo
   function avisarLogros() {
@@ -247,5 +244,5 @@ const Metas = (() => {
     if (r && r.outcome === 'accepted') document.querySelectorAll('[data-instalar-wrap]').forEach((x) => x.remove());
   });
 
-  return { avisosHTML, avisosCoachHTML, avisosPara, notificar, notifHTML, objetivosHTML, bindObjetivos, progreso, TIPOS, racha, rachaHTML, logros, logrosHTML, avisarLogros, instalarHTML, instalada, esIOS, esAndroid, puedeInstalar, pedirInstalar };
+  return { avisosHTML, avisosCoachHTML, avisosPara, notificar, notifHTML, objetivosHTML, objetivoHTML, logroHTML, bindObjetivos, progreso, TIPOS, racha, rachaHTML, logros, logrosHTML, avisarLogros, instalarHTML, instalada, esIOS, esAndroid, puedeInstalar, pedirInstalar };
 })();

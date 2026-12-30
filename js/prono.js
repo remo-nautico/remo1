@@ -7,7 +7,7 @@
    Los récords son sobre 2000 m. Como el entrenamiento puede ser de
    otra distancia, se comparan los dos a ritmo de 500 m (en 2000 m
    da lo mismo que dividir los tiempos).
-   - El entrenador carga los récords en Club (ajustes/"records").
+   - El entrenador carga los récords en Ajustes del club (ajustes/"records").
    - Cada categoría tiene sexo, botes y edad tope: con eso se propone
      sola la del deportista, que la puede cambiar al anotar (bote.cat).
    ============================================================ */
@@ -60,7 +60,7 @@ const Prono = (() => {
   const deRitmo = (p, parcial) => (p ? relacion(p.record, parcial) : null);
 
   const falta = (p) => (!p.cat ? 'Elegí la categoría para ver el pronóstico.'
-    : !p.record ? `Falta el récord del mundo del ${p.clase} en ${nombreDe(p.cat)}. Lo carga el entrenador en Club.`
+    : !p.record ? `Falta el récord del mundo del ${p.clase} en ${nombreDe(p.cat)}. Lo carga el entrenador en Ajustes del club.`
       : 'Aparece cuando estén la distancia y el tiempo.');
   function html(p) {
     if (!p) return '';

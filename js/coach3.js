@@ -481,7 +481,7 @@
       const ga = a != null && b != null && (menor ? a < b : a > b), gb = a != null && b != null && (menor ? b < a : b > a);
       return `<tr><td class="muted small">${t}</td><td class="r mono ${ga ? 'green' : ''}">${a != null ? fmt(a) : '—'}</td><td class="r mono ${gb ? 'green' : ''}">${b != null ? fmt(b) : '—'}</td></tr>`;
     };
-    const colA = '#4c8dff', colB = '#ff6b9d';
+    const [colA, colB] = Charts.PALETA;
     main.innerHTML = `<div class="page-head"><div><div class="eyebrow">Entrenador</div><h1>Comparar deportistas</h1></div></div>
       <div class="grid2"><div class="field"><label><span class="dot round" style="background:${colA}"></span> Deportista A</label>${sel('A', st.cmpA)}</div><div class="field"><label><span class="dot round" style="background:${colB}"></span> Deportista B</label>${sel('B', st.cmpB)}</div></div>
       ${A && B ? `<div class="table-wrap"><table class="t"><thead><tr><th></th><th class="r">${esc(A.d.nombre)}</th><th class="r">${esc(B.d.nombre)}</th></tr></thead><tbody>

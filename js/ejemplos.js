@@ -150,7 +150,7 @@ Tiempos y parciales en segundos. "parcial" es el promedio cada 500 m, "spm" las 
     return { n: lineas.length, fallas };
   }
 
-  /* ---------------- Tarjeta en Club ---------------- */
+  /* ---------------- Tarjeta en Ajustes del club ---------------- */
   const html = () => `<div class="card mt" data-ejemplos><div class="eyebrow mb">Fotos para entrenar tu propia IA</div>
     <p class="small muted" style="margin-top:0">Cada foto que se anota queda guardada con su resultado ya revisado, sin el nombre del deportista. Solo los entrenadores las pueden bajar.</p>
     <div class="row gap wrap"><button type="button" class="btn" data-ej-bajar disabled>${ICON.download || ''} Descargar fotos y resultados</button><span class="small muted" data-ej-estado>Comprobando…</span></div></div>`;
