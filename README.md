@@ -22,6 +22,8 @@ Antes hay que preparar Supabase (ver abajo).
 
 Settings → Pages → *Deploy from a branch* → rama y carpeta `/ (root)`.
 
+Cada cambio que entra en `main` se publica solo, normalmente en un minuto. Se ve en la pestaña Actions (*pages build and deployment*), y la versión publicada está en `version.json`. Si queda en cola, conviene esperar y no cancelarla.
+
 ## Cuentas reales (Supabase)
 
 1. En Supabase → **SQL Editor**, pegá y ejecutá `supabase/schema.sql`. Crea las tablas `clubes`, `miembros` y `registros` con permisos por rol. No toca las tablas de la versión anterior.
