@@ -925,7 +925,7 @@
     const selEq = $('[data-eeq]', main);
     if (selEq) selEq.onchange = (e) => { E.eq = e.target.value; re(); };
     $('[data-edep]', main).onchange = (e) => { E.dep = e.target.value; re(); };
-    Registro.montarSesiones($('[data-sesiones]', main), rs, E, (rid) => Registro.detalleModal(DB.get('resultados', rid), { conNombre: true, onGuardado: re }), { conNombre: !E.dep });
+    Registro.montarSesiones($('[data-sesiones]', main), rs, E, (rid) => Registro.detalleModal(DB.get('resultados', rid), { conNombre: true, onGuardado: re }), { conNombre: !E.dep, limite: 40 });
     U.on(main, 'click', '[data-csv]', () => {
       U.descargarCSV(`entrenamientos-${eq ? eq.nombre : 'club'}-${E.medio}`, [['Remero', 'Fecha', 'Sesión', 'Zona', 'Metros', 'Tiempo', E.medio === 'otro' ? 'Ritmo (/km en trote)' : 'Parcial /500', 'Vatios', 'Paladas', 'Pulso', 'Comentario'],
         ...[...delMedio].sort((a, b) => b.fecha.localeCompare(a.fecha)).map((r) => [Logic.nombreDep(r.deportistaId), r.fecha, r.titulo, Logic.infoCategoria(Logic.categoriaDe(r)).nombre, r.metros || '', r.tiempo ? U.fmtTiempo(r.tiempo) : '', r.parcial ? U.fmtTiempo(r.parcial) : '', enAgua ? '' : r.vatios || '', r.spm || '', r.ppm || '', r.comentario || ''])]);
@@ -982,7 +982,7 @@
     U.on(main, 'click', '[data-clase]', (e, b) => { st.depSes.clase = b.dataset.clase; re(); });
     U.on(main, 'click', '[data-viento]', (e, b) => { st.depSes.viento = b.dataset.viento; re(); });
     U.on(main, 'click', '[data-inc]', () => { st.depSes.inc = !st.depSes.inc; re(); });
-    Registro.montarSesiones($('[data-sesiones]', main), rs, st.depSes, (rid) => Registro.detalleModal(DB.get('resultados', rid), { onGuardado: re }));
+    Registro.montarSesiones($('[data-sesiones]', main), rs, st.depSes, (rid) => Registro.detalleModal(DB.get('resultados', rid), { onGuardado: re }), { limite: 40 });
   };
 
   /* ============================================================

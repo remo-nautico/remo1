@@ -6,7 +6,7 @@
    ============================================================ */
 html { background: var(--bg); }
 body, body.ath { background: transparent; font-size: 15px; font-stretch: 100%; font-variant-numeric: tabular-nums; }
-body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: var(--bg) var(--fondo) center / cover no-repeat; }
+body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: var(--bg) var(--fondo) center / cover no-repeat; will-change: transform; }
 @media (max-width: 700px) and (orientation: portrait) { body::before { background-image: var(--fondo-cel); height: 100lvh; bottom: auto; } }
 h1, h2, h3, h4 { font-weight: 680; font-stretch: 110%; letter-spacing: -.015em; line-height: 1.12; }
 h1 { font-size: 34px; } h2 { font-size: 23px; } h3 { font-size: 18px; }
@@ -33,7 +33,7 @@ a.eyebrow { color: var(--acc); }
 .card { padding: 20px; }
 .card.tight { padding: 14px 18px; border-radius: 24px; }
 .card.flush { padding: 0 6px; }
-.vidrio { background: var(--vidrio); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); border: 1px solid var(--borde); box-shadow: var(--brillo), var(--sombra); }
+.vidrio { background: var(--vidrio); border: 1px solid var(--borde); box-shadow: var(--brillo), var(--sombra); }
 /* Una tarjeta adentro de otra: más liviana y sin sombra */
 .card .card, .card .kpi, .modal .card, .modal .kpi, .modal .table-wrap, .card .table-wrap, .modal .photo-zone, .modal .acc, .acc .acc, .card .acc, .modal .logro, .modal .rep-card, .modal .filters, .card .photo-zone {
   background: var(--panel); border-color: var(--line); box-shadow: none; border-radius: 20px; }
@@ -129,7 +129,7 @@ select option { background: var(--bg); color: var(--text); }
 .sw input[type=checkbox]:checked::after { transform: translateX(22px); }
 
 /* ---------- Ventanas y avisos ---------- */
-.modal-bg { background: var(--velo); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
+.modal-bg { background: var(--velo); }
 .modal, .tuto-card { background: var(--hoja); border: 1px solid var(--borde); border-radius: 30px; box-shadow: var(--brillo), 0 30px 70px rgba(0, 20, 32, .4); }
 .modal-head { padding: 22px 22px 0; }
 .modal-head .eyebrow { color: var(--muted); font-weight: 500; margin-bottom: 3px; }
@@ -181,7 +181,7 @@ button.fila, a.fila, .fila.click { cursor: pointer; }
 .ath-app { background: transparent; border: 0; padding-bottom: 116px; }
 .ath-page { padding: calc(12px + env(safe-area-inset-top)) 16px 24px; }
 .ath-page > .card + .card, .ath-page > .card + .vidrio, .ath-page > .vidrio + .card { margin-top: 14px; }
-.tabbar { left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); width: calc(100% - 28px); max-width: 452px; padding: 6px; border: 1px solid var(--borde); border-radius: 36px; background: var(--vidrio); -webkit-backdrop-filter: blur(20px) saturate(150%); backdrop-filter: blur(20px) saturate(150%); box-shadow: var(--brillo), 0 12px 30px rgba(0, 28, 42, .3); }
+.tabbar { left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); width: calc(100% - 28px); max-width: 452px; padding: 6px; border: 1px solid var(--borde); border-radius: 36px; background: var(--vidrio); box-shadow: var(--brillo), 0 12px 30px rgba(0, 28, 42, .3); }
 .tabbar a { gap: 4px; padding: 7px 0; min-height: 56px; justify-content: center; border-radius: 30px; color: var(--text); font-size: 12px; font-weight: 620; border: 1px solid transparent; }
 .tabbar a svg { width: 21px; height: 21px; }
 .tabbar a.on { color: var(--acc); }
@@ -293,7 +293,7 @@ body.anotando .toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
 /* ---------- Entrenador ---------- */
 .coach { grid-template-columns: 268px minmax(0, 1fr); }
 .coach, .main { background: transparent; }
-.side { top: 16px; height: calc(100vh - 32px); margin: 16px 0 16px 16px; padding: 22px 12px 12px; border: 1px solid var(--borde); border-radius: 30px; background: var(--vidrio); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--brillo), var(--sombra); scrollbar-width: none; }
+.side { top: 16px; height: calc(100vh - 32px); margin: 16px 0 16px 16px; padding: 22px 12px 12px; border: 1px solid var(--borde); border-radius: 30px; background: var(--vidrio); box-shadow: var(--brillo), var(--sombra); scrollbar-width: none; }
 .side::-webkit-scrollbar { display: none; }
 .side .club { padding: 0 12px 6px; }
 .logo { font-family: var(--font); font-size: 25px; font-weight: 780; font-stretch: 125%; letter-spacing: .01em; color: var(--text); }
@@ -408,7 +408,7 @@ body.anotando .toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
   .cab { margin-bottom: 8px; min-height: 44px; } .cab h1 { font-size: 26px !important; }
 }
 @media (prefers-reduced-motion: reduce) { .btn:active { transform: none; } .esqueleto { animation: none; } }
-@media (prefers-reduced-transparency: reduce) { .vidrio, .tabbar, .side, .modal-bg { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; } .card, .kpi, .vidrio, .tabbar, .side, .cal, .table-wrap { background: var(--hoja) !important; } }
+@media (prefers-reduced-transparency: reduce) { .card, .kpi, .vidrio, .tabbar, .side, .cal, .table-wrap { background: var(--hoja) !important; } }
 
 /* Flecha de las listas desplegables */
 select, .field select, select.input { appearance: none; -webkit-appearance: none; padding-right: 38px !important; background-repeat: no-repeat !important; background-position: right 13px center !important; background-size: 15px !important; background-image: var(--flecha) !important; text-overflow: ellipsis; }
