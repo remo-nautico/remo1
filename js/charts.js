@@ -6,7 +6,7 @@ const Charts = (() => {
   // series: [{ nombre, color, puntos: [{ fecha:'AAAA-MM-DD', y:Number, txt? }] }]
   // opts: { alto, invertir (menor es mejor → arriba), fmt, area, mejor, idHover }
   function linea(series, opts = {}) {
-    const W = opts.ancho || 640, H = opts.alto || 240;
+    const W = opts.ancho || (innerWidth > 1100 ? 980 : 640), H = opts.alto || (innerWidth > 1100 ? 300 : 240);
     const P = { l: 10, r: 56, t: 22, b: 28 }; // la escala va a la derecha, del lado del último dato
     const pts = series.flatMap((s) => s.puntos);
     if (!pts.length) return `<div class="empty small">Todavía no hay datos para este gráfico.</div>`;

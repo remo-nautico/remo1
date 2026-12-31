@@ -211,6 +211,20 @@ const Coach = (() => {
       return { eq, v: U.promedio(cs), n: cs.length };
     });
 
+    // Resumen de la semana, contra los mismos días de la semana anterior
+    const hasta = enSemana ? hoy : semana[6], tramo = (d0, d1) => DB.where('resultados', (r) => r.fecha >= d0 && r.fecha <= d1);
+    const esta = tramo(semana[0], hasta), antes = tramo(U.addDias(semana[0], -7), U.addDias(hasta, -7));
+    const km = (l) => l.reduce((n, r) => n + (r.metros || 0), 0), activos = Logic.deportistasDe();
+    const gente = (l) => { const ids = new Set(l.map((r) => r.deportistaId)); return activos.filter((d) => ids.has(d.id)).length; };
+    const esf = (l) => U.promedio(l.map((r) => r.coste).filter(Boolean));
+    const dif = (a, b) => { if (!b) return '<small>sin datos de la semana anterior</small>'; const p = Math.round(((a - b) / b) * 100); return `<small title="Comparado con los mismos días de la semana anterior"><b>${p > 0 ? '+' : p < 0 ? '−' : ''}${Math.abs(p)} %</b> contra la semana anterior</small>`; };
+    const cifraSem = (ic, t, v, pie) => `<div class="dato"><span class="dato-t">${ICON[ic]} ${t}</span><b class="dato-v">${v}</b>${pie}</div>`;
+    const resumenHTML = `<div class="datos-sem">${[
+      cifraSem('users', 'Anotaron', `${gente(esta)}<i>de ${activos.length}</i>`, `<small title="Comparado con los mismos días de la semana anterior">${antes.length ? `<b>${gente(antes)}</b> la semana anterior` : 'atletas esta semana'}</small>`),
+      cifraSem('ergo', 'Distancia', U.fmtKm(km(esta)).replace(/ (k?m)$/, '<i>$1</i>'), dif(km(esta), km(antes))),
+      cifraSem('edit', 'Trabajos', esta.length, dif(esta.length, antes.length)),
+      cifraSem('flame', 'Esfuerzo', esf(esta) ? `${esf(esta).toFixed(1).replace('.', ',')}<i>de 10</i>` : '—', `<small>${esf(antes) ? `<b>${esf(antes).toFixed(1).replace('.', ',')}</b> la semana anterior` : 'promedio que anotan'}</small>`),
+    ].join('')}</div>`;
     const maxCarga = Math.max(0, ...carga.map((c) => c.v || 0));
     const conv = prox ? Logic.confirmaciones(prox) : null;
     const largo = U.fechaLarga(dia), icoPend = { 'sin equipo': 'users', usuario: 'inbox', solicitud: 'inbox', 'sin anotar': 'edit', empeorando: 'chart', carga: 'flame', agua: 'boat', hangar: 'alert' };
@@ -221,11 +235,12 @@ const Coach = (() => {
       <div class="page-head"><h1>${largo[0].toUpperCase()}${largo.slice(1)}</h1>
         <div class="row gap wrap"><button class="btn primary solo-pc" data-programar>${ICON.plus} Programar entreno</button></div></div>
       ${Metas.avisosCoachHTML()}
+      ${resumenHTML}
       <div class="grilla-panel">
         <div class="card"><div class="row between"><h2>${enSemana ? 'Hoy' : U.DIAS[U.diaSemana(dia)]}</h2><span class="muted">${entHoy.length ? `${entHoy.length} entreno${entHoy.length > 1 ? 's' : ''}` : ''}</span></div>
           ${entHoy.map(filaHoy).join('') || `<div class="empty mt">${ICON.cal}<b>No hay nada programado</b>Armá el entreno y les aparece a todos en la app.<div class="mt"><button class="btn navy" data-programar="${dia}">Programar uno</button></div></div>`}</div>
         <div class="pila">
-          <div class="card grow"><h2>Carga de la semana</h2><div class="small muted mt-s">El esfuerzo promedio, de 1 a 10, que anotan los atletas.</div>
+          <div class="card grow carga-sem"><h2>Carga de la semana</h2><div class="small muted mt-s">El esfuerzo promedio, de 1 a 10, que anotan los atletas.</div>
             ${carga.map((c) => `<div class="row gap mt"><span class="ellipsis" style="width:94px;flex:none">${esc(c.eq.nombre)}</span><div class="grow"><div style="height:16px;border-radius:8px;min-width:4px;width:${(c.v || 0) * 10}%;background:${c.v && c.v === maxCarga && c.v >= 7 ? 'var(--accion)' : 'var(--barra2)'}"></div></div><b style="width:30px;text-align:right">${c.v ? c.v.toFixed(1).replace('.', ',') : '—'}</b></div>`).join('') || '<div class="muted mt">Todavía no hay equipos.</div>'}</div>
           ${WrappedCoach.bannerHTML()}
         </div>

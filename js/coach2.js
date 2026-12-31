@@ -925,7 +925,7 @@
     const selEq = $('[data-eeq]', main);
     if (selEq) selEq.onchange = (e) => { E.eq = e.target.value; re(); };
     $('[data-edep]', main).onchange = (e) => { E.dep = e.target.value; re(); };
-    Registro.montarSesiones($('[data-sesiones]', main), rs, E, (rid) => Registro.detalleModal(DB.get('resultados', rid), { conNombre: true, onGuardado: re }), { conNombre: !E.dep });
+    Registro.montarSesiones($('[data-sesiones]', main), rs, E, (rid) => Registro.detalleModal(DB.get('resultados', rid), { conNombre: true, onGuardado: re }), { conNombre: !E.dep, limite: 40 });
     U.on(main, 'click', '[data-csv]', () => {
       U.descargarCSV(`entrenamientos-${eq ? eq.nombre : 'club'}-${E.medio}`, [['Remero', 'Fecha', 'Sesión', 'Zona', 'Metros', 'Tiempo', E.medio === 'otro' ? 'Ritmo (/km en trote)' : 'Parcial /500', 'Vatios', 'Paladas', 'Pulso', 'Comentario'],
         ...[...delMedio].sort((a, b) => b.fecha.localeCompare(a.fecha)).map((r) => [Logic.nombreDep(r.deportistaId), r.fecha, r.titulo, Logic.infoCategoria(Logic.categoriaDe(r)).nombre, r.metros || '', r.tiempo ? U.fmtTiempo(r.tiempo) : '', r.parcial ? U.fmtTiempo(r.parcial) : '', enAgua ? '' : r.vatios || '', r.spm || '', r.ppm || '', r.comentario || ''])]);
@@ -982,7 +982,7 @@
     U.on(main, 'click', '[data-clase]', (e, b) => { st.depSes.clase = b.dataset.clase; re(); });
     U.on(main, 'click', '[data-viento]', (e, b) => { st.depSes.viento = b.dataset.viento; re(); });
     U.on(main, 'click', '[data-inc]', () => { st.depSes.inc = !st.depSes.inc; re(); });
-    Registro.montarSesiones($('[data-sesiones]', main), rs, st.depSes, (rid) => Registro.detalleModal(DB.get('resultados', rid), { onGuardado: re }));
+    Registro.montarSesiones($('[data-sesiones]', main), rs, st.depSes, (rid) => Registro.detalleModal(DB.get('resultados', rid), { onGuardado: re }), { limite: 40 });
   };
 
   /* ============================================================
@@ -1270,7 +1270,7 @@
     main.innerHTML = `
       <div class="page-head"><div><div class="eyebrow">${esc(DB.club.nombre)}</div><h1>Rankings</h1><div class="sub">Chicas y chicos por separado. Los que armes acá los ven solo los entrenadores.</div></div>
         <div class="row gap wrap"><button class="btn primary upper" data-nuevo>${ICON.plus} Nuevo ranking</button></div></div>
-      <div class="card tight mb"><label class="row gap" style="cursor:pointer"><input type="checkbox" data-comparar ${cfg.compararEntrenos ? 'checked' : ''}><div class="grow"><b class="small">Tabla del último entreno</b><div class="xs muted">Los deportistas ven el ranking de parciales /500 del último entreno de su equipo, chicas y chicos por separado.</div></div></label></div>
+      <div class="card tight mb"><label class="row gap sw" style="cursor:pointer"><input type="checkbox" data-comparar ${cfg.compararEntrenos ? 'checked' : ''}><div class="grow"><b class="small">Tabla del último entreno</b><div class="xs muted">Los deportistas ven el ranking de parciales /500 del último entreno de su equipo, chicas y chicos por separado.</div></div></label></div>
       ${faltan ? `<button type="button" class="card tight mb row gap" data-sexo style="width:100%;text-align:left"><span class="amber">${ICON.alert}</span><span class="grow small"><b>${faltan} sin dato de sexo.</b> <span class="muted">Aparecen en un grupo aparte: completalo para que entren en su tabla.</span></span><span class="small cyan">Completar ›</span></button>` : ''}
       ${tablaEntrenoHTML()}
       ${rks.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px">${rks.map(tarjeta).join('')}</div>`

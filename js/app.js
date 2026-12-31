@@ -117,7 +117,7 @@ const App = (() => {
 
   // Versión de la app: tiene que coincidir con version.json y con los ?v= de index.html.
   // Si en el servidor hay una más nueva, se recarga con la URL cambiada para saltear el caché.
-  const VERSION = '91';
+  const VERSION = '92';
   function buscarVersionNueva() {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((v) => {
       if (!v || !v.v || v.v === VERSION || sessionStorage.getItem('remo-v') === v.v) return;
@@ -137,7 +137,7 @@ const App = (() => {
     const claro = t === 'claro' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches);
     document.documentElement.dataset.tema = claro ? 'claro' : 'oscuro';
     const m = document.querySelector('meta[name=theme-color]');
-    if (m) m.content = claro ? '#86bccb' : '#062430';
+    if (m) m.content = claro ? '#a9cfdb' : '#071a24';
   }
   function setTema(t) { localStorage.setItem(LS_TEMA, t); aplicarTema(); }
   const temaHTML = () => `<div class="list-item"><span>${ICON.luna}</span><div class="grow"><b>Modo oscuro</b><div class="xs muted">El claro se lee mejor al sol.</div></div>

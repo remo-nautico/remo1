@@ -122,7 +122,7 @@ const Metas = (() => {
   }
   // Un objetivo con su barra. compacto: sin el botón de borrar
   function objetivoHTML(o, x, compacto) {
-    const falta = x.actual == null || x.logrado ? '' : x.t.unidad === 'tiempo' ? `Te faltan ${(x.actual - o.meta).toFixed(1).replace('.', ',')} s` : x.t.unidad === 'metros' ? `Te faltan ${U.fmtKm(o.meta - x.actual)}m` : `Te faltan ${o.meta - x.actual}`;
+    const falta = x.actual == null || x.logrado ? '' : x.t.unidad === 'tiempo' ? `Te faltan ${(x.actual - o.meta).toFixed(1).replace('.', ',')} s` : x.t.unidad === 'metros' ? `Te faltan ${U.fmtKm(o.meta - x.actual)}` : `Te faltan ${o.meta - x.actual}`;
     return `<div class="${compacto ? '' : 'mt'}"><div class="row gap"><b class="grow">${compacto === true ? 'Objetivo: ' : ''}${esc(compacto === true ? x.t.nombre.toLowerCase() : x.t.nombre)}</b>${x.logrado ? '<span class="tag green">Logrado</span>' : ''}${compacto ? '' : `<button type="button" class="icon-btn sm" data-obj-del="${esc(o.id)}" aria-label="Borrar objetivo">${ICON.trash}</button>`}</div>
       <div class="row between small mt-s"><span>Hoy <b>${fmt(x.t, x.actual)}</b></span><span>Meta <b>${fmt(x.t, o.meta)}</b></span></div>
       <div class="progress mt-s"><i style="width:${Math.round(x.p * 100)}%"></i></div>
@@ -189,7 +189,7 @@ const Metas = (() => {
     const rc = racha(depId);
     const out = [];
     [[10, 'Primeros 10'], [50, '50 trabajos'], [100, '100 trabajos'], [250, '250 trabajos']].forEach(([n, t]) => out.push({ id: 'n' + n, nombre: t, desc: `${n} trabajos anotados`, hecho: rs.length >= n, avance: Math.min(1, rs.length / n) }));
-    [[100000, '100 k'], [500000, 'Medio millón'], [1000000, 'Un millón']].forEach(([n, t]) => out.push({ id: 'm' + n, nombre: t, desc: `${U.fmtKm(n)} remados en total`, hecho: metros >= n, avance: Math.min(1, metros / n) }));
+    [[100000, '100 km'], [500000, 'Medio millón'], [1000000, 'Un millón']].forEach(([n, t]) => out.push({ id: 'm' + n, nombre: t, desc: `${U.fmtKm(n)} remados en total`, hecho: metros >= n, avance: Math.min(1, metros / n) }));
     [[4, 'Un mes sin parar'], [8, 'Dos meses sin parar'], [12, 'Tres meses sin parar']].forEach(([n, t]) => out.push({ id: 'r' + n, nombre: t, desc: `${n} semanas seguidas entrenando`, hecho: rc >= n, avance: Math.min(1, rc / n) }));
     [[480, '2000 bajo 8:00'], [450, '2000 bajo 7:30'], [420, '2000 bajo 7:00'], [390, '2000 bajo 6:30']].forEach(([t, n]) => out.push({ id: 't' + t, nombre: n, desc: 'Marca en un 2000 m de ergómetro', hecho: !!m2k && m2k < t, avance: m2k ? Math.min(1, t / m2k) : 0 }));
     return out;

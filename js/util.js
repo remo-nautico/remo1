@@ -114,7 +114,7 @@ const U = (() => {
   function fmtMetros(m) { if (m === null || m === undefined) return '—'; return m >= 10000 ? `${Math.round(m / 1000)} k` : `${Math.round(m).toLocaleString('es-AR')}`; }
   // Metros con su unidad: "4.000 m" o "14 km" (evita "14 k m")
   function fmtM(m) { const t = fmtMetros(m); return t === '—' ? t : t.endsWith(' k') ? t + 'm' : t + ' m'; }
-  function fmtKm(m) { if (!m) return '0 k'; return m >= 1000 ? `${(m / 1000).toFixed(m >= 100000 ? 0 : 1).replace('.0', '')} k` : `${m} m`; }
+  function fmtKm(m) { if (!m) return '0 km'; return m >= 1000 ? `${(m / 1000).toFixed(m >= 100000 ? 0 : 1).replace('.0', '').replace('.', ',')} km` : `${m} m`; }
 
   /* ---------- Descripción de entrenos ---------- */
   // bloques: [{reps, tipo:'dist'|'tiempo', valor, descanso}]
