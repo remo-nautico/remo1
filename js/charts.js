@@ -146,25 +146,6 @@ const Charts = (() => {
 
   const PALETA = ['#5fb8c4', '#d9a441', '#8f9ff0', '#7fb069', '#a3b1ba', '#c98a5b'];
 
-  /* ---------- El trabajo dibujado ----------
-     Una barra por serie: el ancho es lo que dura y el alto la zona. Las pausas son barras bajitas.
-     Solo sale lo que está programado; no se inventan entradas en calor. */
-  const ALTO_ZONA = { z1: 54, z2: 64, z3: 73, z4: 82, z5: 91, z6: 100 };
-  function trabajo(e, { mini = false, alto } = {}) {
-    const bl = (e && e.bloques) || [];
-    const zona = Logic.normZona(e && e.categoria);
-    let l = [];
-    bl.forEach((b) => {
-      const n = Math.max(1, Number(b.reps) || 1), seg = b.tipo === 'tiempo' ? Number(b.valor) || 0 : ((Number(b.valor) || 0) / 500) * 120; // a 2:00 cada 500 m
-      for (let i = 0; i < n; i++) { l.push({ s: seg }); if (b.descanso) l.push({ s: b.descanso, p: 1 }); }
-    });
-    while (l.length && l[l.length - 1].p) l.pop();
-    if (!l.length) return '';
-    if (l.length > 41) l = l.filter((x) => !x.p).slice(0, 41); // muchas pasadas cortas: solo las series
-    const h = ALTO_ZONA[zona] || 73, tot = l.reduce((a, x) => a + x.s, 0) || 1;
-    const col = { z4: 'var(--z4)', z5: 'var(--z5)', z6: 'var(--z6)' }[zona] || 'var(--barra2)';
-    return `<div class="trab ${mini ? 'mini' : ''}" style="${alto ? `--h:${alto}px` : ''}" role="img" aria-label="${U.esc(U.descBloques(bl))}">${l.map((x) => `<i class="${x.p ? 'p' : ''}" style="flex:${Math.max(x.s / tot, 0.008).toFixed(4)} 1 0;height:${x.p ? 24 : h}%;${x.p ? '' : `--c:${col}`}"></i>`).join('')}</div>`;
-  }
   // Anillo "14/18"
   function anillo(n, total, tam) {
     const c = 2 * Math.PI * 26, p = total ? Math.min(1, n / total) : 0;
@@ -201,5 +182,5 @@ const Charts = (() => {
     if (conTim) s += persona(x0 + 18 + n * paso - (paso - 42), asientos[n], n, 'T');
     return `<svg class="casco" viewBox="0 0 ${W} 124" role="img" aria-label="${U.esc(Logic.NOMBRE_CLASE[clase] || clase)}, la proa a la izquierda">${s}</svg>`;
   }
-  return { trabajo, anillo, porSerie, casco, linea, interactivo, alTocar, barras, PALETA };
+  return { anillo, porSerie, casco, linea, interactivo, alTocar, barras, PALETA };
 })();

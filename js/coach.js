@@ -163,7 +163,7 @@ const Coach = (() => {
     const bs = e.tipo === 'agua' ? Logic.botesArmados(e) : [], lug = bs.reduce((a, b) => a + b.asientos.length, 0), ocu = bs.reduce((a, b) => a + b.asientos.filter(Boolean).length, 0);
     return `<div class="hoy-item"><div class="hoy-f sess-row" data-entreno="${e.id}" role="button" tabindex="0"><div class="h"><b>${esc(horaCorta(e.hora)) || '—'}</b><span>${cuandoHoy(e)}</span></div>
         <div style="min-width:0"><div class="t">${esc(e.titulo || (Logic.TIPOS[e.tipo] || {}).nombre)}</div><div class="muted">${esc(Logic.eqDeEntreno(e).nombre)}${e.esTest ? ', test' : ''}${ra.aus ? `, ${ra.aus} no ${ra.aus > 1 ? 'fueron' : 'fue'}` : ''}</div></div>
-        ${Charts.trabajo(e, { mini: true }) || '<span></span>'}${pide ? Charts.anillo(ra.anot, ra.total) : '<span></span>'}${ICON.right}</div>
+        ${pide ? Charts.anillo(ra.anot, ra.total) : '<span></span>'}${ICON.right}</div>
       ${e.tipo === 'agua' ? `<div class="hoy-pie"><button class="btn sm" data-botes="${e.id}">${ICON.boat} ${bs.length ? `Botes armados, ${ocu} de ${lug} lugares` : 'Armar botes'}</button></div>` : ''}</div>`;
   }
 
@@ -249,7 +249,7 @@ const Coach = (() => {
               <button class="btn" data-copiar>Copiar a la semana siguiente</button>${enSemana ? '' : '<button class="btn" data-sem="0">Hoy</button>'}<button class="icon-btn" data-sem="-1" aria-label="Semana anterior">${ICON.left}</button><button class="icon-btn" data-sem="1" aria-label="Semana siguiente">${ICON.right}</button></div></div>
           <div class="tablero">${semana.map((d) => `<div class="d ${d === hoy ? 'hoy' : ''}" data-soltar="${d}"><div class="dh"><span>${U.DIAS[U.diaSemana(d)].slice(0, 3)}</span><b>${U.parse(d).getDate()}</b></div>
               ${evsDia(d).map((ev) => `<button class="ficha ev" data-go="#/eventos"><b>${esc(ev.nombre)}</b></button>`).join('')}
-              ${verEnt(d).map((e) => { const z = Logic.infoCategoria(e.categoria); return `<div class="ficha ev-ent" data-entreno="${e.id}" role="button" tabindex="0" draggable="true" data-arrastrar="${e.id}" title="Arrastralo a otro día para moverlo"><span class="r"><span>${esc(horaCorta(e.hora))}</span><span class="${e.esTest ? 'rombo' : 'punto'}" style="${e.esTest ? 'background:var(--amber)' : `--c:${z.color}`}" title="${e.esTest ? 'Test' : z.nombre}"></span></span><b>${esc(e.titulo || (Logic.TIPOS[e.tipo] || {}).nombre)}</b>${Charts.trabajo(e, { mini: true, alto: 20 })}<small>${esc(Logic.eqDeEntreno(e).nombre)}</small></div>`; }).join('')}
+              ${verEnt(d).map((e) => { const z = Logic.infoCategoria(e.categoria); return `<div class="ficha ev-ent" data-entreno="${e.id}" role="button" tabindex="0" draggable="true" data-arrastrar="${e.id}" title="Arrastralo a otro día para moverlo"><span class="r"><span>${esc(horaCorta(e.hora))}</span><span class="${e.esTest ? 'rombo' : 'punto'}" style="${e.esTest ? 'background:var(--amber)' : `--c:${z.color}`}" title="${e.esTest ? 'Test' : z.nombre}"></span></span><b>${esc(e.titulo || (Logic.TIPOS[e.tipo] || {}).nombre)}</b><small>${esc(Logic.eqDeEntreno(e).nombre)}</small></div>`; }).join('')}
               <button class="mas-dia" data-programar="${d}" aria-label="Programar el ${U.fechaLarga(d)}">${ICON.plus}</button></div>`).join('')}</div></div>
         <div class="card"><div class="row between"><h2>Para resolver</h2>${pend.length ? `<span class="badge">${pend.length}</span>` : ''}</div>
           ${pend.length ? `<div class="filas mt-s">${pend.map((x) => `<div class="fila">${ico(x)}<div class="grow" style="min-width:0"><b>${esc(x.t)}</b><div class="sub">${esc(x.s)}</div></div><button class="btn sm" ${x.act}>${x.b || 'Ver'}</button></div>`).join('')}</div>` : `<div class="empty mt">${ICON.check}<b>Todo al día</b>No hay nada pendiente.</div>`}</div>
@@ -320,16 +320,15 @@ const Coach = (() => {
     }).filter((b) => b.valor > 0);
   }
   function bloquesHTML(bloques) {
-    return `<div class="field"><label>El trabajo</label><div data-barras class="mb"></div>
+    return `<div class="field"><label>El trabajo</label>
       <div data-bloques>${(bloques && bloques.length ? bloques : []).map(bloqueFila).join('')}</div>
       <div class="row gap"><button type="button" class="btn sm" data-add-bloque>${ICON.plus} Añadir bloque</button><span class="small muted" data-desc></span></div>
       <div class="hint">Por ejemplo 8 × 500 metros con 2 minutos de pausa. Para gimnasio podés dejarlo vacío.</div></div>`;
   }
   function bindBloques(el) {
     const cont = $('[data-bloques]', el);
-    const desc = () => { const b = leerBloques(el); $('[data-desc]', el).textContent = b.length ? `Unos ${U.fmtM(U.metrosEstimados(b))}` : '';
-      const z = $('[name=categoria]:checked', el), t = $('[name=esTest]', el); $('[data-barras]', el).innerHTML = Charts.trabajo({ bloques: b, categoria: z && z.value, esTest: t && t.checked }, { alto: 58 }); };
-    el.addEventListener('change', (e) => { if (['categoria', 'esTest', 'plantillaId'].includes(e.target.name)) setTimeout(desc); });
+    const desc = () => { const b = leerBloques(el); $('[data-desc]', el).textContent = b.length ? `Unos ${U.fmtM(U.metrosEstimados(b))}` : ''; };
+    el.addEventListener('change', (e) => { if (e.target.name === 'plantillaId') setTimeout(desc); });
     $('[data-add-bloque]', el).onclick = () => { cont.insertAdjacentHTML('beforeend', bloqueFila()); desc(); };
     U.on(el, 'click', '[data-del-bloque]', (e, b) => { b.closest('.bloque').remove(); desc(); });
     cont.addEventListener('input', desc);
@@ -381,7 +380,7 @@ const Coach = (() => {
         const leerRitmo = (f) => { const l = [U.leerTiempo(f.rit_de), U.leerTiempo(f.rit_a)].filter((x) => x > 0).sort((a, b) => a - b); return l.length && f.tipo !== 'gimnasio' ? { de: l[0], a: l[1] || l[0] } : null; };
         const previa = () => {
           const f = U.formData(form), x = { titulo: f.titulo, tipo: f.tipo, bloques: leerBloques(el), categoria: f.categoria, esTest: f.esTest, ritmo: leerRitmo(f) }, z = Logic.normZona(f.categoria);
-          $('[data-previa]', el).innerHTML = `<div class="row between"><span class="small">${f.fecha ? esc(U.cuando(f.fecha)) : ''}, ${esc(f.hora || '')}</span>${z ? `<span class="cat-tag" style="--c:${Logic.CATEGORIAS[z].color}">${Logic.CATEGORIAS[z].nombre}</span>` : ''}</div><h2 class="mt-s">${esc(f.titulo || U.descBloques(x.bloques) || 'Sin título')}</h2><div class="mt-s">${Charts.trabajo(x, { alto: 44 })}</div><div class="cifras mt-s">${Logic.cifrasEntreno(x).map((c) => `<div><b style="font-size:16px">${esc(c.v)}</b><span>${esc(c.t)}</span></div>`).join('')}</div>${f.notas ? `<div class="small muted mt-s">${esc(f.notas)}</div>` : ''}`;
+          $('[data-previa]', el).innerHTML = `<div class="row between"><span class="small">${f.fecha ? esc(U.cuando(f.fecha)) : ''}, ${esc(f.hora || '')}</span>${z ? `<span class="cat-tag" style="--c:${Logic.CATEGORIAS[z].color}">${Logic.CATEGORIAS[z].nombre}</span>` : ''}</div><h2 class="mt-s">${esc(f.titulo || U.descBloques(x.bloques) || 'Sin título')}</h2><div class="cifras mt-s">${Logic.cifrasEntreno(x).map((c) => `<div><b style="font-size:16px">${esc(c.v)}</b><span>${esc(c.t)}</span></div>`).join('')}</div>${f.notas ? `<div class="small muted mt-s">${esc(f.notas)}</div>` : ''}`;
         };
         form.addEventListener('input', previa); form.addEventListener('change', () => setTimeout(previa)); el.addEventListener('click', () => setTimeout(previa));
         $('[data-como-pl]', el).onclick = () => {
@@ -600,7 +599,7 @@ const Coach = (() => {
     const z = Logic.normZona(e.categoria);
     const html = `
       <div class="row gap-s wrap mb">${edita ? `<button class="btn sm" data-a="editar">${ICON.edit} Editar</button>` : ''}<button class="btn sm" data-a="duplicar">Duplicar</button>${agua ? `<button class="btn sm" data-a="botes">${ICON.boat} Armar botes</button>` : ''}${Graficos.hayEntreno(e) ? `<button class="btn sm" data-a="graficos">${ICON.chart} Gráficos y datos</button>` : ''}${Logic.puede('del', 'entrenos', e) ? `<button class="btn sm danger" data-a="borrar">${ICON.trash} Borrar</button>` : ''}</div>
-      <div class="card resumen">${Charts.trabajo(e, { alto: 48 })}<div class="cifras"><div><b>${ra.anot} de ${ra.total}</b><span>anotaron</span></div>${prom ? `<div><b>${U.fmtTiempo(prom)}</b><span>promedio</span></div>` : ''}${coste ? `<div><b>${s1(coste)}</b><span>esfuerzo</span></div>` : ''}${e.ritmo && e.ritmo.de ? `<div><b>${esc(Logic.ritmoTxt(e.ritmo))}</b><span>objetivo</span></div>` : ''}</div>
+      <div class="card resumen"><div class="cifras"><div><b>${ra.anot} de ${ra.total}</b><span>anotaron</span></div>${prom ? `<div><b>${U.fmtTiempo(prom)}</b><span>promedio</span></div>` : ''}${coste ? `<div><b>${s1(coste)}</b><span>esfuerzo</span></div>` : ''}${e.ritmo && e.ritmo.de ? `<div><b>${esc(Logic.ritmoTxt(e.ritmo))}</b><span>objetivo</span></div>` : ''}</div>
         ${edita ? `<button class="btn sm" data-a="zona">${z ? `<span class="punto" style="--c:${Logic.CATEGORIAS[z].color}"></span> ${Logic.CATEGORIAS[z].nombre}, ${esc(Logic.CATEGORIAS[z].desc.toLowerCase())}` : 'Elegir zona'} ${ICON.down}</button>` : z ? Registro.tagCategoria({ categoria: z, tipo: e.tipo, catEntrenador: true }) : ''}</div>
       ${e.notas || U.descBloques(e.bloques) !== e.titulo ? `<div class="muted small mt" style="padding:0 6px">${esc([U.descBloques(e.bloques) === e.titulo ? '' : U.descBloques(e.bloques), e.notas].filter(Boolean).join('. '))}</div>` : ''}
       ${agua && Logic.botesArmados(e).length ? `<div class="grid2 mt" style="gap:10px">${Logic.botesArmados(e).map((x) => `<div class="card"><div class="row between"><b>${esc(x.barco ? x.barco.nombre : x.nombre)}</b><span class="tag">${esc(x.clase)}${x.barco ? '' : ', sin bote'}</span></div>${Charts.casco(x.clase, x.asientos.map((d) => (d ? Logic.nombreDep(d) : null)))}<div class="small muted">${x.asientos.map((d, i) => `${Logic.nombreAsiento(x.clase, i)}: ${d ? esc(Logic.nombreDep(d)) : 'vacío'}`).join(', ')}</div></div>`).join('')}</div>` : ''}
@@ -691,7 +690,7 @@ const Coach = (() => {
       const ev = evs.filter((x) => st.calSel >= x.fecha && st.calSel <= (x.fechaFin || x.fecha));
       p.innerHTML = `<div class="muted">${st.calSel === hoy ? 'Hoy' : esc(U.cuando(st.calSel))}</div><h2 class="mt-s mb">${t[0].toUpperCase()}${t.slice(1)}</h2>
         ${ev.map((x) => `<button class="ficha ev" data-go="#/eventos"><b>${esc(x.nombre)}</b><small style="color:inherit">${x.tipo === 'competicion' ? 'Competición' : 'Evento del club'}${x.lugar ? ', ' + esc(x.lugar) : ''}</small></button>`).join('')}
-        ${es.map((e) => { const a = Logic.anotaronEntreno(e); return `<button class="ficha" data-entreno="${e.id}"><span class="r"><span>${esc(horaCorta(e.hora))}</span><span class="muted">${e.anota && e.anota.length && e.fecha <= hoy ? `${a.anot} de ${a.total}` : ''}</span></span><b style="font-size:17px">${esc(e.titulo || (Logic.TIPOS[e.tipo] || {}).nombre)}</b>${Charts.trabajo(e, { mini: true })}<small>${esc(Logic.eqDeEntreno(e).nombre)}, ${(Logic.TIPOS[e.tipo] || Logic.TIPOS.otro).nombre.toLowerCase()}</small></button>`; }).join('')}
+        ${es.map((e) => { const a = Logic.anotaronEntreno(e); return `<button class="ficha" data-entreno="${e.id}"><span class="r"><span>${esc(horaCorta(e.hora))}</span><span class="muted">${e.anota && e.anota.length && e.fecha <= hoy ? `${a.anot} de ${a.total}` : ''}</span></span><b style="font-size:17px">${esc(e.titulo || (Logic.TIPOS[e.tipo] || {}).nombre)}</b><small>${esc(Logic.eqDeEntreno(e).nombre)}, ${(Logic.TIPOS[e.tipo] || Logic.TIPOS.otro).nombre.toLowerCase()}</small></button>`; }).join('')}
         ${!es.length && !ev.length ? '<div class="muted mb">No hay nada programado.</div>' : ''}
         <button class="btn block mt-s" data-programar="${st.calSel}">${ICON.plus} Programar este día</button>`;
     };
@@ -737,7 +736,7 @@ const Coach = (() => {
         <div class="tpl-grid">${g.items.map((p) => { const z = Logic.normZona(p.categoria); return `
           <div class="card tpl">
             <div class="row between"><span class="muted">${usos[p.id] ? `${usos[p.id]} uso${usos[p.id] > 1 ? 's' : ''}` : 'Sin usar'}</span><span class="row gap-s">${p.esTest ? '<span class="tag amber">Test</span>' : ''}${z ? `<span class="cat-tag" style="--c:${Logic.CATEGORIAS[z].color}">${Logic.CATEGORIAS[z].nombre}</span>` : ''}</span></div>
-            <h3>${esc(p.nombre)}</h3>${Charts.trabajo(p, { alto: 44 })}
+            <h3>${esc(p.nombre)}</h3>
             <div class="small muted">${esc([U.descBloques(p.bloques) === p.nombre ? '' : U.descBloques(p.bloques), p.notas].filter(Boolean).join('. '))}</div>
             <div class="small muted">${p.anota && p.anota.length ? `Se anota ${p.anota.map((a) => esc(Logic.ANOTA[a] || a)).join(', ')}` : 'No pide datos'}${p.conComentario ? ' y un comentario' : ''}</div>
             <div class="row gap-s mt-s" style="margin-top:auto"><button class="btn navy grow" data-prog="${p.id}">Programar</button><button class="btn" data-edit="${p.id}">Editar</button><button class="icon-btn" data-menu-tpl="${p.id}" aria-label="Más opciones">${ICON.puntos}</button></div>
