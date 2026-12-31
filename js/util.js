@@ -282,7 +282,6 @@ const ICON = (() => {
     lista: s('<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>'),
     compartir: s('<path d="M12 15V4M8 7.500L12 3.500l4 4M5 12.500V20h14v-7.5"/>'),
     campana: s('<path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.5 2h-15zM10 21h4"/>'),
-    luna: s('<path d="M19.5 14.500A8 8 0 0 1 9.5 4.500a8 8 0 1 0 10 10z"/>'),
     calc: s('<rect x="5" y="3.5" width="14" height="17" rx="3"/><path d="M8.5 8h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01"/>'),
     pasos: s('<path d="M6 15c-2-4-1.5-9 1-9s2.5 5 1.5 9zM6.5 18h2M16 18c2-4 1.5-9-1-9s-2.5 5-1.5 9zM14.5 21h2"/>'),
     puntos: s('<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="2.8"/>'),

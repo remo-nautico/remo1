@@ -2,13 +2,13 @@
    REMO · Diseño de vidrio
    La foto de los botes de fondo, tarjetas de vidrio, botones cápsula y
    sin colores de acento. Inter es la única tipografía. Los colores están en app.css
-   (:root), uno por tema. Va después de app.css.
+   (:root). Va después de app.css.
    ============================================================ */
 html { background: var(--bg); }
 body, body.ath { background: transparent; font-size: 15px; font-variant-numeric: tabular-nums; }
 /* La foto entera, quieta detrás de toda la app */
 body::before { content: ''; position: fixed; inset: 0; height: 100vh; height: 100lvh; z-index: -1; pointer-events: none; background: var(--foto-velo), var(--fondo) 50% 40% / cover no-repeat; }
-@media (max-width: 860px) { body::before { background: var(--foto-velo), var(--fondo-cel) 88% 50% / cover no-repeat; } }
+@media (max-width: 860px) { body::before { background: var(--foto-velo), var(--fondo-cel) 50% 50% / cover no-repeat; } }
 h1, h2, h3, h4 { font-weight: 680; letter-spacing: -.015em; line-height: 1.12; }
 h1 { font-size: 34px; } h2 { font-size: 23px; } h3 { font-size: 18px; }
 b, strong { font-weight: 650; }
@@ -118,11 +118,9 @@ table.t tr.click:hover td { background: var(--panel); }
 ::placeholder { color: var(--dim); opacity: 1; }
 .field .hint { font-size: 13px; color: var(--muted); }
 select option { background: var(--lista); color: var(--text); }
-:root[data-tema="claro"] select option { background: #fff; }
 .view > .search .input, .view > .row .input, .ath-page > .search .input { background: var(--carta); }
 .check input[type=checkbox] { appearance: none; -webkit-appearance: none; flex: none; width: 26px; height: 26px; margin: 0; border: 1.7px solid var(--muted); border-radius: 9px; background: var(--campo) center / 17px no-repeat; }
-.check input[type=checkbox]:checked { background-color: var(--acc); border-color: var(--acc); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }
-:root:not([data-tema="claro"]) .check input[type=checkbox]:checked { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2304222e' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }
+.check input[type=checkbox]:checked { background-color: var(--acc); border-color: var(--acc); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2304222e' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }
 /* Interruptor */
 .check.sw input[type=checkbox], .sw input[type=checkbox] { appearance: none; -webkit-appearance: none; position: relative; width: 54px; height: 32px; border-radius: 99px; border: 1px solid var(--line2); background: color-mix(in srgb, var(--muted) 55%, transparent); margin: 0; cursor: pointer; transition: background .18s; }
 .sw input[type=checkbox]::after { content: ''; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 20, 30, .4); transition: transform .18s; }
@@ -281,8 +279,7 @@ body.anotando .toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
 .ch-grid { stroke: var(--line); }
 .ch-lbl { fill: var(--muted); font-family: var(--font); font-size: 12px; }
 .ch-best { fill: var(--text); font-family: var(--font); font-size: 13px; font-weight: 650; }
-.ch-pt { stroke: var(--punto-borde, #fff); stroke-width: 1.6; }
-:root:not([data-tema="claro"]) .ch-pt { stroke: #121f27; }
+.ch-pt { stroke: var(--punto-borde, #121f27); stroke-width: 1.6; }
 .ch-legend { color: var(--text); font-size: 13.5px; } .ch-legend i { width: 11px; height: 11px; border-radius: 50%; }
 .bar-col .bar { border-radius: 7px; } .bar-col span { font-family: var(--font); font-size: 12.5px; color: var(--muted); }
 .carga { height: 52px; gap: 4px; } .carga-bar { width: 26px; border-radius: 5px; background: none; }
@@ -410,7 +407,6 @@ body.anotando .toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
 /* Flecha de las listas desplegables */
 select, .field select, select.input { appearance: none; -webkit-appearance: none; padding-right: 38px !important; background-repeat: no-repeat !important; background-position: right 13px center !important; background-size: 15px !important; background-image: var(--flecha) !important; text-overflow: ellipsis; }
 :root { --flecha: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23eef7fa' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9l7 7 7-7'/%3E%3C/svg%3E"); }
-:root[data-tema="claro"] { --flecha: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2304222e' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9l7 7 7-7'/%3E%3C/svg%3E"); }
 
 /* ---------- Programar, detalle del entreno y pantalla Más ---------- */
 .prog-cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 4px 28px; }
@@ -460,7 +456,7 @@ select, .field select, select.input { appearance: none; -webkit-appearance: none
 @media (max-width: 860px) { .ev-cols { grid-template-columns: minmax(0, 1fr); } .hangar-grid, .crew-grid { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- Tu temporada: siempre de noche, aunque la app esté clara ---------- */
-.wr { --barra2: rgba(255, 255, 255, .84); --bg: #06121a; --text: #ffffff; --muted: #c5d0d7; --dim: #a9b7c0; --acc: #ffffff; --acc-2: #ffffff; --on-acc: #0a1a24; --sel: #ffffff; --on-sel: #0a1a24; --accion: #ffffff; --accion-2: #ffffff; --on-accion: #0a1a24; --prim: linear-gradient(180deg, rgba(255, 255, 255, .4), rgba(255, 255, 255, .24)); --on-prim: #ffffff; --ok: #ffffff; --red: #ff7058; --amber: #ffc53d; --dorado: #e0b04a; --barra: rgba(255, 255, 255, .5); --azul: #dbe5ea; --z1: #7db4ff; --z2: #1eeaef; --z3: #a6ff00; --z4: #ffd60a; --z5: #ff8a00; --z6: #ff3b30; --z0: #9aa8bf; --line: rgba(255, 255, 255, .13); --line2: rgba(255, 255, 255, .24); --panel: rgba(255, 255, 255, .08); --panel2: rgba(255, 255, 255, .15); --bg2: rgba(255, 255, 255, .06); --carta: linear-gradient(155deg, rgba(48, 68, 80, .9), rgba(12, 25, 33, .92)); --vidrio: var(--carta); --hoja: linear-gradient(165deg, #26363f, #121f27 34%); --campo: rgba(255, 255, 255, .1); --borde: rgba(255, 255, 255, .22); --brillo: inset 1.5px 1.5px 1px -.5px rgba(255, 255, 255, .6); --sombra: 0 8px 22px rgba(0, 8, 14, .35); --velo: rgba(2, 10, 26, .62); --fondo: url('../img/fondo-oscuro.webp'); --fondo-cel: url('../img/fondo-oscuro-cel.webp'); color: var(--text); color-scheme: dark; }
+.wr { --barra2: rgba(255, 255, 255, .84); --bg: #06121a; --text: #ffffff; --muted: #c5d0d7; --dim: #a9b7c0; --acc: #ffffff; --acc-2: #ffffff; --on-acc: #0a1a24; --sel: #ffffff; --on-sel: #0a1a24; --accion: #ffffff; --accion-2: #ffffff; --on-accion: #0a1a24; --prim: linear-gradient(180deg, rgba(255, 255, 255, .4), rgba(255, 255, 255, .24)); --on-prim: #ffffff; --ok: #ffffff; --red: #ff7058; --amber: #ffc53d; --dorado: #e0b04a; --barra: rgba(255, 255, 255, .5); --azul: #dbe5ea; --z1: #7db4ff; --z2: #1eeaef; --z3: #a6ff00; --z4: #ffd60a; --z5: #ff8a00; --z6: #ff3b30; --z0: #9aa8bf; --line: rgba(255, 255, 255, .13); --line2: rgba(255, 255, 255, .24); --panel: rgba(255, 255, 255, .08); --panel2: rgba(255, 255, 255, .15); --bg2: rgba(255, 255, 255, .06); --carta: linear-gradient(155deg, rgba(48, 68, 80, .9), rgba(12, 25, 33, .92)); --vidrio: var(--carta); --hoja: linear-gradient(165deg, #26363f, #121f27 34%); --campo: rgba(255, 255, 255, .1); --borde: rgba(255, 255, 255, .22); --brillo: inset 1.5px 1.5px 1px -.5px rgba(255, 255, 255, .6); --sombra: 0 8px 22px rgba(0, 8, 14, .35); --velo: rgba(2, 10, 26, .62); --fondo: url('../img/fondo-pc.webp'); --fondo-cel: url('../img/fondo-cel.webp'); color: var(--text); color-scheme: dark; }
 .wr-prog { gap: 6px; left: 20px; right: 20px; top: 18px; } .wr-x { top: calc(30px + env(safe-area-inset-top)); right: 16px; background: rgba(4, 16, 38, .5); }
 .wr-mid { margin: auto 0 0; gap: 12px; } .wr-hint { margin-top: 18px; color: var(--text); } .wr-top { font-size: 15px; font-weight: 600; }
 .wr-k { font: 620 20px/1.25 var(--font); letter-spacing: 0; text-transform: none; color: var(--text); }
@@ -482,7 +478,7 @@ select, .field select, select.input { appearance: none; -webkit-appearance: none
 /* ---------------- Acabado ----------------
    Base tranquila y el mar solo arriba; el azul profundo queda para el menú y lo de hoy */
 body { position: relative; min-height: 100vh; }
-/* Lo de hoy: un vidrio más claro, en los dos temas. Se redefinen los colores adentro */
+/* Lo de hoy: un vidrio más claro. Se redefinen los colores adentro */
 .card.mar { color-scheme: dark; color: var(--text);
   --barra2: #ffffff; --barra: #ffffff; --z4: #ffffff; --z5: #ffffff; --z6: #ffffff; --text: #ffffff; --muted: #e6eef2; --dim: #d0dce2; --acc: #ffffff; --on-acc: #0a1a24; --sel: #ffffff; --on-sel: #0a1a24; --ok: #ffffff; --red: #ffffff; --amber: #ffffff; --accion: #ffffff; --accion-2: #ffffff; --on-accion: #0a1a24; --prim: linear-gradient(180deg, rgba(255, 255, 255, .42), rgba(255, 255, 255, .26));
   --line: rgba(255, 255, 255, .16); --line2: rgba(255, 255, 255, .26); --panel: rgba(255, 255, 255, .1); --panel2: rgba(255, 255, 255, .17); --borde: rgba(255, 255, 255, .26); --brillo: inset 1.5px 1.5px 1px -.5px rgba(255, 255, 255, .65), inset -1.5px -1.5px 1px -.5px rgba(255, 255, 255, .36);
@@ -493,8 +489,7 @@ body { position: relative; min-height: 100vh; }
 .main { max-width: 1400px; padding: 26px 30px 64px 26px; }
 .page-head { margin-bottom: 22px; } .page-head h1 { font-size: 32px; letter-spacing: -.02em; } .page-head > .row:last-child { justify-content: flex-end; } .page-head > .row.gap-l { flex: 1 1 320px; } .page-head .sub { color: var(--muted); font-size: 14.5px; }
 .card { padding: 22px; } .card h2 { font-size: 20px; } .card h3 { font-size: 17px; }
-.btn { box-shadow: none; } :root[data-tema="claro"] .card .btn:not(.primary):not(.navy):not(.danger):not(.ghost), :root[data-tema="claro"] .modal .btn:not(.primary):not(.navy):not(.danger):not(.ghost):not(.solid-danger) { background: var(--carta); }
-:root[data-tema="claro"] .card.mar .btn:not(.primary) { background: var(--panel2) !important; }
+.btn { box-shadow: none; }
 .btn.primary { background: var(--accion); border-color: transparent; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 6px 14px color-mix(in srgb, var(--accion) 24%, transparent); } .btn.primary:hover { background: var(--accion); border-color: transparent; }
 .btn.navy, .pill.on, .seg button.on { box-shadow: none !important; }
 .tabbar { border-radius: 26px; box-shadow: 0 0 0 1px var(--borde), 0 14px 34px rgba(0, 8, 14, .4); } .tabbar a { border-radius: 20px; font-weight: 560; color: var(--muted); } .tabbar a.on { color: var(--acc); font-weight: 680; } .tabbar a.on:not(.center) { background: var(--panel2); border-color: transparent; } .tabbar a.center { background: var(--accion); color: var(--on-accion); box-shadow: none; }
@@ -540,9 +535,6 @@ h1, h2, h3, h4 { font-weight: 700; letter-spacing: -.022em; } h1 { letter-spacin
 .logro.on > span { background: linear-gradient(160deg, rgba(255, 255, 255, .46), rgba(255, 255, 255, .2)); color: #fff; box-shadow: var(--brillo); }
 .rank.yo { box-shadow: none; }
 .casco { --casco: var(--text); --acc: #9fb1bc; --on-acc: #0a1a24; }
-:root[data-tema="claro"] .casco { --acc: #6d8997; --on-acc: #ffffff; }
-:root[data-tema="claro"] { --sel-sw: #2b4757; }
-:root[data-tema="claro"] .logro.on > span { background: linear-gradient(160deg, #5b7888, #2b4757); }
 .datos-sem { background: var(--carta); }
 .tablero .d.hoy { --barra2: #fff; --muted: #e6eef2; --text: #fff; --panel2: rgba(255, 255, 255, .17); --line2: rgba(255, 255, 255, .26); }
 /* Planilla para anotar: una serie por renglón */
@@ -562,11 +554,14 @@ h1, h2, h3, h4 { font-weight: 700; letter-spacing: -.022em; } h1 { letter-spacin
 @media (max-width: 860px) {
   .modal { background: var(--lista); }
   /* Entrada: los botes enteros entre el nombre y el formulario */
-  body:has(.acceso)::before { background-size: cover, cover, auto 112%; background-position: 0 0, 0 0, 92% 100%; }
   .acceso { justify-content: flex-start; padding-top: calc(40px + env(safe-area-inset-top)); padding-bottom: calc(20px + env(safe-area-inset-bottom)); } .acceso-t { margin-bottom: 24px; } .acceso-c:not(.centro) { margin-top: auto; }
 }
 .tabbar a.center { letter-spacing: -.03em; }
 .tabbar a.center.on { color: var(--on-prim); }
 /* Los botones que flotan sobre el contenido llevan fondo opaco debajo del vidrio */
 .sticky-foot .btn.primary { background: var(--prim), linear-gradient(var(--flota), var(--flota)); }
-:root { --flota: #22333e; } :root[data-tema="claro"] { --flota: #1d3a4a; }
+:root { --flota: #22333e; }
+/* La tarjeta de "Instalar la app" no queda vacía cuando ya está instalada o el navegador no lo ofrece */
+.card.list:empty, .card.list:has(> [data-instalar-wrap][hidden]:only-child) { display: none; }
+/* En el ingreso de la compu la foto va más grande y corrida: así no queda ningún bote detrás del nombre */
+@media (min-width: 861px) and (min-aspect-ratio: 4/3) { body:has(.acceso)::before { background-size: cover, cover, 135% auto; background-position: 0 0, 0 0, 100% 0; } }

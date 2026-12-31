@@ -1029,7 +1029,6 @@ const Athlete = (() => {
         <div class="card" style="padding-top:8px;padding-bottom:8px"><div class="filas">${enlace('#/tabla', ICON.podio || ICON.users, 'Tabla y rankings')}${enlace('#/perfil/barcos', ICON.boat, 'Botes del club')}${enlace('#/perfil/calculadora', ICON.calc, 'Calculadora')}</div></div>
         <div class="card flush list">
           ${Metas.notifHTML()}
-          ${App.temaHTML()}
           ${Metas.instalarHTML()}
           ${Gemini.tieneClave() ? `<div class="list-item click" data-clave-ia>${ICON.sparkle}<span class="grow">Clave temporal de Gemini<div class="xs muted">Guardada solo en este celular</div></span>${ICON.right}</div>` : ''}
         </div>
