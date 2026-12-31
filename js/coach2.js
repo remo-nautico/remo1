@@ -348,7 +348,7 @@
       </div>
       <div data-cfg class="card mt"><div class="eyebrow mb">Funciones para los deportistas</div>
         <p class="small muted" style="margin-top:0">Lo que está apagado no les aparece (o les aparece como “todavía no disponible”). Prendelo cuando quieras que lo usen.</p>
-        <div class="col gap-s">${Object.entries(Logic.FUNCIONES).map(([k, f]) => `<div class="row gap wrap func-fila"><div class="grow" style="min-width:0"><b>${f.nombre}</b><div class="xs muted">${f.txt}</div></div><button type="button" class="btn sm ${Logic.funcion(k) ? 'primary' : ''}" data-funcion="${k}" aria-pressed="${Logic.funcion(k)}">${Logic.funcion(k) ? 'Activada' : 'Apagada'}</button></div>`).join('')}</div></div>
+        <div class="col gap-s">${Object.entries(Logic.FUNCIONES).map(([k, f]) => `<div class="row gap wrap func-fila"><div class="grow" style="min-width:0"><b>${f.nombre}</b><div class="xs muted">${f.txt}</div></div><button type="button" class="btn sm" data-funcion="${k}" aria-pressed="${Logic.funcion(k)}">${Logic.funcion(k) ? 'Activada' : 'Apagada'}</button></div>`).join('')}</div></div>
       <div data-cfg class="card mt"><div class="eyebrow mb">Zonas de entrenamiento · paladas por minuto</div>
         <p class="small muted" style="margin-top:0">La zona de cada trabajo (Z1 a Z6) la elegís vos <b>al programar el entreno</b> o en la plantilla. Si un trabajo no tiene zona elegida (por ejemplo, una sesión libre), la app la detecta sola con estos rangos de paladas (spm), el título ("a 20", "UT1", "Z3") o la distancia. Cambiar los rangos no toca las zonas que elegiste a mano.</p>
         <form data-f="zonas"><div class="zonas-grid">${Logic.ZONAS.map((k) => { const c = Logic.CATEGORIAS[k], z = Logic.zonasConfig()[k]; return `<div class="zona-fila"><span class="cat-tag" style="--c:${c.color}">${c.nombre}</span><span class="small muted grow">${c.desc}</span>
@@ -829,7 +829,7 @@
     });
     main.innerHTML = `
       <div class="page-head"><div><div class="eyebrow">${esc(DB.club.nombre)}</div><h1>${R.ant ? 'Antiguos remeros' : 'Remeros del club'}</h1><div class="sub">${R.ant ? `${todos.length} que dejaron el remo · sus datos se conservan` : `${todos.length} remeros · ${eqs.length} equipos`}</div></div>
-        <div class="row gap wrap"><button class="btn" data-csv>${ICON.download} Excel</button><button class="btn" data-integrantes>${ICON.users} Equipos de cada uno</button><button class="btn primary upper" data-nuevo>${ICON.plus} Añadir</button></div></div>
+        <div class="row gap wrap"><button class="btn" data-csv>${ICON.download} Excel</button><button class="btn" data-integrantes>${ICON.users} <span>Equipos<span class="solo-pc"> de cada uno</span></span></button><button class="btn primary upper" data-nuevo>${ICON.plus} Añadir</button></div></div>
       ${nAnt ? `<div class="pills mb"><button class="pill ${R.ant ? '' : 'on solid'}" data-rant="0">Activos (${Logic.activos().length})</button><button class="pill ${R.ant ? 'on solid' : ''}" data-rant="1">Antiguos remeros (${nAnt})</button></div>` : ''}
       <div class="filtros-ses mb">
         <div class="buscador">${ICON.search}<input class="input" type="search" data-rq placeholder="Buscar remero o mail…" value="${esc(R.q)}"></div>
@@ -850,14 +850,14 @@
         parcial: (a, b) => (a.m.mejorParcial || 1e9) - (b.m.mejorParcial || 1e9),
       }[R.orden];
       l = [...l].sort(ord);
-      $('[data-rlista]', main).innerHTML = l.length ? `<div class="xs muted mb-s">${l.length === datos.length ? `${l.length} remeros` : `${l.length} de ${datos.length} remeros`}</div>
+      $('[data-rlista]', main).innerHTML = l.length ? `${l.length === datos.length ? '' : `<div class="xs muted mb-s">${l.length} de ${datos.length} remeros</div>`}
         <div class="table-wrap rem-tabla"><table class="t"><thead><tr><th>Remero</th><th>Equipos</th><th class="r">Sesiones 30 d</th><th class="r">Ergo · Agua</th><th class="r">Metros mes</th><th class="r">Mejor 2000 m</th><th class="r">Mejor /500</th><th class="r">Últ. sesión</th></tr></thead><tbody>
         ${l.map((x) => `<tr class="click" data-dep="${x.d.id}"><td><div class="row gap"><span class="avatar">${U.iniciales(x.d.nombre)}</span><div style="min-width:0"><b>${esc(x.d.nombre)}</b>${x.d.retirado ? `<div class="xs amber">${esc(txtRetiro(x.d))}</div>` : ''}${cuentaHTML(x.d.id)}</div></div></td>
           <td>${Logic.equiposDe(x.d).map((id) => { const q = Logic.equipo(id); return q ? `<span class="tag" style="color:color-mix(in srgb, ${q.color} 58%, var(--text));border-color:${q.color}">${esc(q.nombre)}</span>` : ''; }).join(' ') || '<span class="xs dim">Sin equipo</span>'}</td>
           <td class="r num ${x.n30 ? '' : 'dim'}">${x.n30 || '—'}</td><td class="r num small">${x.ergo} · ${x.agua}</td><td class="r num">${x.mes ? U.fmtKm(x.mes) : '—'}</td>
           <td class="r num">${x.m.mejor2000 ? U.fmtTiempo(x.m.mejor2000) : '—'}</td><td class="r num green">${x.m.mejorParcial ? U.fmtTiempo(x.m.mejorParcial) : '—'}</td><td class="r small muted">${x.ult ? U.cuando(x.ult.fecha) : '—'}</td></tr>`).join('')}
         </tbody></table></div>
-        <div class="rem-lista">${l.map((x) => `<div class="sess-row" data-dep="${x.d.id}"><span class="avatar">${U.iniciales(x.d.nombre)}</span><div class="grow" style="min-width:0"><b>${esc(x.d.nombre)}</b>${x.d.retirado ? `<div class="xs amber ellipsis">${esc(txtRetiro(x.d))}</div>` : ''}${cuentaHTML(x.d.id)}<div class="xs muted ellipsis">${esc(Logic.nombresEquipos(x.d) || 'Sin equipo')}${edad(x.d.nacimiento) ? ' · ' + edad(x.d.nacimiento) + ' años' : ''}</div><div class="xs muted">${x.n30} sesiones 30 d · ${x.ergo} ergo · ${x.agua} agua${x.ult ? ' · ' + esc(U.cuando(x.ult.fecha)) : ''}</div></div>
+        <div class="rem-lista">${l.map((x) => `<div class="sess-row" data-dep="${x.d.id}"><span class="avatar">${U.iniciales(x.d.nombre)}</span><div class="grow" style="min-width:0"><div class="ellipsis"><b>${esc(x.d.nombre)}</b> <span class="xs muted">${esc(Logic.nombresEquipos(x.d) || 'Sin equipo')}</span></div>${x.d.retirado ? `<div class="xs amber ellipsis">${esc(txtRetiro(x.d))}</div>` : ''}${cuentaHTML(x.d.id)}<div class="xs muted ellipsis">${x.ult ? esc(U.cuando(x.ult.fecha)) + ' · ' : ''}${x.n30 ? `${x.n30} ${x.n30 === 1 ? 'sesión' : 'sesiones'} en 30 días` : 'sin sesiones en 30 días'}</div></div>
           <div style="text-align:right"><div class="mono green">${x.m.mejorParcial ? U.fmtTiempo(x.m.mejorParcial) : '—'}</div><div class="xs muted">${x.m.mejor2000 ? '2k ' + U.fmtTiempo(x.m.mejor2000) : ''}</div></div></div>`).join('')}</div>` : `<div class="empty">${datos.length ? 'Ningún remero coincide con la búsqueda.' : R.ant ? 'No hay antiguos remeros.' : 'Todavía no hay remeros en el club.'}</div>`;
     };
     pintar();
@@ -1009,7 +1009,7 @@
           <div class="xs muted mt-s">Casco <b style="color:var(--text)">${esc(b ? b.nombre : 'sin asignar')}</b>${b && b.estado === 'fuera' ? ' · <span class="red">fuera de servicio</span>' : ''}</div>
           ${Charts.casco(t.clase, t.asientos.map((x) => (x ? Logic.nombreDep(x) : null)))}
           <div class="list">${Array.from({ length: plazas }, (_, i) => `<div class="row gap" style="padding:6px 0"><span class="mono small ${timonel && i === plazas - 1 ? 'green' : 'dim'}" style="width:18px">${timonel && i === plazas - 1 ? 'T' : i + 1}</span><span class="${t.asientos[i] ? '' : 'dim'}">${t.asientos[i] ? esc(Logic.nombreDep(t.asientos[i])) : 'vacío'}</span></div>`).join('')}</div>
-          <div class="row between mt"><span class="xs muted">${(t.tiempos || []).length} tiempos${ult ? ' · último ' + U.fechaCorta(ult.fecha) : ''}</span>${mejor ? `<span><b class="mono" style="font-size:18px">${U.fmtTiempo(mejor.tiempo)}</b> <span class="xs muted">mejor ${mejor.distancia} m</span></span>` : ''}</div>
+          <div class="row between mt"><span class="xs muted">${(t.tiempos || []).length} ${(t.tiempos || []).length === 1 ? 'tiempo' : 'tiempos'}${ult ? ' · último ' + U.fechaCorta(ult.fecha) : ''}</span>${mejor ? `<span><b class="mono" style="font-size:18px">${U.fmtTiempo(mejor.tiempo)}</b> <span class="xs muted">mejor ${mejor.distancia} m</span></span>` : ''}</div>
           <div class="row gap-s mt"><button class="btn primary upper grow" data-alin="${t.id}">Editar alineación</button><button class="btn" data-tiempo="${t.id}" title="Anotar un tiempo">${ICON.clock}</button><button class="icon-btn" data-mas="${t.id}">${ICON.dots}</button></div>
         </div>`;
       }).join('')}</div>` : '<div class="empty">No hay tripulaciones acá todavía.</div>'}`;
@@ -1106,6 +1106,8 @@
     const main = vista(host);
     st.grMed = st.grMed || { medio: 'ergo' };
     const medio = st.grMed.medio;
+    // De entrada, una sola zona (la que más trabajos tiene): mezclar suaves y fuertes hace un serrucho
+    const zonaDe = (l) => { const n = {}; Registro.delMedio(l, st.grMed).forEach((r) => { const c = Registro.catDe(r); if (c !== 'sin') n[c] = (n[c] || 0) + 1; }); return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || ''; };
     const metricas = Object.entries(Logic.METRICAS).filter(([k]) => medio === 'ergo' || !k.startsWith('vatios'));
     if (!metricas.some(([k]) => k === st.grMetrica)) st.grMetrica = 'parcial';
     const met = Logic.METRICAS[st.grMetrica];
@@ -1120,21 +1122,28 @@
     const clasesUsadas = [...new Set(DB.where('resultados', (r) => ids.has(r.deportistaId) && Registro.medioDe(r) === medio).map((r) => r.titulo).filter(Boolean))].sort();
     if (st.grClase && !clasesUsadas.includes(st.grClase)) { st.grClase = ''; st.grEntreno = ''; }
     const rsPer = DB.where('resultados', (r) => ids.has(r.deportistaId) && r.fecha >= desde);
+    if (st.grMed.cat == null) st.grMed.cat = zonaDe(rsPer);
     let rs = Registro.delCat(Registro.delMedio(rsPer, st.grMed), st.grMed);
     if (!st.grMed.inc) rs = rs.filter((r) => !r.incompleto); // los no terminados no van al gráfico
     if (st.grClase) rs = rs.filter((r) => r.titulo === st.grClase);
     const entrenoSel = st.grEntreno ? DB.get('entrenos', st.grEntreno) : null;
     const entrenosClase = st.grClase ? entsEq.filter((e) => e.titulo === st.grClase).sort((a, b) => b.fecha.localeCompare(a.fecha)) : [];
 
-    let grafico;
+    let grafico, muchos = false;
     if (entrenoSel) {
       const filas = deps.map((d) => ({ d, r: Logic.resultadoDe(entrenoSel.id, d.id) })).filter((x) => x.r && met.de(x.r) != null).sort((a, b) => (met.menorEsMejor ? met.de(a.r) - met.de(b.r) : met.de(b.r) - met.de(a.r)));
       grafico = filas.length ? Logic.porSexo(filas).map((g) => `<div class="eyebrow mt-s">${g.t}</div><div class="list">${g.l.map((x, i) => { const v = met.de(x.r); const best = met.de(g.l[0].r); const ratio = met.menorEsMejor ? best / v : v / best; return `<div class="row gap" style="padding:8px 0"><span class="mono dim" style="width:20px">${i + 1}</span><span style="width:160px" class="ellipsis">${esc(x.d.nombre)}</span><div class="progress"><i style="width:${Math.max(5, Math.pow(ratio, 6) * 100)}%;background:${Charts.PALETA[i % Charts.PALETA.length]}"></i></div><b class="mono" style="width:80px;text-align:right">${met.fmt(v)}</b></div>`; }).join('')}</div>`).join('') : '<div class="empty small">Nadie anotó este entreno.</div>';
     } else {
-      const series = deps.map((d, i) => ({ nombre: d.nombre, color: Charts.PALETA[i % Charts.PALETA.length], puntos: rs.filter((r) => r.deportistaId === d.id && met.de(r) != null).map((r) => ({ fecha: r.fecha, y: met.de(r), txt: `${r.titulo} · ${met.fmt(met.de(r))}`, id: r.id })) })).filter((s) => s.puntos.length);
-      grafico = Charts.linea(series, { invertir: met.menorEsMejor, fmt: met.fmt, alto: 320 });
+      // Hasta 6, cada uno con su color. Con más, todos en gris y se pintan los que se tocan
+      const conDatos = deps.filter((d) => rs.some((r) => r.deportistaId === d.id && met.de(r) != null));
+      muchos = conDatos.length > Charts.PALETA.length;
+      const sel = st.grSel = st.grSel || [];
+      const color = (d, i) => (muchos ? Charts.PALETA[sel.indexOf(d.id)] || '' : Charts.PALETA[i]);
+      const series = conDatos.map((d, i) => ({ d, nombre: d.nombre, tenue: !color(d, i), color: color(d, i) || 'rgba(214, 226, 233, .55)', puntos: rs.filter((r) => r.deportistaId === d.id && met.de(r) != null).map((r) => ({ fecha: r.fecha, y: met.de(r), txt: `${r.titulo} · ${met.fmt(met.de(r))}`, id: r.id })) })).sort((a, b) => b.tenue - a.tenue);
+      grafico = Charts.linea(series, { invertir: met.menorEsMejor, fmt: met.fmt, alto: 320, leyenda: !muchos });
+      if (muchos) grafico += `<div class="ch-elegir">${conDatos.map((d) => { const c = color(d); return `<button type="button" class="pill ${c ? 'on' : ''}" aria-pressed="${!!c}" data-gsel="${d.id}">${c ? `<i style="background:${c}"></i>` : ''}${esc(d.nombre)}</button>`; }).join('')}</div>`;
     }
-    main.innerHTML = cabeceraEquipo(eq, met.nombre, `${st.grClase || (medio === 'agua' ? 'Todo el agua' : medio === 'ergo' ? 'Todo el ergómetro' : 'Otros entrenamientos')} · ${deps.length} deportistas · ${new Set(rs.map((r) => r.entrenoId || r.id)).size} entrenos`, `<button class="btn" data-csv>${ICON.download} Exportar a Excel</button>`) + `
+    main.innerHTML = cabeceraEquipo(eq, met.nombre, `${st.grClase || (medio === 'agua' ? 'Agua' : medio === 'ergo' ? 'Ergómetro' : 'Otros entrenamientos')}${st.grMed.cat && Logic.CATEGORIAS[st.grMed.cat] ? `, ${Logic.CATEGORIAS[st.grMed.cat].nombre}` : ''} · ${deps.length} deportistas · ${new Set(rs.map((r) => r.entrenoId || r.id)).size} entrenos`, `<button class="btn" data-csv>${ICON.download} Exportar a Excel</button>`) + `
       <div class="mb">${Registro.toggleMedio(rsPer, st.grMed)}</div>
       <div class="mb">${Registro.chipsCategoria(rsPer, st.grMed)}</div>
       <div class="filters">
@@ -1145,18 +1154,26 @@
         <select class="input" data-f="grTrip"><option value="">Tripulación · todas</option>${trips.map((t) => `<option value="${t.id}" ${st.grTrip === t.id ? 'selected' : ''}>${esc(t.nombre)} ${esc(t.clase)}</option>`).join('')}</select>
         ${st.grClase ? `<select class="input" data-f="grEntreno"><option value="">Entreno · ver evolución</option>${entrenosClase.map((e) => `<option value="${e.id}" ${st.grEntreno === e.id ? 'selected' : ''}>${U.fechaMedia(e.fecha)}</option>`).join('')}</select>` : ''}
       </div>
-      <div class="card"><div class="card-head"><div><b>${entrenoSel ? `Ranking · ${U.fechaMedia(entrenoSel.fecha)}` : 'Evolución por deportista'}</b><div class="xs muted">${met.menorEsMejor ? 'menor es mejor · ' : ''}${entrenoSel ? 'media de la sesión' : 'tocá un punto para ver el trabajo'}</div></div></div>${grafico}</div>`;
+      <div class="card"><div class="card-head"><div><b>${entrenoSel ? `Ranking · ${U.fechaMedia(entrenoSel.fecha)}` : 'Evolución por deportista'}</b><div class="xs muted">${met.menorEsMejor ? 'menor es mejor · ' : ''}${entrenoSel ? 'media de la sesión' : muchos ? 'tocá los nombres de abajo para destacar hasta 6, o un punto para ver el trabajo' : 'tocá un punto para ver el trabajo'}</div></div></div>${grafico}</div>`;
     Charts.interactivo(main);
     const re = () => V.equipo_graficas(host, eq);
     Charts.alTocar(main, (rid) => Registro.detalleModal(DB.get('resultados', rid), { conNombre: true, onGuardado: re }));
     U.on(main, 'click', '[data-met]', (e, b) => { st.grMetrica = b.dataset.met; re(); });
-    U.on(main, 'click', '[data-medio]', (e, b) => { st.grMed.medio = b.dataset.medio; st.grClase = ''; st.grEntreno = ''; re(); });
+    U.on(main, 'click', '[data-gsel]', (e, b) => {
+      const l = st.grSel, i = l.indexOf(b.dataset.gsel), libre = l.indexOf(null);
+      if (i >= 0) l[i] = null; // deja el lugar vacío: los demás no cambian de color
+      else if (libre >= 0) l[libre] = b.dataset.gsel;
+      else if (l.length < Charts.PALETA.length) l.push(b.dataset.gsel);
+      else { U.toast('Podés destacar hasta 6. Tocá uno para sacarlo.'); return; }
+      const y = scrollY; re(); scrollTo(0, y);
+    });
+    U.on(main, 'click', '[data-medio]', (e, b) => { st.grMed.medio = b.dataset.medio; st.grMed.cat = null; st.grClase = ''; st.grEntreno = ''; re(); });
     U.on(main, 'click', '[data-cat]', (e, b) => { st.grMed.cat = b.dataset.cat; re(); });
     U.on(main, 'click', '[data-clase]', (e, b) => { st.grMed.clase = b.dataset.clase; re(); });
     U.on(main, 'click', '[data-viento]', (e, b) => { st.grMed.viento = b.dataset.viento; re(); });
     U.on(main, 'click', '[data-inc]', () => { st.grMed.inc = !st.grMed.inc; re(); });
     U.on(main, 'click', '[data-per]', (e, b) => { st.grPeriodo = b.dataset.per; re(); });
-    $$('[data-f]', main).forEach((s) => { s.onchange = () => { st[s.dataset.f] = s.value; if (s.dataset.f === 'grClase') st.grEntreno = ''; re(); }; });
+    $$('[data-f]', main).forEach((s) => { s.onchange = () => { st[s.dataset.f] = s.value; if (s.dataset.f === 'grClase') { st.grEntreno = ''; st.grMed.cat = s.value ? '' : null; } re(); }; });
     U.on(main, 'click', '[data-csv]', () => {
       U.descargarCSV(`graficas-${eq.nombre}-${st.grMetrica}`, [['Deportista', 'Fecha', 'Sesión', met.nombre], ...rs.filter((r) => met.de(r) != null).sort((a, b) => a.fecha.localeCompare(b.fecha)).map((r) => [Logic.nombreDep(r.deportistaId), r.fecha, r.titulo, st.grMetrica === 'parcial' ? U.fmtTiempo(r.parcial) : met.de(r)])]);
     });

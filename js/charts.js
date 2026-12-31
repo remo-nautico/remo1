@@ -61,8 +61,8 @@ const Charts = (() => {
         paths += `<defs><linearGradient id="${gid}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:${s.color};stop-opacity:.28"/><stop offset="1" style="stop-color:${s.color};stop-opacity:0"/></linearGradient></defs>`;
         paths += `<path d="${d} L${fx(ord[ord.length - 1].fecha)},${base} L${fx(ord[0].fecha)},${base} Z" fill="url(#${gid})"/>`;
       }
-      paths += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${series.length > 1 ? 2 : 2.6}" class="ch-line" data-serie="${si}" stroke-linejoin="round"/>`;
-      if (series.length === 1 || ord.length < 25 || opts.puntos) {
+      paths += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.tenue ? 1.4 : series.length > 1 ? 2 : 2.6}" class="ch-line" data-serie="${si}" stroke-linejoin="round"/>`;
+      if (!s.tenue && (series.length === 1 || ord.length < 25 || opts.puntos)) {
         ord.forEach((p) => {
           paths += `<circle cx="${fx(p.fecha)}" cy="${fy(p.y)}" r="${series.length > 1 ? 4 : 5}" fill="${s.color}" class="ch-pt" data-serie="${si}"><title>${U.esc(s.nombre)} · ${U.fechaCorta(p.fecha)} · ${U.esc(p.txt || fmt(p.y))}</title></circle>`;
         });

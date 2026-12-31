@@ -724,5 +724,5 @@ const Registro = (() => {
       const r = e.target.closest('[data-res]'); if (r) onAbrir(r.dataset.res); });
   }
 
-  return { tituloFinal, planAnotar, estadoSeries, montarSeries, tituloSeries, kmTxt, marcarNoFui, montarBote, botePropuesto, boteDetalle, editorModal, tablaSeries, detalleModal, toggleMedio, delMedio, medioDe, montarSesiones, chipsCategoria, delCat, seriesCategoria, selectCategoria, zonaPicker, setZona, tagCategoria, botonZona, zonaModal, ausenciaModal, quitarAusencia };
+  return { tituloFinal, planAnotar, estadoSeries, montarSeries, tituloSeries, kmTxt, marcarNoFui, montarBote, botePropuesto, boteDetalle, editorModal, tablaSeries, detalleModal, toggleMedio, delMedio, medioDe, montarSesiones, chipsCategoria, delCat, catDe, seriesCategoria, selectCategoria, zonaPicker, setZona, tagCategoria, botonZona, zonaModal, ausenciaModal, quitarAusencia };
 })();

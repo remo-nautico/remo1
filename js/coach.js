@@ -299,14 +299,13 @@ const Coach = (() => {
   function bloqueFila(b = { reps: 1, tipo: 'dist', valor: 2000, descanso: 0 }) {
     const val = b.tipo === 'tiempo' ? (b.valor % 60 ? U.fmtTiempo(b.valor, 0) : b.valor / 60) : b.valor;
     const desc = b.descanso ? (b.descanso % 60 ? U.fmtTiempo(b.descanso, 0) : b.descanso / 60) : '';
-    return `<div class="row gap-s bloque mb-s wrap">
-      <input class="input" name="reps" style="width:64px" inputmode="numeric" value="${b.reps}" title="Repeticiones">
+    return `<div class="bloque">
+      <input class="input" name="reps" inputmode="numeric" value="${b.reps}" title="Repeticiones">
       <span class="muted">×</span>
-      <input class="input" name="valor" style="width:90px" inputmode="decimal" value="${val}" title="Distancia o duración">
-      <select class="input" name="btipo" style="width:96px"><option value="dist" ${b.tipo === 'dist' ? 'selected' : ''}>metros</option><option value="tiempo" ${b.tipo === 'tiempo' ? 'selected' : ''}>minutos</option></select>
-      <span class="muted small">pausa</span>
-      <input class="input" name="descanso" style="width:70px" inputmode="decimal" value="${desc}" placeholder="min" title="Descanso (minutos)" aria-label="Pausa en minutos">
-      <button type="button" class="icon-btn sm" data-del-bloque>${ICON.x}</button>
+      <input class="input" name="valor" inputmode="decimal" value="${val}" title="Distancia o duración">
+      <select class="input" name="btipo"><option value="dist" ${b.tipo === 'dist' ? 'selected' : ''}>metros</option><option value="tiempo" ${b.tipo === 'tiempo' ? 'selected' : ''}>minutos</option></select>
+      <button type="button" class="icon-btn sm" data-del-bloque aria-label="Quitar bloque">${ICON.x}</button>
+      <label class="bloque-pausa small muted">Pausa entre series <input class="input" name="descanso" inputmode="decimal" value="${desc}" placeholder="0" title="Descanso (minutos)" aria-label="Pausa en minutos"> min</label>
     </div>`;
   }
   // "2" → 2 min · "1:30" o "1.30" → 1 min 30 s (el teclado numérico no tiene ":") · "1,5" → minuto y medio

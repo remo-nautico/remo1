@@ -225,7 +225,7 @@
       const l = faltanAnotar();
       cuerpo = `<p class="small muted" style="margin-top:0">Entrenos de los últimos 3 días en los que había que anotar datos. Con <b>Recordar</b> les aparece un aviso al abrir la app.</p>
         ${l.map(({ e, todos, faltan, ausentes }) => `<div class="card tight mb-s" data-falta="${esc(e.id)}">
-          <div class="row gap wrap"><b>${esc(U.fechaCorta(e.fecha))}</b><span class="mono muted small">${esc(e.hora || '')}</span><span class="grow ellipsis">${esc(e.titulo || '')}</span><span class="tag ${faltan.length ? 'amber' : 'green'}">${todos.length - faltan.length - ausentes.length}/${todos.length} anotaron</span></div>
+          <div class="row gap wrap"><b>${esc(U.fechaCorta(e.fecha))}</b><span class="mono muted small">${esc(e.hora || '')}</span><span class="grow ellipsis">${esc(e.titulo || '')}</span><span class="tag ${!faltan.length ? 'green' : faltan.length + ausentes.length === todos.length ? 'red' : ''}">${faltan.length ? '' : ICON.check + ' '}${todos.length - faltan.length - ausentes.length} de ${todos.length} anotaron</span></div>
           ${ausentes.length ? `<div class="small mt-s"><span class="muted">No fueron:</span> ${ausentes.map((d) => `${esc(nombreCorto(d.id))}${Logic.ausenciaDe(e.id, d.id).motivo ? ` <span class="xs muted">(${esc(Logic.MOTIVOS_AUS[Logic.ausenciaDe(e.id, d.id).motivo] || '')})</span>` : ''}`).join(', ')}</div>` : ''}
           ${faltan.length ? `<div class="small mt-s">Faltan: ${faltan.map((d) => esc(nombreCorto(d.id))).join(', ')}</div>
           <div class="row gap mt-s"><button type="button" class="btn sm primary" data-recordar="${esc(e.id)}">Recordar</button><button type="button" class="btn sm" data-copiar-faltan="${esc(e.id)}">Copiar lista</button></div>` : ''}
