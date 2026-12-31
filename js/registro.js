@@ -55,8 +55,8 @@ const Registro = (() => {
         const dist = `<div class="sf-c"><span>${st.unidad === 'km' ? 'Kilómetros' : 'Metros'}</span>${inp('dist', x, st.unidad === 'km' ? 'Ej: 5,3' : 'Ej: 500', 'Distancia' + de, 'decimal')}</div>`;
         const tiempo = `<div class="sf-c sf-t"><span>Tiempo</span><div class="sf-tiempo">${inp('min', x, 'min', 'Minutos' + de)}<b>:</b>${inp('seg', x, 'seg', 'Segundos' + de, 'decimal')}</div></div>`;
         return (st.por === 'tiempo' ? tiempo + dist : dist + tiempo)
-          + (conSpm ? `<div class="sf-c"><span>Paladas (spm)</span>${inp('spm', x, '—', 'Paladas por minuto' + de)}</div>` : '')
-          + (o.ppm ? `<div class="sf-c"><span>Pulso (ppm)</span>${inp('ppm', x, '—', 'Pulso' + de)}</div>` : '');
+          + (conSpm ? `<div class="sf-c"><span>Paladas</span>${inp('spm', x, '—', 'Paladas por minuto' + de)}</div>` : '')
+          + (o.ppm ? `<div class="sf-c"><span>Pulso</span>${inp('ppm', x, '—', 'Pulso' + de)}</div>` : '');
       };
       el.innerHTML = `${o.uno ? '' : `<div class="sf-top">
           ${o.tipo === 'gimnasio' ? '' : `<div class="row gap-s"><span class="small muted">Fue</span><div class="seg">${[[1, 'de corrido'], [0, 'por series']].map(([k, t]) => `<button type="button" class="${!!k === !!st.corrido ? 'on' : ''}" data-corrido="${k}">${t}</button>`).join('')}</div></div>`}

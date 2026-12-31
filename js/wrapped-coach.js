@@ -281,14 +281,14 @@ const WrappedCoach = (() => {
     cv.width = W; cv.height = H;
     const g = cv.getContext('2d');
     await Wrapped.fondoImagen(g, W, H);
-    const F = 'Archivo, system-ui, sans-serif', M = F;
+    const F = 'Inter, system-ui, sans-serif', M = F;
     const txt = (t, x, y, font, color, align = 'left') => { g.font = font; g.fillStyle = color; g.textAlign = align; g.fillText(t, x, y); };
     const ajustar = (t, max, font) => { g.font = font; let s = t; while (g.measureText(s).width > max && s.length > 3) s = s.slice(0, -2); return s === t ? s : s + '…'; };
     txt('REMO', 90, 150, `700 44px ${M}`, '#ffffff');
-    txt(ajustar(d.club || '', 600, `500 30px ${M}`), W - 90, 150, `500 30px ${M}`, '#b9d3dd', 'right');
-    txt('Mi temporada como entrenador', 90, 330, `500 56px ${F}`, '#eef9fd');
-    txt(d.anio, 90, 560, `700 250px ${F}`, '#ff7a45');
-    if (d.nombre) txt(ajustar(d.nombre, W - 180, `600 72px ${F}`), 90, 680, `600 72px ${F}`, '#eef9fd');
+    txt(ajustar(d.club || '', 600, `500 30px ${M}`), W - 90, 150, `500 30px ${M}`, '#c5d0d7', 'right');
+    txt('Mi temporada como entrenador', 90, 330, `500 56px ${F}`, '#ffffff');
+    txt(d.anio, 90, 560, `700 250px ${F}`, '#ffffff');
+    if (d.nombre) txt(ajustar(d.nombre, W - 180, `600 72px ${F}`), 90, 680, `600 72px ${F}`, '#ffffff');
     const yo = miClub(), c = yo >= 0 ? TORNEO.tabla[yo] : null;
     const stats = [['Entrenos', nf(d.entrenos)], ['Kilómetros', km(d.metros)], ['Deportistas', nf(d.deportistas)], ['Trabajos', nf(d.trabajos)]];
     if (d.mejor2000) stats.push(['Mejor 2000 m', U.fmtTiempo(d.mejor2000.t)]);
@@ -297,17 +297,17 @@ const WrappedCoach = (() => {
       const col = i % 2, fil = Math.floor(i / 2), x = 90 + col * 470, y = 860 + fil * 250;
       g.fillStyle = 'rgba(8,48,66,0.72)'; g.strokeStyle = 'rgba(190,230,242,0.28)'; g.lineWidth = 2;
       g.beginPath(); (g.roundRect ? g.roundRect(x, y, 430, 210, 28) : g.rect(x, y, 430, 210)); g.fill(); g.stroke();
-      txt(k, x + 36, y + 66, `500 28px ${M}`, '#b9d3dd');
+      txt(k, x + 36, y + 66, `500 28px ${M}`, '#c5d0d7');
       g.font = `700 76px ${M}`; let s = 76; while (g.measureText(v).width > 360 && s > 40) { s -= 4; g.font = `700 ${s}px ${M}`; }
-      txt(v, x + 36, y + 160, `700 ${s}px ${M}`, '#eef9fd');
+      txt(v, x + 36, y + 160, `700 ${s}px ${M}`, '#ffffff');
     });
     if (c && c.total) {
       const y = 860 + Math.ceil(stats.length / 2) * 250 + 60;
-      txt('Medallas en el torneo', 90, y, `500 28px ${M}`, '#b9d3dd');
+      txt('Medallas en el torneo', 90, y, `500 28px ${M}`, '#c5d0d7');
       [['#f5c542', c.o], ['#c9d1da', c.p], ['#d08a45', c.b]].forEach(([color, n], k) => {
         const x = 150 + k * 200;
         g.fillStyle = color; g.beginPath(); g.arc(x, y + 100, 56, 0, Math.PI * 2); g.fill();
-        txt(String(n), x, y + 124, `700 64px ${M}`, '#062430', 'center');
+        txt(String(n), x, y + 124, `700 64px ${M}`, '#06121a', 'center');
       });
     }
     return new Promise((res) => cv.toBlob(res, 'image/png'));

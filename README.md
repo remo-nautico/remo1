@@ -104,7 +104,7 @@ index.html            entrada
 css/app.css           estilos de base y colores de los dos temas
 css/mar.css           diseño de la app (vidrio, tarjetas, mar de fondo); se carga después de app.css
 img/                  fondos claro y oscuro, para celular y compu
-fuentes/              tipografía Archivo (guardada acá, no se pide a Google)
+fuentes/              tipografía Inter (guardada acá, no se pide a Google)
 js/config.js          Supabase + modelos de Gemini
 js/vendor/            librería de Supabase (copia fija)
 js/util.js            fechas, tiempos de remo, modales, íconos

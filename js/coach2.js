@@ -545,7 +545,7 @@
      Equipo · Deportistas
      ============================================================ */
   function cabeceraEquipo(eq, titulo, sub, acciones = '') {
-    return `<div class="page-head"><div><div class="eyebrow" style="color:${eq.color}">${esc(eq.nombre)}</div><h1>${titulo}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div><div class="row gap wrap">${acciones}</div></div>`;
+    return `<div class="page-head"><div><div class="eyebrow" style="color:color-mix(in srgb, ${eq.color} 58%, var(--text))">${esc(eq.nombre)}</div><h1>${titulo}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div><div class="row gap wrap">${acciones}</div></div>`;
   }
   // Cantidad de trabajos anotados en los últimos días
   const sesionesDias = (depId, dias = 30) => { const desde = U.addDias(U.hoy(), -dias); return Logic.resultadosDep(depId).filter((r) => r.fecha >= desde).length; };
@@ -591,7 +591,7 @@
           const ds = todos.filter((d) => (filtro === 'todos' || (filtro ? Logic.enEquipo(d, filtro) : !Logic.equiposDe(d).length)) && (!q || d.nombre.toLowerCase().includes(q)));
           $('[data-lista]', el).innerHTML = ds.map((d) => `<div style="padding:8px 0;border-bottom:1px solid var(--line)">
               <b class="small ellipsis" style="display:block">${esc(d.nombre)}</b>
-              <div class="row gap-s wrap mt-s">${eqs.map((q) => { const on = Logic.enEquipo(d, q.id); return `<button type="button" class="pill eq-chip ${on ? 'on' : ''}" style="${on ? `border-color:${q.color};color:${q.color}` : ''}" data-dep="${d.id}" data-eq="${q.id}"><span class="dot round" style="background:${on ? q.color : 'var(--dim)'}"></span> ${esc(q.nombre)}</button>`; }).join('')}</div></div>`).join('') || '<div class="small muted">No hay deportistas acá.</div>';
+              <div class="row gap-s wrap mt-s">${eqs.map((q) => { const on = Logic.enEquipo(d, q.id); return `<button type="button" class="pill eq-chip ${on ? 'on' : ''}" style="${on ? `border-color:${q.color};color:color-mix(in srgb, ${q.color} 58%, var(--text))` : ''}" data-dep="${d.id}" data-eq="${q.id}"><span class="dot round" style="background:${on ? q.color : 'var(--dim)'}"></span> ${esc(q.nombre)}</button>`; }).join('')}</div></div>`).join('') || '<div class="small muted">No hay deportistas acá.</div>';
         };
         pintar();
         $('[data-busca]', el).addEventListener('input', (e) => { busca = e.target.value; pintar(); });
@@ -853,7 +853,7 @@
       $('[data-rlista]', main).innerHTML = l.length ? `<div class="xs muted mb-s">${l.length === datos.length ? `${l.length} remeros` : `${l.length} de ${datos.length} remeros`}</div>
         <div class="table-wrap rem-tabla"><table class="t"><thead><tr><th>Remero</th><th>Equipos</th><th class="r">Sesiones 30 d</th><th class="r">Ergo · Agua</th><th class="r">Metros mes</th><th class="r">Mejor 2000 m</th><th class="r">Mejor /500</th><th class="r">Últ. sesión</th></tr></thead><tbody>
         ${l.map((x) => `<tr class="click" data-dep="${x.d.id}"><td><div class="row gap"><span class="avatar">${U.iniciales(x.d.nombre)}</span><div style="min-width:0"><b>${esc(x.d.nombre)}</b>${x.d.retirado ? `<div class="xs amber">${esc(txtRetiro(x.d))}</div>` : ''}${cuentaHTML(x.d.id)}</div></div></td>
-          <td>${Logic.equiposDe(x.d).map((id) => { const q = Logic.equipo(id); return q ? `<span class="tag" style="color:${q.color};border-color:${q.color}">${esc(q.nombre)}</span>` : ''; }).join(' ') || '<span class="xs dim">Sin equipo</span>'}</td>
+          <td>${Logic.equiposDe(x.d).map((id) => { const q = Logic.equipo(id); return q ? `<span class="tag" style="color:color-mix(in srgb, ${q.color} 58%, var(--text));border-color:${q.color}">${esc(q.nombre)}</span>` : ''; }).join(' ') || '<span class="xs dim">Sin equipo</span>'}</td>
           <td class="r num ${x.n30 ? '' : 'dim'}">${x.n30 || '—'}</td><td class="r num small">${x.ergo} · ${x.agua}</td><td class="r num">${x.mes ? U.fmtKm(x.mes) : '—'}</td>
           <td class="r num">${x.m.mejor2000 ? U.fmtTiempo(x.m.mejor2000) : '—'}</td><td class="r num green">${x.m.mejorParcial ? U.fmtTiempo(x.m.mejorParcial) : '—'}</td><td class="r small muted">${x.ult ? U.cuando(x.ult.fecha) : '—'}</td></tr>`).join('')}
         </tbody></table></div>
@@ -951,7 +951,7 @@
     main.innerHTML = `
       <div class="page-head"><div class="row gap-l">
         <span class="avatar lg">${U.iniciales(d.nombre)}</span>
-        <div><a href="${eq.id && !d.retirado ? `#/equipo/${eq.id}/deportistas` : '#/remeros'}" class="eyebrow" style="color:${d.retirado ? 'var(--amber)' : eq.color}" ${d.retirado ? 'data-ir-antiguos' : ''}>‹ ${esc(d.retirado ? 'Antiguos remeros' : eq.id ? eq.nombre : 'Remeros del club')}</a><h1>${esc(d.nombre)}</h1>${cuentaHTML(d.id, 'small muted mb-s')}<div class="sub">${[Logic.equiposDe(d).length > 1 ? esc(Logic.nombresEquipos(d)) : '', edad(d.nacimiento) ? edad(d.nacimiento) + ' años' : '', d.peso ? d.peso + ' kg' : '', d.altura ? d.altura + ' cm' : ''].filter(Boolean).join(' · ') || '—'}</div></div></div>
+        <div><a href="${eq.id && !d.retirado ? `#/equipo/${eq.id}/deportistas` : '#/remeros'}" class="eyebrow" style="color:${d.retirado ? 'var(--amber)' : `color-mix(in srgb, ${eq.color} 58%, var(--text))`}" ${d.retirado ? 'data-ir-antiguos' : ''}>‹ ${esc(d.retirado ? 'Antiguos remeros' : eq.id ? eq.nombre : 'Remeros del club')}</a><h1>${esc(d.nombre)}</h1>${cuentaHTML(d.id, 'small muted mb-s')}<div class="sub">${[Logic.equiposDe(d).length > 1 ? esc(Logic.nombresEquipos(d)) : '', edad(d.nacimiento) ? edad(d.nacimiento) + ' años' : '', d.peso ? d.peso + ' kg' : '', d.altura ? d.altura + ' cm' : ''].filter(Boolean).join(' · ') || '—'}</div></div></div>
         <div class="row gap wrap">${Wrapped.anioPorDefecto(id) ? `<button class="btn" data-wrapped="${Wrapped.anioPorDefecto(id)}" data-dep="${id}">${ICON.sparkle} Temporada ${Wrapped.anioPorDefecto(id)}</button>` : ''}<button class="btn" data-edit>${ICON.edit} Editar</button><button class="btn ghost" data-vincular title="Pasar sus datos a otra cuenta">${ICON.users} Vincular cuenta</button>${d.retirado ? '' : `<button class="btn ghost" data-retiro>${ICON.logout} Dejó el remo</button><button class="btn primary upper" data-anotar>${ICON.plus} Anotar sesión</button>`}</div></div>
       ${d.retirado ? `<div class="card tight mb row gap wrap" style="border-color:color-mix(in srgb,var(--amber) 45%,transparent);background:color-mix(in srgb,var(--amber) 7%,transparent)"><span class="amber">${ICON.logout}</span><div class="grow"><b>Antiguo remero</b><div class="small muted">${esc(txtRetiro(d))}${d.retiroNota ? ' · ' + esc(d.retiroNota) : ''}</div></div><button class="btn sm" data-retiro>Volver a activo</button></div>` : ''}
       <div class="grid3" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">

@@ -82,7 +82,6 @@ const Athlete = (() => {
         <div class="row between"><span>${etiqueta}${e.hora ? `, ${esc(e.hora)}` : ''}</span><span class="row gap-s">${e.esTest ? '<span class="tag amber">Test</span>' : ''}${zonaTag(e)}</span></div>
         <div class="titulo-xl mt-s">${esc(e.titulo || tipoTxt(e))}</div>
         <div class="muted mt-s">${esc(tipoTxt(e))}${pausa ? `, ${esc(U.fmtDuracion(pausa).replace("'", ' min'))} de pausa` : desc && desc !== e.titulo ? `, ${esc(desc)}` : ''}</div>
-        ${e.bloques && e.bloques.length ? `<div class="mt">${Charts.trabajo(e)}</div>` : ''}
         ${cifrasHTML(e, me.id)}
         ${boteHTML(e, me)}
         ${e.notas ? `<div class="small muted mt" style="white-space:pre-wrap">${esc(e.notas)}</div>` : ''}
@@ -154,7 +153,7 @@ const Athlete = (() => {
         <div class="card"><div class="row between"><span class="muted">${esc(fecha[0].toUpperCase() + fecha.slice(1))}${e.hora ? `, ${esc(e.hora)}${e.horaFin ? ` a ${esc(e.horaFin)}` : ''}` : ''}</span><span class="row gap-s">${e.esTest ? '<span class="tag amber">Test</span>' : ''}${zonaTag(e)}</span></div>
           <div class="titulo-xl mt-s">${esc(e.titulo || tipoTxt(e))}</div>
           <div class="muted mt-s">${esc(tipoTxt(e))}, ${esc(Logic.eqDeEntreno(e).nombre)}</div>
-          ${bl.length ? `<div class="mt">${Charts.trabajo(e, { alto: 84 })}</div>` : ''}${cifrasHTML(e, me.id)}
+          ${cifrasHTML(e, me.id)}
           ${bl.length ? `<div class="corte"></div><div class="filas">${bl.map((b) => `<div class="fila" style="padding:9px 0"><b class="grow">${esc(U.descBloques([{ ...b, descanso: 0 }]))}</b>${b.reps > 1 && b.descanso ? `<span class="muted">pausa ${esc(U.fmtDuracion(b.descanso))}</span>` : ''}</div>`).join('')}</div>` : ''}
           ${boteHTML(e, me)}
           ${res ? '' : accionesEnt(e, me, false)}</div>
@@ -346,7 +345,6 @@ const Athlete = (() => {
           <div class="row between gap"><span>${principal.fecha === hoy ? 'Hoy' : esc(U.cuando(principal.fecha)[0].toUpperCase() + U.cuando(principal.fecha).slice(1))}${principal.hora ? ', ' + esc(principal.hora) : ''}</span>${zonaTag(principal)}</div>
           <h2 class="mt-s" style="font-size:28px">${esc(principal.titulo)}</h2>
           <div class="muted mt-s">${esc(tipoTxt(principal))}${U.descBloques(principal.bloques) && U.descBloques(principal.bloques) !== principal.titulo ? ', ' + esc(U.descBloques(principal.bloques)) : ''}</div>
-          <div class="mt">${Charts.trabajo(principal, { alto: 46 })}</div>
           <h3 class="mt">¿Cómo lo anotás?</h3>
           <div class="anotar-modos mt-s">
             ${Logic.conFoto(principal.tipo) ? `<button class="modo primary" data-p-foto>${ICON.camera}<span><b>Foto de la pantalla</b><small>La IA lee los datos y vos revisás</small></span></button>` : ''}

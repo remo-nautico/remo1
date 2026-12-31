@@ -144,31 +144,12 @@ const Charts = (() => {
       </div>`).join('')}</div>`;
   }
 
-  const PALETA = ['#1f7fa6', '#d4541c', '#7a62c9', '#1f9468', '#b9791a', '#c2457d'];
+  const PALETA = ['#5fb8c4', '#d9a441', '#8f9ff0', '#7fb069', '#a3b1ba', '#c98a5b'];
 
-  /* ---------- El trabajo dibujado ----------
-     Una barra por serie: el ancho es lo que dura y el alto la zona. Las pausas son barras bajitas.
-     Solo sale lo que está programado; no se inventan entradas en calor. */
-  const ALTO_ZONA = { z1: 54, z2: 64, z3: 73, z4: 82, z5: 91, z6: 100 };
-  function trabajo(e, { mini = false, alto } = {}) {
-    const bl = (e && e.bloques) || [];
-    const zona = Logic.normZona(e && e.categoria);
-    let l = [];
-    bl.forEach((b) => {
-      const n = Math.max(1, Number(b.reps) || 1), seg = b.tipo === 'tiempo' ? Number(b.valor) || 0 : ((Number(b.valor) || 0) / 500) * 120; // a 2:00 cada 500 m
-      for (let i = 0; i < n; i++) { l.push({ s: seg }); if (b.descanso) l.push({ s: b.descanso, p: 1 }); }
-    });
-    while (l.length && l[l.length - 1].p) l.pop();
-    if (!l.length) return '';
-    if (l.length > 41) l = l.filter((x) => !x.p).slice(0, 41); // muchas pasadas cortas: solo las series
-    const h = ALTO_ZONA[zona] || 73, tot = l.reduce((a, x) => a + x.s, 0) || 1;
-    const col = e.esTest ? 'var(--accion)' : { z4: 'var(--z4)', z5: 'var(--z5)', z6: 'var(--z6)' }[zona] || 'var(--barra2)';
-    return `<div class="trab ${mini ? 'mini' : ''}" style="${alto ? `--h:${alto}px` : ''}" role="img" aria-label="${U.esc(U.descBloques(bl))}">${l.map((x) => `<i class="${x.p ? 'p' : ''}" style="flex:${Math.max(x.s / tot, 0.008).toFixed(4)} 1 0;height:${x.p ? 24 : h}%;${x.p ? '' : `--c:${col}`}"></i>`).join('')}</div>`;
-  }
   // Anillo "14/18"
   function anillo(n, total, tam) {
     const c = 2 * Math.PI * 26, p = total ? Math.min(1, n / total) : 0;
-    return `<div class="anillo" ${tam ? `style="--t:${tam}px"` : ''} role="img" aria-label="${n} de ${total}"><svg viewBox="0 0 62 62" fill="none" stroke-width="6.5"><circle cx="31" cy="31" r="26" style="stroke:var(--line2)"/>${p ? `<circle cx="31" cy="31" r="26" style="stroke:var(--acc)" stroke-linecap="round" stroke-dasharray="${(c * p).toFixed(1)} ${c.toFixed(1)}"/>` : ''}</svg><span>${n}/${total}</span></div>`;
+    return `<div class="anillo" ${tam ? `style="--t:${tam}px"` : ''} role="img" aria-label="${n} de ${total}"><svg viewBox="0 0 62 62" fill="none" stroke-width="6.5"><circle cx="31" cy="31" r="26" style="stroke:var(--line2)"/>${p ? `<circle cx="31" cy="31" r="26" style="stroke:var(--anillo, var(--acc))" stroke-linecap="round" stroke-dasharray="${(c * p).toFixed(1)} ${c.toFixed(1)}"/>` : ''}</svg><span>${n}/${total}</span></div>`;
   }
   /* ---------- /500 de cada serie, con la banda del objetivo ----------
      Más arriba = más rápido. ritmo: { de, a } del entreno (opcional) */
@@ -194,12 +175,12 @@ const Charts = (() => {
   function casco(clase, asientos = [], yo = -1) {
     const conTim = ['4+', '8+'].includes(clase), n = (Logic.PLAZAS[clase] || asientos.length || 1) - (conTim ? 1 : 0);
     const paso = n > 4 ? 46 : 62, x0 = 78, W = x0 + n * paso + (conTim ? 42 : 0) + 44, cy = 62, par = /x$/.test(clase), fin = W - 8;
-    let s = `<path d="M8 ${cy} C ${x0 * 0.7} ${cy - 17}, ${x0} ${cy - 18}, ${x0 + 24} ${cy - 18} L ${fin - 46} ${cy - 18} C ${fin - 18} ${cy - 18}, ${fin - 6} ${cy - 8}, ${fin} ${cy} C ${fin - 6} ${cy + 8}, ${fin - 18} ${cy + 18}, ${fin - 46} ${cy + 18} L ${x0 + 24} ${cy + 18} C ${x0} ${cy + 18}, ${x0 * 0.7} ${cy + 17}, 8 ${cy} Z" fill="var(--panel2)" stroke="var(--acc)" stroke-width="1.6"/>`;
+    let s = `<path d="M8 ${cy} C ${x0 * 0.7} ${cy - 17}, ${x0} ${cy - 18}, ${x0 + 24} ${cy - 18} L ${fin - 46} ${cy - 18} C ${fin - 18} ${cy - 18}, ${fin - 6} ${cy - 8}, ${fin} ${cy} C ${fin - 6} ${cy + 8}, ${fin - 18} ${cy + 18}, ${fin - 46} ${cy + 18} L ${x0 + 24} ${cy + 18} C ${x0} ${cy + 18}, ${x0 * 0.7} ${cy + 17}, 8 ${cy} Z" fill="var(--panel2)" stroke="var(--casco, var(--acc))" stroke-width="1.6"/>`;
     const remo = (x, lado) => `<line x1="${x}" y1="${cy + lado * 14}" x2="${x + 9}" y2="${cy + lado * 46}" stroke="var(--muted)" stroke-width="2"/><rect x="${x + 5}" y="${lado > 0 ? cy + 43 : cy - 57}" width="9" height="14" rx="3" fill="var(--accion)"/>`;
     const persona = (x, nom, i, t) => `<circle cx="${x}" cy="${cy}" r="14" fill="${nom ? (i === yo ? 'var(--accion)' : 'var(--acc)') : 'var(--panel)'}" stroke="var(--acc)" stroke-width="1.4" ${nom ? '' : 'stroke-dasharray="3 3"'}/><text x="${x}" y="${cy + 4}" text-anchor="middle" style="font:680 10.5px var(--font);fill:${nom ? (i === yo ? 'var(--on-accion)' : 'var(--on-acc)') : 'var(--text)'}">${nom ? U.esc(U.iniciales(nom)) : t}</text>`;
     for (let i = 0; i < n; i++) { const x = x0 + 18 + i * paso; s += (par ? remo(x, 1) + remo(x, -1) : remo(x, i % 2 ? -1 : 1)) + persona(x, asientos[i], i, i + 1); }
     if (conTim) s += persona(x0 + 18 + n * paso - (paso - 42), asientos[n], n, 'T');
     return `<svg class="casco" viewBox="0 0 ${W} 124" role="img" aria-label="${U.esc(Logic.NOMBRE_CLASE[clase] || clase)}, la proa a la izquierda">${s}</svg>`;
   }
-  return { trabajo, anillo, porSerie, casco, linea, interactivo, alTocar, barras, PALETA };
+  return { anillo, porSerie, casco, linea, interactivo, alTocar, barras, PALETA };
 })();
