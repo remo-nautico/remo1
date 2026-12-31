@@ -91,16 +91,16 @@ const Wrapped = (() => {
   const horasTxt = (s) => { const t = Math.round(s / 60), h = Math.floor(t / 60), m = t % 60; return h ? `${nf(h)} h ${m} min` : `${m} min`; };
 
   // El fondo: el mar de noche, oscuro abajo para que se lea
-  const FONDO = 'linear-gradient(180deg, rgba(4,26,38,.45) 0%, rgba(4,26,38,.1) 22%, rgba(4,26,38,.94) 74%), url(img/fondo-oscuro-cel.webp) center / cover #041a26';
-  const COL_ZONA = { z1: '#2f7f9d', z2: '#4fa8c8', z3: '#8fd3e6', z4: '#d9f3fa', z5: '#ff7a45', z6: '#ffc2a3' }; // el lienzo no entiende var()
+  const FONDO = 'linear-gradient(180deg, rgba(4,16,34,.45) 0%, rgba(4,16,34,.1) 22%, rgba(4,16,34,.94) 74%), url(img/fondo-oscuro-cel.webp) center / cover #041022';
+  const COL_ZONA = { z1: '#2f6bff', z2: '#5b93f5', z3: '#a5c8ff', z4: '#ffd60a', z5: '#e8372d', z6: '#ffffff' }; // el lienzo no entiende var()
   async function fondoImagen(g, W, H) {
-    g.fillStyle = '#041a26'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#041022'; g.fillRect(0, 0, W, H);
     try {
       const im = new Image(); im.src = 'img/fondo-oscuro-cel.webp'; await im.decode();
       const k = Math.max(W / im.width, H / im.height); g.drawImage(im, (W - im.width * k) / 2, (H - im.height * k) / 2, im.width * k, im.height * k);
     } catch (e) { /* sin la foto queda el color */ }
     const v = g.createLinearGradient(0, 0, 0, H);
-    v.addColorStop(0, 'rgba(4,26,38,.6)'); v.addColorStop(0.25, 'rgba(4,26,38,.3)'); v.addColorStop(0.5, 'rgba(4,26,38,.85)'); v.addColorStop(1, 'rgba(4,26,38,.95)');
+    v.addColorStop(0, 'rgba(4,16,34,.6)'); v.addColorStop(0.25, 'rgba(4,16,34,.3)'); v.addColorStop(0.5, 'rgba(4,16,34,.85)'); v.addColorStop(1, 'rgba(4,16,34,.95)');
     g.fillStyle = v; g.fillRect(0, 0, W, H);
   }
 
@@ -219,15 +219,15 @@ const Wrapped = (() => {
     c.width = W; c.height = H;
     const g = c.getContext('2d');
     await fondoImagen(g, W, H);
-    const F = 'Archivo, system-ui, sans-serif', M = F;
+    const F = 'Inter, system-ui, sans-serif', M = F;
     const txt = (t, x, y, font, color, align = 'left') => { g.font = font; g.fillStyle = color; g.textAlign = align; g.fillText(t, x, y); };
     txt('REMO', 90, 150, `700 44px ${M}`, '#ffffff');
-    txt(`${d.club || ''}`, W - 90, 150, `500 30px ${M}`, '#b9d3dd', 'right');
-    txt('Tu temporada', 90, 330, `500 64px ${F}`, '#eef9fd');
+    txt(`${d.club || ''}`, W - 90, 150, `500 30px ${M}`, '#c3cede', 'right');
+    txt('Tu temporada', 90, 330, `500 64px ${F}`, '#ffffff');
     txt(d.anio, 90, 560, `700 250px ${F}`, '#ffffff');
     let nombre = d.nombre; g.font = `600 72px ${F}`;
     while (g.measureText(nombre).width > W - 180 && nombre.length > 3) nombre = nombre.slice(0, -2);
-    txt(nombre === d.nombre ? nombre : nombre + '…', 90, 680, `600 72px ${F}`, '#eef9fd');
+    txt(nombre === d.nombre ? nombre : nombre + '…', 90, 680, `600 72px ${F}`, '#ffffff');
     const stats = [['Kilómetros', km(d.metros)], ['Sesiones', nf(d.sesiones)], ['Horas', nf(Math.round(d.seg / 3600))], ['Racha', `${d.rachaMax} días`]];
     if (d.mejor2000) stats.push(['Mejor 2000 m', U.fmtTiempo(d.mejor2000.t)]);
     if (d.mejor2000) stats.push(['Días entrenados', nf(d.dias)]);
@@ -235,20 +235,20 @@ const Wrapped = (() => {
       const col = i % 2, fil = Math.floor(i / 2), x = 90 + col * 470, y = 860 + fil * 250;
       g.fillStyle = 'rgba(8,48,66,0.72)'; g.strokeStyle = 'rgba(190,230,242,0.28)'; g.lineWidth = 2;
       g.beginPath(); (g.roundRect ? g.roundRect(x, y, 430, 210, 28) : g.rect(x, y, 430, 210)); g.fill(); g.stroke();
-      txt(k, x + 36, y + 66, `500 28px ${M}`, '#b9d3dd');
+      txt(k, x + 36, y + 66, `500 28px ${M}`, '#c3cede');
       g.font = `700 76px ${M}`; let s = 76; while (g.measureText(v).width > 360 && s > 40) { s -= 4; g.font = `700 ${s}px ${M}`; }
-      txt(v, x + 36, y + 160, `700 ${s}px ${M}`, '#eef9fd');
+      txt(v, x + 36, y + 160, `700 ${s}px ${M}`, '#ffffff');
     });
     const pf = perfil(d);
     if (pf) {
       const y = 860 + Math.ceil(stats.length / 2) * 250 + 40;
-      txt('Tu perfil', 90, y, `500 28px ${M}`, '#b9d3dd');
-      txt(pf.nombre, 90, y + 90, `700 80px ${F}`, '#ff7a45');
+      txt('Tu perfil', 90, y, `500 28px ${M}`, '#c3cede');
+      txt(pf.nombre, 90, y + 90, `700 80px ${F}`, '#e8372d');
     }
     // Barra de zonas al pie
     const orden = Logic.ZONAS.filter((k) => d.zonas[k]);
     let x = 90;
-    orden.forEach((k) => { const w = ((W - 180) * d.zonas[k]) / (d.totZ || 1); g.fillStyle = COL_ZONA[k] || '#7d98a3'; g.fillRect(x, H - 96, w, 18); x += w; });
+    orden.forEach((k) => { const w = ((W - 180) * d.zonas[k]) / (d.totZ || 1); g.fillStyle = COL_ZONA[k] || '#9aa8bf'; g.fillRect(x, H - 96, w, 18); x += w; });
     return new Promise((res) => c.toBlob(res, 'image/png'));
   }
 
