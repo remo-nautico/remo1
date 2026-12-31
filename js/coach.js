@@ -53,7 +53,7 @@ const Coach = (() => {
   }
   function cuentaModal() {
     U.modal({ titulo: DB.session.nombre, sub: `${rolTxt()}, ${DB.club.nombre || ''}`, ancho: 420,
-      html: `<div class="card flush list">${App.temaHTML()}${Metas.instalarHTML()}</div><button class="btn block mt" data-logout>${ICON.logout} Cerrar sesión</button>`,
+      html: `<div class="card flush list">${Metas.instalarHTML()}</div><button class="btn block mt" data-logout>${ICON.logout} Cerrar sesión</button>`,
       onMount: (el, close) => { $('[data-logout]', el).onclick = () => { close(); App.logout(); }; } });
   }
   // Celular: todo lo que no entra en la barra de abajo

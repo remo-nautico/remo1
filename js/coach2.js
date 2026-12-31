@@ -356,7 +356,7 @@
         <div class="row gap wrap mt"><button class="btn primary">Guardar zonas</button><button type="button" class="btn ghost" data-zonas-def>Volver a los valores de fábrica</button></div></form>
         <div class="xs muted mt-s" data-zonas-estado></div></div>
       ${Prono.tablaHTML()}
-      <div class="card flush list mt">${App.temaHTML()}${Metas.instalarHTML()}</div>
+      <div class="card flush list mt">${Metas.instalarHTML()}</div>
       <div data-cfg class="card mt"><div class="eyebrow mb">Copia de seguridad</div>
         <p class="small muted" style="margin-top:0">Baja un archivo con <b>todo lo del club</b>: deportistas, equipos, entrenos, resultados, barcos, eventos y miembros. Guardalo en la compu o en Drive de vez en cuando.</p>
         <button type="button" class="btn" data-copia>${ICON.download || ''} Descargar copia</button></div>
@@ -370,7 +370,7 @@
     $('[data-copia]', main).onclick = Admin.bajarCopia;
     Prono.montarTabla(main);
     Ejemplos.montar(main);
-    // Sin permiso de configuración quedan el código, el tema y los equipos
+    // Sin permiso de configuración quedan el código y los equipos
     if (!Logic.puedeConfig()) {
       setTimeout(() => $$('[data-cfg], [data-records], [data-ejemplos]', main).forEach((x) => x.remove()));
       $('.page-head', main).insertAdjacentHTML('beforeend', '<div class="xs muted">La configuración la maneja el administrador.</div>');

@@ -91,12 +91,12 @@ const Wrapped = (() => {
   const horasTxt = (s) => { const t = Math.round(s / 60), h = Math.floor(t / 60), m = t % 60; return h ? `${nf(h)} h ${m} min` : `${m} min`; };
 
   // El fondo: el mar de noche, oscuro abajo para que se lea
-  const FONDO = 'linear-gradient(180deg, rgba(6,18,26,.45) 0%, rgba(6,18,26,.1) 22%, rgba(6,18,26,.94) 74%), url(img/fondo-oscuro-cel.webp) center / cover #06121a';
+  const FONDO = 'linear-gradient(180deg, rgba(6,18,26,.45) 0%, rgba(6,18,26,.1) 22%, rgba(6,18,26,.94) 74%), url(img/fondo-cel.webp) center / cover #06121a';
   const COL_ZONA = { z1: '#7db4ff', z2: '#1eeaef', z3: '#a6ff00', z4: '#ffd60a', z5: '#ff8a00', z6: '#ff3b30' }; // el lienzo no entiende var()
   async function fondoImagen(g, W, H) {
     g.fillStyle = '#06121a'; g.fillRect(0, 0, W, H);
     try {
-      const im = new Image(); im.src = 'img/fondo-oscuro-cel.webp'; await im.decode();
+      const im = new Image(); im.src = 'img/fondo-cel.webp'; await im.decode();
       const k = Math.max(W / im.width, H / im.height); g.drawImage(im, (W - im.width * k) / 2, (H - im.height * k) / 2, im.width * k, im.height * k);
     } catch (e) { /* sin la foto queda el color */ }
     const v = g.createLinearGradient(0, 0, 0, H);
