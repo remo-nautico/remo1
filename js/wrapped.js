@@ -91,16 +91,16 @@ const Wrapped = (() => {
   const horasTxt = (s) => { const t = Math.round(s / 60), h = Math.floor(t / 60), m = t % 60; return h ? `${nf(h)} h ${m} min` : `${m} min`; };
 
   // El fondo: el mar de noche, oscuro abajo para que se lea
-  const FONDO = 'linear-gradient(180deg, rgba(4,16,34,.45) 0%, rgba(4,16,34,.1) 22%, rgba(4,16,34,.94) 74%), url(img/fondo-oscuro-cel.webp) center / cover #041022';
-  const COL_ZONA = { z1: '#2f6bff', z2: '#5b93f5', z3: '#a5c8ff', z4: '#ffd60a', z5: '#e8372d', z6: '#ffffff' }; // el lienzo no entiende var()
+  const FONDO = 'linear-gradient(180deg, rgba(6,18,26,.45) 0%, rgba(6,18,26,.1) 22%, rgba(6,18,26,.94) 74%), url(img/fondo-oscuro-cel.webp) center / cover #06121a';
+  const COL_ZONA = { z1: '#7db4ff', z2: '#1eeaef', z3: '#a6ff00', z4: '#ffd60a', z5: '#ff8a00', z6: '#ff3b30' }; // el lienzo no entiende var()
   async function fondoImagen(g, W, H) {
-    g.fillStyle = '#041022'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#06121a'; g.fillRect(0, 0, W, H);
     try {
       const im = new Image(); im.src = 'img/fondo-oscuro-cel.webp'; await im.decode();
       const k = Math.max(W / im.width, H / im.height); g.drawImage(im, (W - im.width * k) / 2, (H - im.height * k) / 2, im.width * k, im.height * k);
     } catch (e) { /* sin la foto queda el color */ }
     const v = g.createLinearGradient(0, 0, 0, H);
-    v.addColorStop(0, 'rgba(4,16,34,.6)'); v.addColorStop(0.25, 'rgba(4,16,34,.3)'); v.addColorStop(0.5, 'rgba(4,16,34,.85)'); v.addColorStop(1, 'rgba(4,16,34,.95)');
+    v.addColorStop(0, 'rgba(6,18,26,.6)'); v.addColorStop(0.25, 'rgba(6,18,26,.3)'); v.addColorStop(0.5, 'rgba(6,18,26,.85)'); v.addColorStop(1, 'rgba(6,18,26,.95)');
     g.fillStyle = v; g.fillRect(0, 0, W, H);
   }
 
@@ -222,7 +222,7 @@ const Wrapped = (() => {
     const F = 'Inter, system-ui, sans-serif', M = F;
     const txt = (t, x, y, font, color, align = 'left') => { g.font = font; g.fillStyle = color; g.textAlign = align; g.fillText(t, x, y); };
     txt('REMO', 90, 150, `700 44px ${M}`, '#ffffff');
-    txt(`${d.club || ''}`, W - 90, 150, `500 30px ${M}`, '#c3cede', 'right');
+    txt(`${d.club || ''}`, W - 90, 150, `500 30px ${M}`, '#c5d0d7', 'right');
     txt('Tu temporada', 90, 330, `500 64px ${F}`, '#ffffff');
     txt(d.anio, 90, 560, `700 250px ${F}`, '#ffffff');
     let nombre = d.nombre; g.font = `600 72px ${F}`;
@@ -235,15 +235,15 @@ const Wrapped = (() => {
       const col = i % 2, fil = Math.floor(i / 2), x = 90 + col * 470, y = 860 + fil * 250;
       g.fillStyle = 'rgba(8,48,66,0.72)'; g.strokeStyle = 'rgba(190,230,242,0.28)'; g.lineWidth = 2;
       g.beginPath(); (g.roundRect ? g.roundRect(x, y, 430, 210, 28) : g.rect(x, y, 430, 210)); g.fill(); g.stroke();
-      txt(k, x + 36, y + 66, `500 28px ${M}`, '#c3cede');
+      txt(k, x + 36, y + 66, `500 28px ${M}`, '#c5d0d7');
       g.font = `700 76px ${M}`; let s = 76; while (g.measureText(v).width > 360 && s > 40) { s -= 4; g.font = `700 ${s}px ${M}`; }
       txt(v, x + 36, y + 160, `700 ${s}px ${M}`, '#ffffff');
     });
     const pf = perfil(d);
     if (pf) {
       const y = 860 + Math.ceil(stats.length / 2) * 250 + 40;
-      txt('Tu perfil', 90, y, `500 28px ${M}`, '#c3cede');
-      txt(pf.nombre, 90, y + 90, `700 80px ${F}`, '#e8372d');
+      txt('Tu perfil', 90, y, `500 28px ${M}`, '#c5d0d7');
+      txt(pf.nombre, 90, y + 90, `700 80px ${F}`, '#ffffff');
     }
     // Barra de zonas al pie
     const orden = Logic.ZONAS.filter((k) => d.zonas[k]);

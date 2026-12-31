@@ -3,48 +3,50 @@
    ============================================================ */
 @font-face { font-family: 'Inter'; src: url('../fuentes/inter.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
 /* Un solo juego de nombres para los dos temas. acc = enlaces, líneas y barras; sel = lo elegido;
-   accion = lo principal de cada pantalla (rojo del club), alertas y tests; tinte = el azul del club en lo de hoy.
-   Los colores del Náutico: azul y rojo con blanco. */
+   prim = el botón principal, un vidrio más luminoso; tinte-hoy = el vidrio claro de lo de hoy.
+   Todo es vidrio neutro. Solo tienen color las zonas (Z1 a Z6), lo que falta y los errores. */
 :root {
-  --barra2: #dfe9fb;
-  --bg: #041022; --text: #ffffff; --muted: #c3cede; --dim: #a5b4cb;
-  --acc: #a5c8ff; --acc-2: #c3dafd; --on-acc: #071b3f; --sel: #ffffff; --on-sel: #0a1c40;
-  --accion: #d3221a; --accion-2: #e8372d; --on-accion: #ffffff;
-  --ok: #a5c8ff; --red: #ff7058; --amber: #ffc53d; --dorado: #e0b04a;
-  --barra: #2f6bff; --azul: #6ea4ff;
+  --barra2: rgba(255, 255, 255, .84);
+  --bg: #06121a; --text: #ffffff; --muted: #c5d0d7; --dim: #a9b7c0;
+  --acc: #ffffff; --acc-2: #ffffff; --on-acc: #0a1a24; --sel: #ffffff; --on-sel: #0a1a24;
+  --accion: #ffffff; --accion-2: #ffffff; --on-accion: #0a1a24;
+  --ok: #ffffff; --red: #ff7058; --amber: #ffc53d; --dorado: #e0b04a;
+  --barra: rgba(255, 255, 255, .5); --azul: #dbe5ea;
   --z1: #7db4ff; --z2: #1eeaef; --z3: #a6ff00; --z4: #ffd60a; --z5: #ff8a00; --z6: #ff3b30; --z0: #9aa8bf;
   --line: rgba(255, 255, 255, .11); --line2: rgba(255, 255, 255, .2);
   --panel: rgba(255, 255, 255, .065); --panel2: rgba(255, 255, 255, .125); --bg2: rgba(255, 255, 255, .05);
-  --tinte-c: rgba(7, 21, 45, .76); --tinte-hoy: rgba(10, 58, 172, .74); --tinte-v: rgba(9, 24, 52, .93);
+  --tinte-c: rgba(12, 25, 33, .7); --tinte-hoy: rgba(84, 112, 126, .62); --tinte-v: rgba(16, 32, 42, .93);
   --reflejo: rgba(255, 255, 255, .17);
-  --hoja: linear-gradient(165deg, #1c2b4a, #0c1931 34%);
-  --lista: #14223f; --suelto: rgba(9, 24, 50, .84);
+  --hoja: linear-gradient(165deg, #26363f, #121f27 34%);
+  --lista: #1b2a33; --suelto: rgba(14, 29, 38, .84);
   --campo: rgba(255, 255, 255, .1);
   --borde: rgba(255, 255, 255, .12); --brillo: inset 1.5px 1.5px 1px -.5px rgba(255, 255, 255, .6), inset -1.5px -1.5px 1px -.5px rgba(255, 255, 255, .34);
-  --sombra: 0 8px 22px rgba(0, 6, 18, .26);
-  --velo: rgba(2, 10, 26, .6); --foto-velo: radial-gradient(75% 45% at 100% 0, rgba(2, 10, 26, .62), transparent), linear-gradient(rgba(2, 10, 26, .52), rgba(2, 10, 26, .12) 26%, rgba(2, 10, 26, .12) 72%, rgba(2, 10, 26, .5));
+  --sombra: 0 8px 22px rgba(0, 8, 14, .26);
+  --velo: rgba(3, 12, 18, .6); --foto-velo: radial-gradient(75% 45% at 100% 0, rgba(3, 12, 18, .62), transparent), linear-gradient(rgba(3, 12, 18, .52), rgba(3, 12, 18, .12) 26%, rgba(3, 12, 18, .12) 72%, rgba(3, 12, 18, .5));
   --fondo: url('../img/fondo-oscuro.webp'); --fondo-cel: url('../img/fondo-oscuro-cel.webp');
+  --prim: linear-gradient(180deg, rgba(255, 255, 255, .4), rgba(255, 255, 255, .24)); --on-prim: #ffffff;
   color-scheme: dark;
 }
 :root[data-tema="claro"] {
-  --barra2: #0b46c8;
-  --bg: #e6eef5; --text: #0a1a36; --muted: #45587a; --dim: #52658a;
-  --acc: #0b46c8; --acc-2: #0a3aac; --on-acc: #ffffff; --sel: #0b3fae; --on-sel: #ffffff;
-  --accion: #c81a12; --accion-2: #dc2c23; --on-accion: #ffffff;
-  --ok: #0b46c8; --red: #b3170f; --amber: #8a4b00; --dorado: #b98a1c;
-  --barra: #6c9bf5; --azul: #2f6bff;
+  --barra2: #2b4757;
+  --bg: #e4edf1; --text: #0f212b; --muted: #465b67; --dim: #526773;
+  --acc: #1d3a4a; --acc-2: #132c39; --on-acc: #ffffff; --sel: #1d3a4a; --on-sel: #ffffff;
+  --accion: #1d3a4a; --accion-2: #2b4d5f; --on-accion: #ffffff;
+  --ok: #1d3a4a; --red: #b3170f; --amber: #8a4b00; --dorado: #b98a1c;
+  --barra: #8aa3b0; --azul: #5b7888;
   --z1: #5b93e6; --z2: #0a9ba6; --z3: #569400; --z4: #c49400; --z5: #e06c00; --z6: #c81a12; --z0: #6b7a93;
-  --line: rgba(10, 40, 100, .11); --line2: rgba(10, 40, 100, .2);
-  --panel: rgba(11, 70, 200, .05); --panel2: rgba(11, 70, 200, .09); --bg2: rgba(11, 70, 200, .04);
-  --tinte-c: rgba(255, 255, 255, .84); --tinte-hoy: rgba(10, 58, 172, .92); --tinte-v: rgba(255, 255, 255, .94);
+  --line: rgba(20, 50, 66, .12); --line2: rgba(20, 50, 66, .2);
+  --panel: rgba(20, 50, 66, .045); --panel2: rgba(20, 50, 66, .09); --bg2: rgba(20, 50, 66, .04);
+  --tinte-c: rgba(255, 255, 255, .8); --tinte-hoy: rgba(24, 50, 64, .86); --tinte-v: rgba(255, 255, 255, .94);
   --reflejo: rgba(255, 255, 255, .7);
-  --hoja: linear-gradient(165deg, #ffffff, #f1f6fc);
+  --hoja: linear-gradient(165deg, #ffffff, #f2f6f8);
   --lista: #ffffff; --suelto: rgba(255, 255, 255, .88);
   --campo: rgba(255, 255, 255, .8);
   --borde: rgba(255, 255, 255, .95); --brillo: inset 0 0 0 1px rgba(255, 255, 255, .6);
-  --sombra: 0 1px 2px rgba(10, 40, 90, .08), 0 10px 26px rgba(10, 40, 90, .1);
-  --velo: rgba(8, 30, 74, .42); --foto-velo: linear-gradient(transparent, transparent), linear-gradient(rgba(230, 238, 245, .55), rgba(230, 238, 245, .15) 26%);
+  --sombra: 0 1px 2px rgba(14, 40, 54, .08), 0 10px 26px rgba(14, 40, 54, .1);
+  --velo: rgba(10, 34, 46, .42); --foto-velo: linear-gradient(transparent, transparent), linear-gradient(rgba(230, 238, 245, .55), rgba(230, 238, 245, .15) 26%);
   --fondo: url('../img/fondo-claro.webp'); --fondo-cel: url('../img/fondo-claro-cel.webp');
+  --prim: linear-gradient(180deg, rgba(43, 77, 95, .94), rgba(24, 50, 64, .94)); --on-prim: #ffffff;
   color-scheme: light;
 }
 /* Vidrio: reflejo + tinte translúcido sobre la foto. Nada de backdrop-filter ni background-attachment: fixed: medidos, traban el desplazamiento. El reflejo va solo arriba: estirado en una lista larga también pesa */

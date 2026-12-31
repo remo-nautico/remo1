@@ -249,7 +249,7 @@ const Coach = (() => {
               <button class="btn" data-copiar>Copiar a la semana siguiente</button>${enSemana ? '' : '<button class="btn" data-sem="0">Hoy</button>'}<button class="icon-btn" data-sem="-1" aria-label="Semana anterior">${ICON.left}</button><button class="icon-btn" data-sem="1" aria-label="Semana siguiente">${ICON.right}</button></div></div>
           <div class="tablero">${semana.map((d) => `<div class="d ${d === hoy ? 'hoy' : ''}" data-soltar="${d}"><div class="dh"><span>${U.DIAS[U.diaSemana(d)].slice(0, 3)}</span><b>${U.parse(d).getDate()}</b></div>
               ${evsDia(d).map((ev) => `<button class="ficha ev" data-go="#/eventos"><b>${esc(ev.nombre)}</b></button>`).join('')}
-              ${verEnt(d).map((e) => { const z = Logic.infoCategoria(e.categoria); return `<div class="ficha ev-ent" data-entreno="${e.id}" role="button" tabindex="0" draggable="true" data-arrastrar="${e.id}" title="Arrastralo a otro día para moverlo"><span class="r"><span>${esc(horaCorta(e.hora))}</span><span class="${e.esTest ? 'rombo' : 'punto'}" style="${e.esTest ? 'background:var(--accion)' : `--c:${z.color}`}" title="${e.esTest ? 'Test' : z.nombre}"></span></span><b>${esc(e.titulo || (Logic.TIPOS[e.tipo] || {}).nombre)}</b>${Charts.trabajo(e, { mini: true, alto: 20 })}<small>${esc(Logic.eqDeEntreno(e).nombre)}</small></div>`; }).join('')}
+              ${verEnt(d).map((e) => { const z = Logic.infoCategoria(e.categoria); return `<div class="ficha ev-ent" data-entreno="${e.id}" role="button" tabindex="0" draggable="true" data-arrastrar="${e.id}" title="Arrastralo a otro día para moverlo"><span class="r"><span>${esc(horaCorta(e.hora))}</span><span class="${e.esTest ? 'rombo' : 'punto'}" style="${e.esTest ? 'background:var(--amber)' : `--c:${z.color}`}" title="${e.esTest ? 'Test' : z.nombre}"></span></span><b>${esc(e.titulo || (Logic.TIPOS[e.tipo] || {}).nombre)}</b>${Charts.trabajo(e, { mini: true, alto: 20 })}<small>${esc(Logic.eqDeEntreno(e).nombre)}</small></div>`; }).join('')}
               <button class="mas-dia" data-programar="${d}" aria-label="Programar el ${U.fechaLarga(d)}">${ICON.plus}</button></div>`).join('')}</div></div>
         <div class="card"><div class="row between"><h2>Para resolver</h2>${pend.length ? `<span class="badge">${pend.length}</span>` : ''}</div>
           ${pend.length ? `<div class="filas mt-s">${pend.map((x) => `<div class="fila">${ico(x)}<div class="grow" style="min-width:0"><b>${esc(x.t)}</b><div class="sub">${esc(x.s)}</div></div><button class="btn sm" ${x.act}>${x.b || 'Ver'}</button></div>`).join('')}</div>` : `<div class="empty mt">${ICON.check}<b>Todo al día</b>No hay nada pendiente.</div>`}</div>
@@ -676,14 +676,14 @@ const Coach = (() => {
             return `<div class="c ${out ? 'out' : ''} ${d === sel ? 'sel' : ''} ${d === hoy ? 'hoy' : ''}" data-dia="${d}" data-soltar="${d}">
               <span class="n">${U.parse(d).getDate()}</span>
               ${out ? '' : ev.map((x) => `<div class="it evt">${ICON.flag}<span class="ellipsis">${esc(x.nombre)}</span></div>`).join('')}
-              ${out ? '' : es.slice(0, 3).map((e) => `<div class="it" draggable="true" data-arrastrar="${e.id}" title="${esc(Logic.eqDeEntreno(e).nombre)}"><i class="${e.esTest ? 'test' : ''}" style="background:${e.esTest ? 'var(--accion)' : Logic.infoCategoria(e.categoria).color}"></i><span class="ellipsis">${esc(e.titulo || (Logic.TIPOS[e.tipo] || {}).nombre)}</span></div>`).join('')}
+              ${out ? '' : es.slice(0, 3).map((e) => `<div class="it" draggable="true" data-arrastrar="${e.id}" title="${esc(Logic.eqDeEntreno(e).nombre)}"><i class="${e.esTest ? 'test' : ''}" style="background:${e.esTest ? 'var(--amber)' : Logic.infoCategoria(e.categoria).color}"></i><span class="ellipsis">${esc(e.titulo || (Logic.TIPOS[e.tipo] || {}).nombre)}</span></div>`).join('')}
               ${!out && es.length > 3 ? `<div class="it mas">${es.length - 3} más</div>` : ''}
             </div>`;
           }).join('')}
         </div>
         <div class="card" data-panel-dia></div>
       </div>
-      <div class="leyenda card tight mt" style="justify-content:flex-start">${Logic.ZONAS.map((k) => `<span><i class="punto" style="--c:${Logic.CATEGORIAS[k].color}"></i>${Logic.CATEGORIAS[k].nombre}</span>`).join('')}<span><i class="rombo" style="background:var(--accion)"></i>Test</span><span>${ICON.flag}Evento</span></div>`;
+      <div class="leyenda card tight mt" style="justify-content:flex-start">${Logic.ZONAS.map((k) => `<span><i class="punto" style="--c:${Logic.CATEGORIAS[k].color}"></i>${Logic.CATEGORIAS[k].nombre}</span>`).join('')}<span><i class="rombo" style="background:var(--amber)"></i>Test</span><span>${ICON.flag}Evento</span></div>`;
 
     const panelDia = () => {
       const p = $('[data-panel-dia]', main), t = U.fechaLarga(st.calSel);

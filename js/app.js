@@ -137,7 +137,7 @@ const App = (() => {
     const claro = t === 'claro' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches);
     document.documentElement.dataset.tema = claro ? 'claro' : 'oscuro';
     const m = document.querySelector('meta[name=theme-color]');
-    if (m) m.content = claro ? '#cfe0ec' : '#041022';
+    if (m) m.content = claro ? '#d3e2e8' : '#06121a';
   }
   function setTema(t) { localStorage.setItem(LS_TEMA, t); aplicarTema(); }
   const temaHTML = () => `<div class="list-item"><span>${ICON.luna}</span><div class="grow"><b>Modo oscuro</b><div class="xs muted">El claro se lee mejor al sol.</div></div>

@@ -144,7 +144,7 @@ const Charts = (() => {
       </div>`).join('')}</div>`;
   }
 
-  const PALETA = ['#2f7bff', '#e8372d', '#12b5c0', '#e0a01c', '#7a6cf0', '#5f9e12'];
+  const PALETA = ['#5fb8c4', '#d9a441', '#8f9ff0', '#7fb069', '#a3b1ba', '#c98a5b'];
 
   /* ---------- El trabajo dibujado ----------
      Una barra por serie: el ancho es lo que dura y el alto la zona. Las pausas son barras bajitas.
@@ -162,7 +162,7 @@ const Charts = (() => {
     if (!l.length) return '';
     if (l.length > 41) l = l.filter((x) => !x.p).slice(0, 41); // muchas pasadas cortas: solo las series
     const h = ALTO_ZONA[zona] || 73, tot = l.reduce((a, x) => a + x.s, 0) || 1;
-    const col = e.esTest ? 'var(--accion)' : { z4: 'var(--z4)', z5: 'var(--z5)', z6: 'var(--z6)' }[zona] || 'var(--barra2)';
+    const col = { z4: 'var(--z4)', z5: 'var(--z5)', z6: 'var(--z6)' }[zona] || 'var(--barra2)';
     return `<div class="trab ${mini ? 'mini' : ''}" style="${alto ? `--h:${alto}px` : ''}" role="img" aria-label="${U.esc(U.descBloques(bl))}">${l.map((x) => `<i class="${x.p ? 'p' : ''}" style="flex:${Math.max(x.s / tot, 0.008).toFixed(4)} 1 0;height:${x.p ? 24 : h}%;${x.p ? '' : `--c:${col}`}"></i>`).join('')}</div>`;
   }
   // Anillo "14/18"
