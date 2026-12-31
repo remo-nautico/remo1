@@ -65,8 +65,8 @@ table.t tr.click:hover td { background: var(--panel); }
 .sess-row { padding: 13px 4px; }
 
 /* ---------- Botones ---------- */
-.btn { border-radius: 999px; padding: 11px 18px; min-height: 44px; font-size: 14.5px; font-weight: 620; background: var(--panel2); border: 1px solid var(--line2); color: var(--text); box-shadow: none; transition: filter .15s, transform .12s; }
-.btn:hover { background: var(--panel2); border-color: var(--line2); filter: brightness(1.05); }
+.btn { border-radius: 999px; padding: 11px 18px; min-height: 44px; font-size: 14.5px; font-weight: 620; background: var(--f-control); border: 1px solid var(--line2); color: var(--text); box-shadow: none; transition: filter .15s, transform .12s; }
+.btn:hover { background: var(--f-control); border-color: var(--line2); filter: brightness(1.05); }
 .btn:active { transform: scale(.97); }
 .btn.sm { min-height: 36px; padding: 7px 14px; font-size: 13.5px; }
 .btn.lg { min-height: 52px; font-size: 16px; }
@@ -74,29 +74,27 @@ table.t tr.click:hover td { background: var(--panel); }
 .btn.ghost { background: transparent; border-color: transparent; }
 .btn.primary { background: linear-gradient(180deg, var(--accion-2), var(--accion) 45%); border-color: color-mix(in srgb, var(--accion-2) 70%, #fff 20%); color: var(--on-accion); box-shadow: 0 8px 18px color-mix(in srgb, var(--accion) 34%, transparent); }
 .btn.primary:hover { background: linear-gradient(180deg, var(--accion-2), var(--accion) 45%); }
-.btn.navy, .btn.sm.primary { background: var(--sel); border-color: transparent; color: var(--on-sel); }
 .btn.danger { background: var(--red-bg); border-color: color-mix(in srgb, var(--red) 45%, transparent); color: var(--red); }
 .btn.solid-danger { background: var(--accion); border-color: var(--accion); color: var(--on-accion); }
-.icon-btn { width: 44px; height: 44px; border-radius: 50%; background: var(--panel2); border: 1px solid var(--line2); color: var(--text); flex: none; }
+.icon-btn { width: 44px; height: 44px; border-radius: 50%; background: var(--f-control); border: 1px solid var(--line2); color: var(--text); flex: none; }
 .icon-btn.sm { width: 36px; height: 36px; }
-.icon-btn:hover { background: var(--panel2); filter: brightness(1.05); }
+.icon-btn:hover { background: var(--f-control); filter: brightness(1.05); }
 .link, .link-btn { color: var(--acc); font-weight: 620; }
 /* Botones sueltos sobre el mar (no adentro de una tarjeta) */
 .page-head .btn:not(.primary):not(.navy), .cab .btn:not(.primary):not(.navy), .cab .icon-btn, .cab .chapa, .page-head .icon-btn, .buscar-btn { background: var(--vidrio); border-color: var(--borde); box-shadow: var(--brillo), var(--sombra); }
 
 /* ---------- Pastillas, segmentos y etiquetas ---------- */
-.pills, .seg, .toggle2 { display: inline-flex; gap: 2px; padding: 4px; border: 1px solid var(--line2); border-radius: 999px; background: var(--panel2); overflow: visible; box-shadow: none; }
+.pills, .seg, .toggle2 { display: inline-flex; gap: 2px; padding: 4px; border: 1px solid var(--line2); border-radius: 999px; background: var(--f-control); overflow: visible; box-shadow: none; }
 .pill, .seg button, .toggle2 button { border: 0; border-radius: 999px; padding: 8px 15px; min-height: 38px; font-size: 14px; font-weight: 600; color: var(--text); background: transparent; }
 .seg button, .toggle2 button + button { border: 0; }
 .pill.on, .pill.on.solid, .seg button.on, .pills.sueltas .pill.on.solid { background: var(--sel); color: var(--on-sel); border-color: var(--acc); box-shadow: 0 3px 9px color-mix(in srgb, var(--acc) 30%, transparent); }
 .pill.on .muted, .pill.on .dim, .seg button.on .muted { color: inherit; opacity: .78; }
 .pills.sueltas { border: 0; padding: 0; background: none; gap: 8px; border-radius: 0; }
-.pills.sueltas .pill:not(.on) { background: var(--panel2); border: 1px solid var(--line2); }
+.pills.sueltas .pill:not(.on) { background: var(--f-control); border: 1px solid var(--line2); }
 .view > .pills, .view > .seg, .view > .row > .pills:not(.sueltas), .view > .row > .seg, .ath-page > div > .pills:not(.sueltas), .ath-page > .seg, .ath-page > div > .seg { background: var(--vidrio); border-color: var(--borde); box-shadow: var(--brillo), var(--sombra); }
 .view > .pills.sueltas, .view > .row > .pills.sueltas { background: none; box-shadow: none; }
-.view > .pills.sueltas .pill:not(.on), .view > .row > .pills.sueltas .pill:not(.on) { background: var(--carta); border-color: var(--borde); }
 .seg-medio button { justify-content: center; }
-.tag, .cat-tag { font-size: 13px; font-weight: 600; line-height: 1.2; padding: 6px 12px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line2); color: var(--text); }
+.tag, .cat-tag { font-size: 13px; font-weight: 600; line-height: 1.2; padding: 6px 12px; border-radius: 999px; background: var(--f-control); border: 1px solid var(--line2); color: var(--text); }
 .tag svg { width: 15px; height: 15px; }
 .tag.green { color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, var(--panel2)); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
 .tag.red, .tag.amber { color: var(--red); background: color-mix(in srgb, var(--red) 10%, var(--panel2)); border-color: color-mix(in srgb, var(--red) 40%, transparent); }
@@ -113,12 +111,11 @@ table.t tr.click:hover td { background: var(--panel); }
 
 /* ---------- Campos ---------- */
 .input, .field input:not([type=checkbox]):not([type=radio]), .field select, .field textarea, select.input, .sm-in {
-  background-color: var(--campo); border: 1px solid var(--line2); border-radius: 16px; min-height: 46px; padding: 11px 14px; font-weight: 500; box-shadow: none; color: var(--text); }
+  background-color: var(--f-campo); border: 1px solid var(--line2); border-radius: 16px; min-height: 46px; padding: 11px 14px; font-weight: 500; box-shadow: none; color: var(--text); }
 .input:focus, .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--acc); box-shadow: 0 0 0 2px var(--acc); }
 ::placeholder { color: var(--dim); opacity: 1; }
 .field .hint { font-size: 13px; color: var(--muted); }
 select option { background: var(--lista); color: var(--text); }
-.view > .search .input, .view > .row .input, .ath-page > .search .input { background: var(--carta); }
 .check input[type=checkbox] { appearance: none; -webkit-appearance: none; flex: none; width: 26px; height: 26px; margin: 0; border: 1.7px solid var(--muted); border-radius: 9px; background: var(--campo) center / 17px no-repeat; }
 .check input[type=checkbox]:checked { background-color: var(--acc); border-color: var(--acc); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2304222e' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }
 /* Interruptor */
@@ -450,8 +447,6 @@ select, .field select, select.input { appearance: none; -webkit-appearance: none
 /* ---------- Detalles entre secciones ---------- */
 .page-head > .row > select.input, .page-head > .row > .field { width: auto; margin: 0; } .page-head > .row { flex-wrap: wrap; justify-content: flex-end; }
 .view > .card + .card, .view > .table-wrap + .card, .view > .card + .table-wrap, .view > .grid2 + .card, .view > .card + .grid2 { margin-top: 16px; }
-.view > .small.muted, .view > p.muted, .view > .xs.muted, .view > .row .small.muted, .page-head .sub { color: var(--text); }
-.view > .row > select.input, .view > .grid2 select.input, .view > .form-grid select.input, .view > .row > .search .input { background: var(--hoja); }
 @media (min-width: 861px) { .page-head > .row { flex: none; max-width: 72%; } }
 @media (max-width: 860px) { .ev-cols { grid-template-columns: minmax(0, 1fr); } .hangar-grid, .crew-grid { grid-template-columns: minmax(0, 1fr); } }
 
@@ -491,7 +486,7 @@ body { position: relative; min-height: 100vh; }
 .card { padding: 22px; } .card h2 { font-size: 20px; } .card h3 { font-size: 17px; }
 .btn { box-shadow: none; }
 .btn.primary { background: var(--accion); border-color: transparent; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 6px 14px color-mix(in srgb, var(--accion) 24%, transparent); } .btn.primary:hover { background: var(--accion); border-color: transparent; }
-.btn.navy, .pill.on, .seg button.on { box-shadow: none !important; }
+.pill.on, .seg button.on { box-shadow: none !important; }
 .tabbar { border-radius: 26px; box-shadow: 0 0 0 1px var(--borde), 0 14px 34px rgba(0, 8, 14, .4); } .tabbar a { border-radius: 20px; font-weight: 560; color: var(--muted); } .tabbar a.on { color: var(--acc); font-weight: 680; } .tabbar a.on:not(.center) { background: var(--panel2); border-color: transparent; } .tabbar a.center { background: var(--accion); color: var(--on-accion); box-shadow: none; }
 .kpi .lbl { color: var(--muted); } .kpi .v { font-size: 25px; margin: 4px 0 2px; } .kpi .s { color: var(--muted); }
 /* Resumen de la semana */
@@ -518,14 +513,13 @@ table.t th { font-size: 13px; } table.t td { padding-top: 11px; padding-bottom: 
    Brillo en los bordes, reflejo arriba y los colores del club solo como acento */
 h1, h2, h3, h4 { font-weight: 700; letter-spacing: -.022em; } h1 { letter-spacing: -.03em; }
 .titulo-xl, .dato-v, .kpi .v, .cifras b, .pesa-kg { letter-spacing: -.03em; font-weight: 680; }
-.cab h1, .page-head h1, .page-head .sub, .view > .small.muted, .view > p.muted, .view > .xs.muted { text-shadow: 0 1px 10px var(--bg); }
 .side { background: var(--carta); border: 1px solid var(--borde); border-radius: 26px; box-shadow: var(--brillo), var(--sombra); }
 .nav a.on, .nav .subnav a.on { background: var(--panel2); color: var(--text); box-shadow: var(--brillo); border-radius: 19px; } .nav a, .nav button.nav-a { border-radius: 19px; }
 .nav a.on::before { background: var(--text); } .nav a.on svg { color: inherit; } .nav .badge { background: var(--accion); color: var(--on-accion); }
 .usuario { background: var(--panel); border-color: var(--line2); }
 .btn { border-color: var(--line2); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .34); } .btn.ghost { box-shadow: none; }
-.btn.primary, .btn.primary:hover, .anotar-modos .modo.primary, .tabbar a.center { background: var(--prim); color: var(--on-prim); border: 1px solid rgba(255, 255, 255, .34); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .7), inset 0 -1px 0 rgba(255, 255, 255, .25); }
-.btn.navy, .btn.sm.primary { background: var(--sel); color: var(--on-sel); border-color: transparent; }
+/* El botón principal es uno solo en toda la app: vidrio luminoso con fondo propio. Lo blanco queda para lo elegido */
+.btn.primary, .btn.primary:hover, .btn.navy, .btn.navy:hover, .anotar-modos .modo.primary, .tabbar a.center { background: var(--prim), var(--flota); color: var(--on-prim); border: 1px solid rgba(255, 255, 255, .34); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .7), inset 0 -1px 0 rgba(255, 255, 255, .25); }
 .page-head .btn:not(.primary):not(.navy), .cab .btn:not(.primary):not(.navy), .cab .icon-btn, .cab .chapa, .page-head .icon-btn, .buscar-btn, .btn.vidrio, .paso, .sem { box-shadow: var(--brillo), var(--sombra); }
 .tabbar { border: 0; border-radius: 36px; background: linear-gradient(170deg, var(--panel2), transparent 60%), var(--tinte-v); box-shadow: var(--brillo), 0 10px 28px rgba(0, 8, 14, .4); }
 .tabbar a { border-radius: 30px; color: var(--text); font-weight: 600; } .tabbar a.on { color: var(--text); } .tabbar a.on:not(.center) { background: var(--panel2); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .34); }
@@ -545,9 +539,7 @@ h1, h2, h3, h4 { font-weight: 700; letter-spacing: -.022em; } h1 { letter-spacin
 .sf-lista:not(.sf-uno) .sf-cab { min-height: 32px; } .sf-lista:not(.sf-uno) .sf-cab .icon-btn { background: none; border: 0; color: var(--muted); }
 .sf-lista:not(.sf-uno) .sf-c .input { padding: 10px 4px; } .sf-lista:not(.sf-uno) .sf-c > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sf-lista:not(.sf-uno) .sf + .sf .sf-c > span { display: none; }
-/* Lo que va suelto sobre la foto lleva fondo propio, así se lee siempre */
 .btn.vidrio { background: var(--carta); }
-.view > :is(.row, .grid2, .form-grid, .search) :is(select.input, .input), .view > select.input, .ath-page > select.input, .ath-page > :is(.row, .search, .field) :is(select, .input), .page-head select.input { background-color: var(--suelto) !important; border-color: var(--line2); }
 .view > :is(.small, .xs, p, .row > .small, .row > .xs) { font-weight: 500; }
 .tile { font-size: 12.5px; letter-spacing: -.02em; }
 .card.center, .card.center h1 { text-align: center; }
@@ -558,10 +550,24 @@ h1, h2, h3, h4 { font-weight: 700; letter-spacing: -.022em; } h1 { letter-spacin
 }
 .tabbar a.center { letter-spacing: -.03em; }
 .tabbar a.center.on { color: var(--on-prim); }
-/* Los botones que flotan sobre el contenido llevan fondo opaco debajo del vidrio */
-.sticky-foot .btn.primary { background: var(--prim), linear-gradient(var(--flota), var(--flota)); }
 :root { --flota: #22333e; }
 /* La tarjeta de "Instalar la app" no queda vacía cuando ya está instalada o el navegador no lo ofrece */
 .card.list:empty, .card.list:has(> [data-instalar-wrap][hidden]:only-child) { display: none; }
 /* En el ingreso de la compu la foto va más grande y corrida: así no queda ningún bote detrás del nombre */
 @media (min-width: 861px) and (min-aspect-ratio: 4/3) { body:has(.acceso)::before { background-size: cover, cover, 135% auto; background-position: 0 0, 0 0, 100% 0; } }
+/* Bloque de trabajo: repeticiones × valor y unidad arriba, la pausa abajo */
+.bloque { display: grid; grid-template-columns: 62px auto minmax(0, 1fr) 122px 40px; align-items: center; gap: 8px; margin-bottom: 14px; }
+.field .bloque-pausa { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; margin: 0; white-space: nowrap; } .field .bloque-pausa input.input { width: 76px !important; flex: none; }
+/* Gráfico de un equipo grande: los nombres se tocan para pintar su línea */
+.ch-elegir { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; } .ch-elegir .pill:not(.on) { background: var(--panel2); } .ch-elegir .pill i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 7px; box-shadow: 0 0 0 1px rgba(10, 26, 36, .35); }
+/* Lo que va suelto sobre la foto (botones, filtros, campos y textos) lleva fondo propio u oscurece lo de atrás,
+   así un bote nunca tapa una palabra. Adentro de una tarjeta vuelve a ser liviano */
+:root { --f-control: var(--panel2); --f-campo: var(--campo); }
+.view, .ath-page { --f-control: var(--suelto); --f-campo: var(--suelto); --muted: #e3ebef; --dim: #d3dee4; --halo: 0 0 2px #06121a, 0 0 4px #06121a, 0 0 8px #06121a, 0 0 14px #06121a; text-shadow: var(--halo); }
+:is(.view, .ath-page) :is(.card, .table-wrap, .rem-lista, .filters, .acc, .kpi, .cal, .rep-card, .photo-zone, .vidrio, .sem, .datos-sem, .buscar-btn, .btn, .icon-btn, .pill, .seg, .tag, .avatar, .usuario) { text-shadow: none; }
+:is(.view, .ath-page) :is(.card:not(.mar), .table-wrap, .rem-lista, .filters, .acc, .kpi, .cal, .rep-card, .photo-zone, .vidrio, .sem, .datos-sem) { --f-control: var(--panel2); --f-campo: var(--campo); --muted: #c5d0d7; --dim: #a9b7c0; }
+.card.mar { --f-control: var(--panel2) !important; }
+:is(.view, .ath-page) > p.muted, .view > .mt:not(.card) > p.muted, .view > .xs.muted { width: fit-content; max-width: 100%; padding: 8px 14px; margin-left: -4px; border-radius: 14px; background: var(--suelto); text-shadow: none; }
+/* Una función activada es un estado, no una acción: va en blanco como todo lo elegido */
+.btn[aria-pressed=true] { background: var(--sel) !important; color: var(--on-sel); border-color: transparent; }
+.page-head .avatar.lg, .view .usuario { background: var(--suelto); }
