@@ -340,8 +340,8 @@
         <div class="card"><div class="eyebrow mb">Datos del club</div>
           <div class="field"><label>Nombre</label><b>${esc(DB.club.nombre || '')}</b></div>
           <div class="field"><label>Código para unirse</label><div class="row gap"><input class="input mono" readonly value="${esc(DB.club.codigo || '')}" style="font-size:18px;letter-spacing:.2em;color:var(--green)"><button type="button" class="btn" data-copiar>Copiar</button></div><div class="hint">Deportistas y entrenadores lo usan al registrarse. Después los aprobás en Solicitudes.</div></div></div>
-        <div data-cfg class="card"><div class="row gap-s mb"><span class="green">${ICON.sparkle}</span><span class="eyebrow">Inteligencia artificial · Gemini</span></div>
-          <p class="small muted" style="margin-top:0">Los deportistas cargan entrenamientos <b>sacándole una foto</b> a la pantalla del ergómetro o del cuenta remadas. La clave de Gemini se guarda en Supabase como secreto (<span class="mono">GEMINI_API_KEY</span>): ningún usuario la puede ver, ni siquiera desde la app. Cómo configurarla: README → <i>Foto + IA</i>.</p>
+        <div data-cfg class="card"><div class="row gap-s mb"><span class="green">${ICON.sparkle}</span><span class="eyebrow">Inteligencia artificial</span></div>
+          <p class="small muted" style="margin-top:0">Los deportistas cargan entrenamientos <b>sacándole una foto</b> a la pantalla del ergómetro o del cuenta remadas. Las lee <b>Claude</b> y, si no puede, <b>Gemini</b>. Las claves se guardan en Supabase como secretos (<span class="mono">ANTHROPIC_API_KEY</span> y <span class="mono">GEMINI_API_KEY</span>): ningún usuario las puede ver, ni siquiera desde la app. Cómo configurarlas: README → <i>Foto + IA</i>.</p>
           <div class="row gap wrap"><button type="button" class="btn" data-ia-probar>Comprobar</button><button type="button" class="btn ghost" data-ia-clave>${Gemini.tieneClave() ? 'Cambiar clave temporal' : 'Usar clave temporal'}</button><span data-ia-estado class="small muted">Tocá Comprobar para ver si está lista.</span></div>
           <div class="mt mb">${UsoIA.html()}</div>
           <div class="xs muted mt-s">¿Todavía no podés entrar a Supabase? Con <b>clave temporal</b> pegás una clave de Gemini que queda guardada solo en este dispositivo. Cada deportista que quiera usar fotos antes de que esté la función la carga en su celular la primera vez.</div></div>
@@ -381,7 +381,7 @@
       const r = await Gemini.estado();
       b.disabled = false;
       out.innerHTML = r.ok
-        ? (r.configurada ? (r.temporal ? '<span class="tag amber">Lista con clave temporal</span> <span class="xs muted">Solo en este dispositivo.</span>' : '<span class="tag green">Lista</span>') : '<span class="tag amber">Falta la clave</span> <span class="xs muted">Cargá el secreto GEMINI_API_KEY en Supabase.</span>')
+        ? (r.configurada ? (r.temporal ? '<span class="tag amber">Lista con clave temporal</span> <span class="xs muted">Solo en este dispositivo.</span>' : `<span class="tag green">Lista</span> <span class="xs muted">${r.claude ? (r.gemini ? 'Lee Claude, con Gemini de respaldo.' : 'Lee Claude, sin respaldo.') : 'Lee Gemini. Para usar Claude, cargá el secreto ANTHROPIC_API_KEY y actualizá la función en Supabase.'}</span>`) : '<span class="tag amber">Falta la clave</span> <span class="xs muted">Cargá el secreto ANTHROPIC_API_KEY o GEMINI_API_KEY en Supabase.</span>')
         : `<span class="tag amber">No disponible</span> <span class="xs muted">${esc(r.motivo)}${r.sinFuncion ? ' Mientras tanto podés usar una clave temporal.' : ''}</span>`;
     };
     $('[data-ia-clave]', main).onclick = async () => { const ok = await Gemini.pedirClave(); Coach.rerender(); if (ok) setTimeout(() => { const b = document.querySelector('[data-ia-probar]'); if (b) b.click(); }, 50); };

@@ -1,5 +1,5 @@
 /* ============================================================
-   REMO · Contador de uso de la IA (Gemini)
+   REMO · Contador de uso de la IA (Claude y Gemini)
    ------------------------------------------------------------
    Google no dice cuántos pedidos gratis quedan, así que la app los
    cuenta. Cada celular guarda su fila en la colección "usoia" (ver
@@ -12,7 +12,10 @@
      una clave temporal (nunca la clave).
    Fila: { deportistaId, dia, usos: { clave: { modelo: n } },
            agotados: { clave: { modelo: true } },
-           topes: { clave: { modelo: { n, cuando } } }, alias: { pedido: real } }
+           topes: { clave: { modelo: { n, cuando } } }, alias: { pedido: real },
+           claude: { mes, n, usd, modelo, cuando }, claudeError: { txt, cuando } }
+   Claude no tiene cuota diaria (es pago por uso): se cuentan los pedidos
+   del mes y un gasto aproximado. La función de Supabase escribe lo mismo.
    ============================================================ */
 const UsoIA = (() => {
   const CFG = window.REMO_CONFIG || {};
@@ -87,10 +90,32 @@ const UsoIA = (() => {
     });
   }
 
+  const mesDe = (d) => d.slice(0, 7);
+  function contarClaude(modelo, usd) {
+    anotar((f) => {
+      const mes = mesDe(f.dia), c = f.claude && f.claude.mes === mes ? f.claude : { mes, n: 0, usd: 0 };
+      f.claude = { mes, n: c.n + 1, usd: c.usd + (usd || 0), sinPrecio: !!c.sinPrecio || usd == null, modelo: limpio(modelo), cuando: new Date().toISOString() };
+      f.claudeError = null;
+    });
+  }
+  // Algo que no se arregla solo: clave, saldo, límite de gasto
+  const fallaClaude = (txt) => anotar((f) => { f.claudeError = { txt, cuando: new Date().toISOString() }; });
+
   /* ---------------- Resumen del club ---------------- */
   const filas = () => DB.all('usoia').sort((a, b) => (a.actualizado || '').localeCompare(b.actualizado || ''));
   // La función de Supabase deja una señal cada 10 minutos: si está, las fotos se leen solas
   const servidorActivo = () => { const f = DB.get('usoia', 'fot_uso_servidor'); return !!(f && f.visto) && Date.now() - Date.parse(f.visto) < 25 * 60e3; };
+  // Claude en el mes: null si el club no lo usa
+  function claude() {
+    const l = filas(), mes = mesDe(dia()), c = l.map((f) => f.claude).filter((x) => x && x.mes === mes);
+    const serv = DB.get('usoia', 'fot_uso_servidor');
+    const errores = l.map((f) => f.claudeError).filter(Boolean).sort((a, b) => a.cuando.localeCompare(b.cuando));
+    const e = errores[errores.length - 1], ultima = c.map((x) => x.cuando).sort().pop() || '';
+    if (servidorActivo() && serv.version >= 96 ? !serv.claudeActivo : !c.length && !e) return null;
+    return { n: c.reduce((n, x) => n + x.n, 0), usd: c.reduce((n, x) => n + x.usd, 0), sinPrecio: c.some((x) => x.sinPrecio),
+      modelo: (c.sort((a, b) => a.cuando.localeCompare(b.cuando))[c.length - 1] || {}).modelo || '',
+      error: e && e.cuando > ultima && Date.now() - Date.parse(e.cuando) < 24 * 3600e3 ? e.txt : '' };
+  }
   const aliasClub = () => Object.assign({}, ...filas().map((f) => f.alias || {}));
 
   function resumen(clave = 'club') {
@@ -126,7 +151,20 @@ const UsoIA = (() => {
       ${barra(r.quedan, r.tope, color)}
       ${corto ? '' : `<div class="col gap-s mt-s">${r.modelos.map((m) => `<div class="row gap xs"><span class="mono grow" style="min-width:0">${U.esc(m.modelo.replace(/^gemini-/, ''))}</span><span class="${m.agotado ? 'red' : 'muted'}">${m.tope === 0 ? 'no incluido en tu plan' : m.agotado ? `agotado · límite ${m.estimado ? 'sin informar' : m.tope}` : `${m.usados} de ${m.estimado ? '≈ ' : ''}${m.tope}`}</span></div>`).join('')}</div>`}`;
   }
+  function bloqueClaude(c, corto) {
+    const gasto = c.sinPrecio ? '' : c.usd < 0.01 ? ' · menos de 1 centavo de dólar' : ` · unos US$ ${c.usd.toFixed(2).replace('.', ',')}`;
+    return `<div class="row gap wrap" style="align-items:baseline"><b class="grow ${c.error ? 'amber' : 'green'}">${c.error ? 'Claude no está leyendo: sigue Gemini' : 'Las fotos las lee Claude'}</b>
+        <span class="xs muted">Este mes: ${c.n} pedido${c.n === 1 ? '' : 's'}${c.n ? gasto : ''}</span></div>
+      ${c.error ? `<div class="small mt-s">Motivo: ${U.esc(c.error)}.</div>` : ''}
+      ${corto ? '' : `<div class="xs muted mt-s">${c.modelo ? `Modelo: ${U.esc(c.modelo)}. ` : ''}El gasto es aproximado y cuenta solo lo que usa la app. <a href="https://platform.claude.com/" target="_blank" rel="noopener">Ver saldo y gasto real</a></div>`}`;
+  }
   function contenido(corto) {
+    const c = claude();
+    if (!c) return contenidoGemini(corto);
+    if (corto && !c.error) return bloqueClaude(c, true);
+    return `${bloqueClaude(c, corto)}<div class="mt"><div class="xs muted mb-s">Respaldo: Gemini</div>${contenidoGemini(corto)}</div>`;
+  }
+  function contenidoGemini(corto) {
     const propia = Gemini.huellaClave();
     const hayClub = resumen('club').modelos.some((m) => m.usados || m.agotado);
     const t = reinicio();
@@ -146,5 +184,5 @@ const UsoIA = (() => {
   DB.onChange(pintar);
   setInterval(pintar, 30e3);
 
-  return { servidorActivo, contar, limite, resumen, reinicio, dia, huella, html };
+  return { servidorActivo, contar, contarClaude, fallaClaude, claude, limite, resumen, reinicio, dia, huella, html };
 })();

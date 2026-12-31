@@ -1,18 +1,21 @@
 /* ============================================================
-   REMO · Lectura de fotos con Google Gemini
+   REMO · Lectura de fotos con IA (Claude, y Gemini de respaldo)
    ------------------------------------------------------------
    El deportista saca una foto a la pantalla del ergómetro (PM5
    de Concept2, RP3, etc.) o del cuenta remadas del bote (NK
-   SpeedCoach, CoxBox, relojes) y Gemini devuelve los datos en
+   SpeedCoach, CoxBox, relojes) y la IA devuelve los datos en
    JSON. La app los muestra para revisar antes de guardar.
    ============================================================ */
 const Gemini = (() => {
   const CFG = window.REMO_CONFIG || {};
-  const MODELOS = CFG.GEMINI_MODELOS || ['gemini-flash-latest', 'gemini-2.5-flash'];
+  // "claude": qué modelo de Claude se usa lo decide la función de Supabase. Si no tiene la clave, se sigue con Gemini.
+  const MODELOS = ['claude', ...(CFG.GEMINI_MODELOS || ['gemini-flash-latest', 'gemini-2.5-flash'])];
+  const SIN_CLAUDE_MS = 10 * 60e3;
+  let sinClaudeHasta = 0; // la función todavía no tiene Claude: no se le vuelve a preguntar por un rato
   const REINTENTOS = 3;
   const ESPERA_MS = 2000;
   const MAX_FOTOS = 6;   // fotos por trabajo
-  const POR_PEDIDO = 3;  // Gemini gratis: se mandan de a 3 imágenes por pedido
+  const POR_PEDIDO = 3;  // se mandan de a 3 imágenes por pedido
   const MAX_LADO = 1280;
 
   const PROMPT = `Sos un asistente de un club de remo. Te paso una o más fotos de:
@@ -81,6 +84,8 @@ Reglas:
 
   async function llamarDirecto(payload) {
     if (payload.ping) return new Response(JSON.stringify({ ok: true, configurada: true, temporal: true }), { headers: { 'Content-Type': 'application/json' } });
+    // La clave temporal es de Gemini: Claude solo se usa desde Supabase
+    if (payload.modelo === 'claude') return new Response(JSON.stringify({ remo: true, error: { codigo: 'sin_claude' } }), { status: 412 });
     const clave = claveLocal();
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(payload.modelo)}:generateContent`, {
       method: 'POST',
@@ -152,7 +157,7 @@ Reglas:
       if (res.status === 404) return { ok: false, sinFuncion: true, motivo: SIN_FUNCION };
       const j = await res.json().catch(() => ({}));
       if (!res.ok) return { ok: false, motivo: j.error?.message || `La función respondió ${res.status}.` };
-      return { ok: true, configurada: !!j.configurada, temporal: !!j.temporal };
+      return { ok: true, configurada: !!j.configurada, claude: !!j.claude, gemini: j.gemini !== false, temporal: !!j.temporal };
     } catch (e) {
       return { ok: false, motivo: e.sesion ? e.message : 'No se pudo conectar con Supabase.' };
     }
@@ -229,36 +234,48 @@ Si no podés leer un trabajo, poné "sesiones": [] para ese código.`;
     };
 
     let data = null, n429 = 0, nOtros = 0, malas = 0, leido = null;
-    let ultimo = 'Gemini no respondió.';
+    let ultimo = 'la IA no respondió.', primero = true, claudeFallo = false;
     const registro = [];
     modelos:
     for (let m = 0; m < MODELOS.length; m++) {
-      const modelo = MODELOS[m];
+      const modelo = MODELOS[m], esClaude = modelo === 'claude';
+      if (esClaude && sinClaudeHasta > Date.now()) continue;
       for (let intento = 1; intento <= REINTENTOS; intento++) {
-        const nom = modelo.replace(/^gemini-/, '');
-        onEstado(m === 0 && intento === 1 ? `Gemini está leyendo la pantalla (${nom})…` : intento > 1 ? `Reintentando con ${nom} (intento ${intento} de ${REINTENTOS})…` : `Probando con otro modelo (${nom})…`);
+        const nom = esClaude ? 'Claude' : modelo.replace(/^gemini-/, '');
+        onEstado(esClaude ? 'Claude está leyendo la pantalla…' : primero && intento === 1 ? `Gemini está leyendo la pantalla (${nom})…` : intento > 1 ? `Reintentando con ${nom} (intento ${intento} de ${REINTENTOS})…` : `Probando con otro modelo (${nom})…`);
         const t0 = Date.now(), fin = (txt, x = {}) => onEstado(`${nom}: ${txt}`, { ms: Date.now() - t0, mal: true, ...x });
         let res;
         try {
           res = await llamar({ modelo, cuerpo: cuerpo(modelo) });
         } catch (e) {
           if (e.sesion) throw e;
-          ultimo = 'no hay conexión con Gemini.'; nOtros++; fin('sin conexión');
+          ultimo = 'no hay conexión con la IA.'; nOtros++; fin('sin conexión');
           if (intento < REINTENTOS) { await esperar(ESPERA_MS * 2 ** (intento - 1)); continue; }
           continue modelos;
         }
         if (res.ok) {
-          try { data = await res.json(); } catch (e) { ultimo = 'se cortó la conexión con Gemini.'; nOtros++; fin('se cortó la respuesta'); continue modelos; }
-          UsoIA.contar(res.claveUso, modelo, data.modelVersion);
+          try { data = await res.json(); } catch (e) { ultimo = 'se cortó la conexión con la IA.'; nOtros++; fin('se cortó la respuesta'); continue modelos; }
+          if (esClaude) UsoIA.contarClaude(data.modelVersion, data.usd); else UsoIA.contar(res.claveUso, modelo, data.modelVersion);
           const texto = (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
           leido = leerJSON(texto);
           fin(leido ? 'contestó' : 'contestó algo que no se entiende', { mal: !leido, modelo: data.modelVersion || modelo, tokens: data.usageMetadata?.totalTokenCount, respuesta: texto });
+          primero = false;
           if (!leido && ++malas < MAX_MALAS && m < MODELOS.length - 1) continue modelos; // puede ser cosa del modelo: se prueba con otro
           break modelos;
         }
         if (res.status === 404 && !directo) throw sinFuncion();
         let detalle = '', propio = false, info = null;
         try { const j = await res.json(); detalle = j.error?.message || ''; propio = !!j.remo; info = j.error; } catch (e) { /* nada */ }
+        // Sin Claude (falta la clave, o la función es la de antes, que contesta "pedido"): sigue Gemini, sin contarlo como falla
+        if (esClaude && propio && ['sin_claude', 'pedido'].includes(info?.codigo)) { sinClaudeHasta = Date.now() + SIN_CLAUDE_MS; continue modelos; }
+        if (esClaude && propio && info?.codigo === 'claude') {
+          fin(detalle); registro.push(`claude: ${info.estado || res.status}`);
+          ultimo = `Claude: ${detalle}.`; claudeFallo = true; primero = false;
+          if (info.revisar) UsoIA.fallaClaude(detalle); else nOtros++;
+          continue modelos;
+        }
+        // Hay clave de Claude pero no de Gemini: vale lo que pasó con Claude
+        if (propio && info?.codigo === 'sin_clave' && (claudeFallo || data)) break modelos;
         fin(`error ${res.status}${res.status === 429 ? ' (límite de la cuota)' : [500, 503].includes(res.status) ? ' (mucha demanda)' : [504, 546].includes(res.status) ? ' (Supabase cortó la espera)' : ''}${detalle ? `: ${detalle.split('\n')[0]}` : ''}`);
         // Errores de la función (sesión, permisos, falta la clave): no tiene sentido reintentar
         if (propio && res.status !== 502) throw new Error(detalle);

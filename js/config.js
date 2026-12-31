@@ -5,9 +5,9 @@
    Antes de usar cuentas reales, ejecutá supabase/schema.sql en el
    SQL Editor de tu proyecto (ver README.md).
 
-   Gemini: la clave NO va acá (este archivo es público en GitHub).
-   Es un secreto de Supabase (GEMINI_API_KEY) que solo usa la función
-   "gemini": ningún usuario la puede ver.
+   IA: las claves NO van acá (este archivo es público en GitHub).
+   Son secretos de Supabase (ANTHROPIC_API_KEY y GEMINI_API_KEY) que solo
+   usa la función "gemini": ningún usuario las puede ver.
    ============================================================ */
 window.REMO_CONFIG = {
   SUPABASE_URL: 'https://bpclsyvvwsdybicddmee.supabase.co',
@@ -25,7 +25,7 @@ window.REMO_CONFIG = {
   // Usuario del administrador: maneja los roles (atleta, entrenador, jefe) y los ve a todos en Administración
   ADMIN: 'admin',
 
-  // Modelos de Gemini, en orden. Si uno está saturado o no existe, se prueba el siguiente.
+  // Modelos de Gemini, el respaldo de Claude, en orden. Si uno está saturado o no existe, se prueba el siguiente.
   GEMINI_MODELOS: ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite'],
 
   // Pedidos gratis por día y por modelo que se suponen hasta conocer el límite real.

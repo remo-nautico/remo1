@@ -109,7 +109,7 @@ const Fotos = (() => {
 
   /* ---------------- Fila de la IA: de a 3 fotos por pedido ----------------
      Las fotos de los deportistas esperan en la fila hasta juntar 3 imágenes y se
-     mandan juntas a Gemini en UN pedido (así alcanza el límite gratis para más
+     mandan juntas a la IA en UN pedido (así alcanza el límite gratis de Gemini para más
      fotos). Si en 15 minutos no se juntaron 3, se mandan igual con las que haya.
      La lee sola la función "gemini" de Supabase, una vez por minuto, sin ningún
      celular abierto. Si no está activada (o se cae), la procesa cualquier celular con

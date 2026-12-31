@@ -3,7 +3,7 @@
 Web app (celular y compu) con dos caras:
 
 - **Entrenador** (escritorio): panel general de la semana, calendario de todos los equipos, plantillas de entrenos, programar (con repetición semanal y "copiar semana"), pasar lista, anotaciones de cada entreno, hangar (barcos, remos, incidencias), eventos y convocatorias con justificantes en PDF, tripulaciones con alineación por asiento, gráficas comparando deportistas, tests (2000 m, 6000 m…), asistencia por día/semana/mes con exportación a Excel, ficha de cada deportista, solicitudes de alta y ajustes del club.
-- **Deportista** (móvil): su semana con "¿Venís hoy?", anotar el entreno serie por serie **o sacándole una foto a la pantalla del ergómetro / cuenta remadas (Gemini lee los datos)**, energía y esfuerzo percibido, mis datos con evolución, calendario de competiciones, barcos del club e incidencias, calculadora de parcial y vatios.
+- **Deportista** (móvil): su semana con "¿Venís hoy?", anotar el entreno serie por serie **o sacándole una foto a la pantalla del ergómetro / cuenta remadas (la IA lee los datos)**, energía y esfuerzo percibido, mis datos con evolución, calendario de competiciones, barcos del club e incidencias, calculadora de parcial y vatios.
 
 Además:
 
@@ -41,9 +41,20 @@ El usuario `admin` (`ADMIN` en `js/config.js`) maneja los roles, los permisos de
 - Para **crear cuentas y cambiar contraseñas** hace falta la función `cuentas`: Supabase → **Edge Functions** → **Deploy a new function** → **Via Editor**, nombre `cuentas`, pegá `supabase/functions/cuentas/index.ts` y tocá **Deploy**. En los ajustes de la función, desactivá **Verify JWT** (la función ya comprueba que sea el administrador). No necesita ningún secreto.
 - Las reglas de permisos están en `Logic.puede` y en la base (`puede_escribir` y `puede_borrar`): si cambian en un lado, cambian en el otro.
 
-## Foto + IA (Gemini)
+## Foto + IA (Claude y Gemini)
 
-La clave de Gemini **no** está en la app ni en la base: la guarda Supabase como secreto y la usa la función `gemini` (`supabase/functions/gemini/index.ts`). Ningún usuario la puede ver.
+Las fotos las lee **Claude** (pago por uso) y, si no puede, **Gemini** (gratis, con límite diario). Con una sola de las dos claves alcanza. Las claves **no** están en la app ni en la base: las guarda Supabase como secretos y las usa la función `gemini` (`supabase/functions/gemini/index.ts`; el nombre quedó de antes). Ningún usuario las puede ver.
+
+**Claude**
+
+1. En <https://platform.claude.com/> cargá saldo, poné un límite de gasto mensual y creá una clave de API. Una suscripción a la app de Claude no sirve para esto.
+2. En Supabase → **Edge Functions** → **Secrets**, agregá `ANTHROPIC_API_KEY` con la clave.
+3. Reemplazá el código de la función `gemini` por el de `supabase/functions/gemini/index.ts` y tocá **Deploy** (con **Verify JWT** desactivado).
+4. En la app: **Club → Inteligencia artificial → Comprobar**. Tiene que decir *Lee Claude*.
+
+Usa `claude-haiku-5-5`, el más barato. Para probar otro, agregá el secreto `CLAUDE_MODELO` (por ejemplo `claude-sonnet-5-6`). La app muestra los pedidos del mes y un gasto aproximado; el real está en la consola. Si Claude falla (saldo, clave, límite de gasto), la app avisa el motivo y sigue leyendo Gemini.
+
+**Gemini**
 
 1. Creá una clave gratis en <https://aistudio.google.com/apikey>. Si le pusiste restricción de "sitios web", sacásela: ahora la llama el servidor de Supabase, no el navegador.
 2. En Supabase → **Edge Functions** → **Secrets**, agregá `GEMINI_API_KEY` con la clave.
@@ -65,7 +76,7 @@ La clave de Gemini **no** está en la app ni en la base: la guarda Supabase como
 
 **Solución temporal sin Supabase:** si la función `gemini` todavía no está instalada, la app ofrece pegar una clave de Gemini que queda guardada **solo en ese dispositivo** (no se sube a la base). El deportista la carga la primera vez que saca una foto (y la puede cambiar o borrar en Perfil); el entrenador, en Club → Inteligencia artificial → *Usar clave temporal*. Cuando la función esté instalada, la app vuelve a usarla sola.
 
-**Fila de la IA (de a 3):** la foto del deportista no se manda sola: espera en la fila hasta juntar 3 imágenes y van juntas a Gemini en un solo pedido (rinde más el límite gratis). Si en 15 minutos no se juntaron 3, se manda igual con las que haya. Antes de mandarla se marca en Supabase que ya se está leyendo, así dos celulares nunca mandan la misma foto (si el que la leía se cierra, se libera a los 5 minutos). Si la lectura automática no está activada, la fila la procesa cualquier celular con la app abierta (el del entrenador, todas; el de un deportista, solo las suyas). En **Fotos para revisar** el entrenador ve en vivo en qué paso está cada foto, cuánto lleva la lectura y cuánto falta para que salga el próximo pedido. Cuando la IA la lee, el deportista la revisa y la envía desde Anotar (o el entrenador desde Fotos para revisar).
+**Fila de la IA (de a 3):** la foto del deportista no se manda sola: espera en la fila hasta juntar 3 imágenes y van juntas a la IA en un solo pedido (rinde más el límite gratis de Gemini). Si en 15 minutos no se juntaron 3, se manda igual con las que haya. Antes de mandarla se marca en Supabase que ya se está leyendo, así dos celulares nunca mandan la misma foto (si el que la leía se cierra, se libera a los 5 minutos). Si la lectura automática no está activada, la fila la procesa cualquier celular con la app abierta (el del entrenador, todas; el de un deportista, solo las suyas). En **Fotos para revisar** el entrenador ve en vivo en qué paso está cada foto, cuánto lleva la lectura y cuánto falta para que salga el próximo pedido. Cuando la IA la lee, el deportista la revisa y la envía desde Anotar (o el entrenador desde Fotos para revisar).
 
 **Si la IA no puede:** la foto queda guardada para el entrenador. En **Fotos para revisar**, el botón **Pasar todas a una IA** arma un solo PDF con todas las fotos pendientes (cada página con un código F1, F2…) y unas instrucciones para pegar en Gemini, ChatGPT o Claude. Se pega la respuesta (un JSON con los datos de cada código) y el entrenador revisa y guarda cada trabajo, uno tras otro.
 
@@ -105,13 +116,13 @@ css/app.css           estilos de base y colores de los dos temas
 css/mar.css           diseño de la app (vidrio, tarjetas, mar de fondo); se carga después de app.css
 img/                  el fondo de la app, para celular y compu
 fuentes/              tipografía Inter (guardada acá, no se pide a Google)
-js/config.js          Supabase + modelos de Gemini
+js/config.js          Supabase + modelos de Gemini (respaldo)
 js/vendor/            librería de Supabase (copia fija)
 js/util.js            fechas, tiempos de remo, modales, íconos
 js/logic.js           cálculos (parcial, vatios, asistencia, mejores marcas)
 js/store.js           datos y sesión (Supabase)
 js/gemini.js          lectura de fotos con IA
-js/uso-ia.js          contador de pedidos a Gemini
+js/uso-ia.js          contador de uso de la IA
 js/ejemplos.js        fotos + resultados para entrenar una IA propia
 js/charts.js          gráficos SVG
 js/prono.js           pronóstico (récord del mundo ÷ tiempo propio)
@@ -122,5 +133,5 @@ js/athlete.js         app del deportista
 supabase/schema.sql   base de datos
 supabase/actualizar.sql  ajustes de seguridad y sincronización (correr al actualizar)
 sw.js                 la app abre sin señal
-supabase/functions/gemini/  función que llama a Gemini con la clave secreta
+supabase/functions/gemini/  función que lee las fotos con Claude o Gemini
 ```

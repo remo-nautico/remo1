@@ -584,8 +584,8 @@ const Admin = (() => {
   function ia(caja) {
     const uso = DB.get('usoia', 'fot_uso_servidor');
     caja.innerHTML = `<div class="card mb"><div class="row between gap wrap mb-s"><div class="eyebrow">Ahora</div><a class="btn sm" href="#/fotos">Fotos para revisar</a></div>${Fotos.adminHTML()}</div>
-      ${UsoIA.servidorActivo() && !((uso || {}).version >= 86) ? '<div class="card mb"><b class="amber">Falta actualizar la función «gemini» en Supabase</b><div class="small muted mt-s">Hasta entonces acá no aparece lo que lee sola, y la lectura automática sigue con el límite de antes.</div></div>' : ''}
-      <div class="card mb"><div class="eyebrow mb-s">Uso de hoy</div>${UsoIA.html()}</div>
+      ${UsoIA.servidorActivo() && !((uso || {}).version >= 96) ? '<div class="card mb"><b class="amber">Falta actualizar la función «gemini» en Supabase</b><div class="small muted mt-s">Hasta entonces las fotos las sigue leyendo Gemini, no Claude.</div></div>' : ''}
+      <div class="card mb"><div class="eyebrow mb-s">Uso</div>${UsoIA.html()}</div>
       <div class="row between gap wrap mb-s"><div class="eyebrow">Todo lo que hizo</div><div class="pills sueltas">${[['', 'Todo'], ['mal', 'Con problemas']].map(([k, t]) => `<button class="pill ${(st.iaVer || '') === k ? 'on solid' : ''}" data-ia-ver="${k}">${t}</button>`).join('')}</div></div>
       <div data-l></div><div class="xs muted mt-s">Se actualiza solo. Tocá una lectura para ver cada paso. Se guarda ${ProcesoIA.DIAS} días.</div>`;
     const out = $('[data-l]', caja);
